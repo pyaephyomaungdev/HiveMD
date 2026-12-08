@@ -136,11 +136,7 @@ export function LandingPage({
           }}
         />
         <div className="relative mx-auto flex min-h-[calc(100dvh-4rem)] max-w-[840px] flex-col items-center justify-center px-6 py-16 text-center">
-          <div className="hm-hero-enter w-full space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-hm-border bg-hm-surface px-3 py-1 text-[12px] font-medium text-hm-ink-muted shadow-[0_1px_2px_rgba(23,22,20,0.03)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-hm-accent" />
-              <span>Local-first Markdown · Atomic MCP Lock · MIT</span>
-            </div>
+          <div className="hm-hero-enter w-full space-y-7">
             <h1 className="text-balance text-[clamp(2.5rem,4.9vw,3.85rem)] font-bold leading-[1.05] tracking-[-0.035em] text-hm-ink">
               Built-in Markdown vault for every coding agent.
             </h1>
@@ -150,7 +146,7 @@ export function LandingPage({
               with split editor/preview, backlinks, atomic task locks, and
               verified completion gates.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Button variant="primary" size="md" onClick={onOpenDashboard}>
                 Open Dashboard
                 <ArrowRight className="h-4 w-4" />

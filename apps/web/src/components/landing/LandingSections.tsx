@@ -81,19 +81,19 @@ export function HeroExtras({ centered = false }: { centered?: boolean }) {
       </div>
 
       <div
-        className={`flex flex-wrap items-center gap-2 ${
+        className={`flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-1 ${
           centered ? "justify-center" : ""
         }`}
       >
-        <span className="mr-1 text-[12px] font-medium text-hm-ink-muted">
+        <span className="text-[12px] font-medium text-hm-ink-muted">
           Works with
         </span>
         {AGENTS.map((agent) => (
           <span
             key={agent.id}
-            className="inline-flex items-center gap-1.5 rounded-full border border-hm-border bg-hm-surface/90 px-2.5 py-1 text-[12px] font-medium text-hm-ink transition-[transform,border-color] duration-150 hover:-translate-y-0.5 hover:border-hm-border-strong"
+            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-hm-ink"
           >
-            <AgentLogoSvg brand={agent.id} className="h-3.5 w-3.5 shrink-0" />
+            <AgentLogoSvg brand={agent.id} className="h-4 w-4 shrink-0" />
             {agent.label}
           </span>
         ))}
