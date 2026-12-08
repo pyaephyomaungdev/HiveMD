@@ -19,6 +19,8 @@
     "connect": "node packages/mcp-server/dist/cli.js connect",
     "disconnect": "node packages/mcp-server/dist/cli.js disconnect",
     "open": "node packages/mcp-server/dist/cli.js open",
+    "update": "node packages/mcp-server/dist/cli.js update",
+    "link:cli": "pnpm --dir packages/mcp-server link --global",
     "prepare": "husky"
   },
   "devDependencies": {

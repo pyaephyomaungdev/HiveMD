@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { chmodSync, existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { emitKeypressEvents } from "node:readline";
@@ -9,7 +9,7 @@ import { createInterface } from "node:readline/promises";
 
 function parseArgs(argv) {
   let mode = null;
-  let vault = path.resolve("./my-hivemd-vault");
+  let vault = path.resolve("./.hivemd/vault");
   let nonInteractive = false;
   let execute = false;
 
@@ -229,17 +229,60 @@ async function promptConnectIdes({ vaultDir, remoteUrl, token, nonInteractive })
   }
 }
 
+function linkGlobalCli(nonInteractive) {
+  if (nonInteractive) return;
+  const mcpDir = path.resolve(import.meta.dirname, "../packages/mcp-server");
+  const cliDist = path.join(mcpDir, "dist", "cli.js");
+  if (!existsSync(cliDist)) {
+    console.log(
+      "\nSkipping global CLI link (run `pnpm build && pnpm run link:cli` after building)."
+    );
+    return;
+  }
+  try {
+    chmodSync(cliDist, 0o755);
+  } catch {
+    // Ignore chmod failures on Windows/restricted FS
+  }
+
+  const pnpmLink = spawnSync("pnpm", ["link", "--global"], {
+    cwd: mcpDir,
+    stdio: "pipe",
+    encoding: "utf8",
+  });
+  if (pnpmLink.status === 0) {
+    console.log("\n✓ Linked global CLI command: `hivemd` (try `hivemd update` or `hivemd open`)");
+    return;
+  }
+
+  const npmLink = spawnSync("npm", ["link"], {
+    cwd: mcpDir,
+    stdio: "pipe",
+    encoding: "utf8",
+  });
+  if (npmLink.status === 0) {
+    console.log("\n✓ Linked global CLI command: `hivemd` via npm link");
+    return;
+  }
+
+  console.log(
+    "\nNote: Could not auto-link `hivemd` globally. Run `pnpm run link:cli` or `cd packages/mcp-server && pnpm link --global` manually."
+  );
+}
+
 async function setupPersonal(vaultDir, nonInteractive) {
   await mkdir(vaultDir, { recursive: true });
   for (const dir of ["clusters", "knowledge", "tasks", "logs"]) {
     await mkdir(path.join(vaultDir, dir), { recursive: true });
   }
-  const configPath = path.join(vaultDir, "hivemark.config.yaml");
+  const hivemarkDir = path.join(vaultDir, ".hivemark");
+  await mkdir(hivemarkDir, { recursive: true });
+
+  const configPath = path.join(hivemarkDir, "config.yaml");
   if (!existsSync(configPath)) {
     await writeFile(
       configPath,
       [
-        "vault_name: My HiveMD Vault",
         "lease_ttl_minutes: 30",
         "model_tiers:",
         "  low_max_input_per_m: 1.0",
@@ -250,14 +293,32 @@ async function setupPersonal(vaultDir, nonInteractive) {
     );
   }
 
+  const gitignorePath = path.join(hivemarkDir, ".gitignore");
+  if (!existsSync(gitignorePath)) {
+    await writeFile(
+      gitignorePath,
+      [
+        "# Local SQLite WAL state and model pricing cache (do not commit)",
+        "hivemark.db",
+        "hivemark.db-wal",
+        "hivemark.db-shm",
+        "model-cache.json",
+        "",
+      ].join("\n"),
+      "utf8"
+    );
+  }
+
   console.log(`\n[Personal Lane — Zero Cloud, Offline SQLite WAL]`);
   console.log(`Vault ready at: ${vaultDir}`);
 
+  linkGlobalCli(nonInteractive);
   await promptConnectIdes({ vaultDir, nonInteractive });
 
   console.log(`\nNext steps:`);
   console.log(`  1. Start HiveMD: pnpm run dev`);
-  console.log(`  2. Open in browser: http://hivemd.localhost:4310 (or pnpm run open)`);
+  console.log(`  2. Open in browser: http://hivemd.localhost:4310 (or hivemd open)`);
+  console.log(`  3. Update anytime: hivemd update`);
 }
 
 async function setupCloudflare(execute, nonInteractive) {
@@ -287,6 +348,8 @@ async function setupCloudflare(execute, nonInteractive) {
       process.exit(buildRes.status ?? 1);
     }
   }
+
+  linkGlobalCli(nonInteractive);
 
   if (!nonInteractive && process.stdin.isTTY) {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -326,6 +389,7 @@ async function setupD1Local(nonInteractive) {
   await writeFile(".env", envContent, { mode: 0o600 });
   console.log("\n[Team Lane — Git Vault + Remote Cloudflare D1]");
   console.log("Wrote .env (mode 0600). Fill in HIVEMARK_CF_* and run: pnpm run dev");
+  linkGlobalCli(nonInteractive);
   await promptConnectIdes({ vaultDir: process.cwd(), nonInteractive });
 }
 
@@ -344,6 +408,7 @@ async function setupPostgres(nonInteractive) {
   await writeFile(".env", envContent, { mode: 0o600 });
   console.log("\n[Team Lane — Self-Hosted Docker + PostgreSQL]");
   console.log("Wrote .env (mode 0600). Start with: docker compose up -d");
+  linkGlobalCli(nonInteractive);
   await promptConnectIdes({
     vaultDir: process.cwd(),
     remoteUrl: "http://hivemd.localhost:4310/api/mcp",

@@ -538,6 +538,7 @@ export function DashboardPage({
                     onHandoff={store.handoffTask}
                     onOpenComplete={(task) => setCompleteTarget(task)}
                     onReleaseLock={store.releaseLock}
+                    onDeleteTask={store.deleteTask}
                     onNavigateToGraphNode={handleNavigateToGraphNode}
                     onEditInVault={handleOpenInVault}
                   />

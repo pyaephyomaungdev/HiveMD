@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowUpCircle,
   BookOpen,
   Check,
   Copy,
@@ -32,7 +33,8 @@ type DocSectionId =
   | "mcp-reference"
   | "sync-architecture"
   | "team-setup"
-  | "security-rbac";
+  | "security-rbac"
+  | "updates";
 
 interface DocSectionMeta {
   id: DocSectionId;
@@ -92,6 +94,13 @@ const DOC_SECTIONS: DocSectionMeta[] = [
     subtitle: "Scoped tokens, HttpOnly cookies, CSRF & audit defenses",
     icon: ShieldCheck,
     keywords: "security audit rbac admin agent viewer token csrf xss path",
+  },
+  {
+    id: "updates",
+    title: "Updates & OTA",
+    subtitle: "Zero re-clone self-updates via hivemd update & CI/CD",
+    icon: ArrowUpCircle,
+    keywords: "update ota upgrade version hivemd update docker cloudflare npm trash delete",
   },
 ];
 
@@ -341,10 +350,12 @@ export function DocsPage({
                 Personal Mode requires <strong className="text-hm-ink">zero cloud accounts</strong>,{" "}
                 <strong className="text-hm-ink">zero Postgres</strong>,{" "}
                 <strong className="text-hm-ink">zero `.env`</strong>, and{" "}
-                <strong className="text-hm-ink">zero sign-in</strong>. HiveMD stores tasks,
-                locks, and your <code className="font-mono text-hm-ink">[[wikilink]]</code>{" "}
-                graph automatically in{" "}
-                <code className="font-mono text-hm-ink">&lt;vault&gt;/.hivemark/hivemark.db</code>{" "}
+                <strong className="text-hm-ink">zero sign-in</strong>. Fresh setups start clean
+                with <strong className="text-hm-ink">0 default tasks</strong> inside{" "}
+                <code className="font-mono text-hm-ink">./.hivemd/vault</code> (with an
+                auto-generated <code className="font-mono text-hm-ink">.hivemark/.gitignore</code>
+                ), storing locks and your <code className="font-mono text-hm-ink">[[wikilink]]</code>{" "}
+                graph in <code className="font-mono text-hm-ink">.hivemark/hivemark.db</code>{" "}
                 using Node.js built-in <code className="font-mono text-hm-ink">node:sqlite</code>{" "}
                 in WAL mode.
               </p>
@@ -642,8 +653,42 @@ docker compose up -d`}
                 pages are available at{" "}
                 <code className="font-mono text-hm-ink">/security</code>,{" "}
                 <code className="font-mono text-hm-ink">/privacy</code>, and{" "}
-                <code className="font-mono text-hm-ink">/terms</code>.
+                <code className="font-mono text-hm-ink">/terms</code>. Deleting tasks from the
+                Dashboard Inspector moves their Markdown source safely into{" "}
+                <code className="font-mono text-hm-ink">.hivemark/trash/</code> rather than
+                permanently erasing it.
               </p>
+            </SectionCard>
+
+            <SectionCard
+              id="updates"
+              title="8. Updating HiveMD (OTA & Self-Update)"
+              badge="Zero Re-Clone"
+            >
+              <p>
+                You <strong className="text-hm-ink">never need to re-clone</strong> HiveMD to
+                update, and your <code className="font-mono text-hm-ink">.hivemd/vault/</code>{" "}
+                notes and database are always preserved. The Dashboard checks{" "}
+                <code className="font-mono text-hm-ink">GET /api/system/version</code> (24h
+                cache, offline-safe) and displays an <strong className="text-hm-ink">Update</strong>{" "}
+                pill in the sidebar footer whenever a newer release is published.
+              </p>
+              <CodeSnippet
+                label="Update commands by install mode"
+                copiedKey={copiedKey}
+                onCopy={handleCopy}
+                code={`# Local Git Clone or Global npm CLI (auto-detects install type)
+hivemd update
+
+# Preview without modifying files
+hivemd update --dry-run
+
+# Self-Hosted Docker Team Mode
+docker compose pull && docker compose up -d
+
+# Cloudflare Worker Team Mode
+# Automatic OTA on v*.*.* Git tag via .github/workflows/release.yml — just refresh!`}
+              />
             </SectionCard>
 
             {onOpenLegal && (

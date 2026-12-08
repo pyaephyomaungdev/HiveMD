@@ -85,6 +85,7 @@ export interface HivemarkStore {
     payload: CompleteTaskPayload
   ) => Promise<{ task: TaskItem; unlockedTaskIds: string[] }>;
   releaseLock: (taskId: string) => Promise<void>;
+  deleteTask: (taskId: string) => Promise<void>;
   syncModels: () => Promise<void>;
 }
 
@@ -666,6 +667,33 @@ export function useHivemark(): HivemarkStore {
     [loadLiveState, mode]
   );
 
+  const deleteTask = useCallback(
+    async (taskId: string) => {
+      if (mode === "live") {
+        const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`, {
+          method: "DELETE",
+          credentials: "same-origin",
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as {
+            message?: string;
+          };
+          throw new Error(data.message ?? `Failed to delete ${taskId}`);
+        }
+        await loadLiveState();
+        return;
+      }
+      const relPath = `tasks/${taskId.toUpperCase()}.md`;
+      setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      setNodes((prev) => {
+        const next = prev.filter((n) => n.relPath !== relPath);
+        setVaultTree(buildVaultTreeFromNodes(next, demoFolders));
+        return next;
+      });
+    },
+    [demoFolders, loadLiveState, mode]
+  );
+
   const syncModels = useCallback(async () => {
     if (mode === "live") {
       await fetch("/api/models/sync", { method: "POST" });
@@ -1018,6 +1046,7 @@ export function useHivemark(): HivemarkStore {
     handoffTask,
     completeTask,
     releaseLock,
+    deleteTask,
     syncModels,
   };
 }

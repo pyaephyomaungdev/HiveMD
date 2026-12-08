@@ -6,6 +6,7 @@ import {
   Lock,
   Play,
   Terminal,
+  Trash2,
   Unlock,
   X,
 } from "lucide-react";
@@ -31,6 +32,7 @@ export interface TaskDrawerProps {
   ) => Promise<void>;
   onOpenComplete: (task: TaskItem) => void;
   onReleaseLock: (taskId: string) => Promise<void>;
+  onDeleteTask?: (taskId: string) => Promise<void>;
   onNavigateToGraphNode: (slug: string) => void;
   onEditInVault?: (slug: string) => void;
 }
@@ -43,6 +45,7 @@ export function TaskDrawer({
   onHandoff,
   onOpenComplete,
   onReleaseLock,
+  onDeleteTask,
   onNavigateToGraphNode,
   onEditInVault,
 }: TaskDrawerProps) {
@@ -52,11 +55,15 @@ export function TaskDrawer({
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [handoffNotes, setHandoffNotes] = useState("");
   const [nextComplexity, setNextComplexity] = useState<TaskComplexity | "">("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setHandoffOpen(false);
     setHandoffNotes("");
     setNextComplexity("");
+    setConfirmDelete(false);
+    setDeleting(false);
     if (!task) return;
     let active = true;
     setLoading(true);
@@ -315,59 +322,114 @@ export function TaskDrawer({
         </form>
       )}
 
+      {/* Inline Delete Confirmation */}
+      {confirmDelete && onDeleteTask && (
+        <div className="shrink-0 space-y-2 border-t border-hm-danger/30 bg-hm-danger/5 px-4 py-3">
+          <p className="text-[12px] text-hm-ink">
+            Delete <span className="font-mono font-semibold">{task.id}</span>?
+            {(task.status === "claimed" || task.status === "in_progress") && (
+              <span className="ml-1 font-medium text-hm-danger">
+                Currently active ({task.assignee ?? "claimed"}).
+              </span>
+            )}
+            {" "}Its Markdown file is moved to <span className="font-mono">.hivemark/trash/</span>.
+          </p>
+          <div className="flex items-center justify-end gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={deleting}
+              onClick={() => setConfirmDelete(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={deleting}
+              onClick={async () => {
+                setDeleting(true);
+                try {
+                  await onDeleteTask(task.id);
+                  onClose();
+                } finally {
+                  setDeleting(false);
+                }
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {deleting ? "Deleting..." : "Confirm Delete"}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Footer Actions */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-hm-border bg-hm-subtle/50 px-4 py-3">
-        {task.status === "backlog" && (
-          <div className="flex min-w-0 items-start gap-2 text-[12px] leading-snug text-hm-ink-muted">
-            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-hm-ink-muted" />
-            <span className="min-w-0 break-words">
-              {dependencies.length > 0
-                ? `Blocked by ${dependencies.map((d) => `[[${d}]]`).join(", ")} — auto-unlocks when done`
-                : "In backlog — waiting for dependencies to complete"}
-            </span>
-          </div>
-        )}
-        {task.status === "ready" && (
-          <Button variant="primary" size="sm" onClick={() => void onClaim(task)}>
-            <Play className="h-3.5 w-3.5" />
-            Claim Task
-          </Button>
-        )}
-        {(task.status === "claimed" ||
-          task.status === "in_progress" ||
-          task.status === "review") && (
-          <>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => onOpenComplete(task)}
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Complete with Evidence
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-hm-border bg-hm-subtle/50 px-4 py-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          {task.status === "backlog" && (
+            <div className="flex min-w-0 items-start gap-2 text-[12px] leading-snug text-hm-ink-muted">
+              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-hm-ink-muted" />
+              <span className="min-w-0 break-words">
+                {dependencies.length > 0
+                  ? `Blocked by ${dependencies.map((d) => `[[${d}]]`).join(", ")} — auto-unlocks when done`
+                  : "In backlog — waiting for dependencies to complete"}
+              </span>
+            </div>
+          )}
+          {task.status === "ready" && (
+            <Button variant="primary" size="sm" onClick={() => void onClaim(task)}>
+              <Play className="h-3.5 w-3.5" />
+              Claim Task
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setHandoffOpen((v) => !v)}
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5" />
-              Handoff
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void onReleaseLock(task.id)}
-            >
-              <Unlock className="h-3.5 w-3.5" />
-              Release Lock
-            </Button>
-          </>
-        )}
-        {task.status === "done" && (
-          <div className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-hm-accent">
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-            <span>Completed with verified evidence</span>
-          </div>
+          )}
+          {(task.status === "claimed" ||
+            task.status === "in_progress" ||
+            task.status === "review") && (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => onOpenComplete(task)}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Complete with Evidence
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setHandoffOpen((v) => !v)}
+              >
+                <ArrowRightLeft className="h-3.5 w-3.5" />
+                Handoff
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void onReleaseLock(task.id)}
+              >
+                <Unlock className="h-3.5 w-3.5" />
+                Release Lock
+              </Button>
+            </>
+          )}
+          {task.status === "done" && (
+            <div className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-hm-accent">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Completed with verified evidence</span>
+            </div>
+          )}
+        </div>
+        {onDeleteTask && (
+          <button
+            type="button"
+            onClick={() => setConfirmDelete((v) => !v)}
+            aria-label={`Delete ${task.id}`}
+            title={`Delete ${task.id}`}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-danger/10 hover:text-hm-danger cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
         )}
       </div>
     </aside>

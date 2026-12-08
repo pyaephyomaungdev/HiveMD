@@ -741,6 +741,52 @@ export class HivemarkService {
     return { task: updated, relPath };
   }
 
+  async deleteTask(
+    taskId: string,
+    actorId?: string
+  ): Promise<{ taskId: string; relPath: string; trashRelPath: string | null }> {
+    this.ensureInitialized();
+    const normalizedId = taskId.trim().toUpperCase();
+    const existing = await this.repo.getTask(this.workspace.id, normalizedId);
+    if (!existing) {
+      throw new Error(`Task not found: ${normalizedId}`);
+    }
+
+    const node = await this.repo.getNodeBySlug(
+      this.workspace.id,
+      normalizedId.toLowerCase()
+    );
+    const relPath = node?.relPath ?? `tasks/${normalizedId}.md`;
+    const absPath = await assertWithinVault(this.vaultPath, relPath);
+
+    let trashRelPath: string | null = null;
+    try {
+      await access(absPath);
+      trashRelPath = `.hivemark/trash/${Date.now()}-${normalizedId}.md`;
+      const trashAbs = await assertWithinVault(this.vaultPath, trashRelPath);
+      await mkdir(path.dirname(trashAbs), { recursive: true });
+      await rename(absPath, trashAbs);
+    } catch {
+      trashRelPath = null;
+    }
+
+    await this.repo.deleteNodeByRelPath(this.workspace.id, relPath);
+    await this.repo.appendLog({
+      workspaceId: this.workspace.id,
+      taskId: normalizedId,
+      agentId: actorId?.trim() || this.defaultAgentId,
+      action: "task.deleted",
+      payload: {
+        title: existing.title,
+        previousStatus: existing.status,
+        previousAssignee: existing.assignee,
+        trashRelPath,
+      },
+    });
+
+    return { taskId: normalizedId, relPath, trashRelPath };
+  }
+
   async getBoardSummary(): Promise<{
     workspace: WorkspaceRecord;
     countsByStatus: Record<string, number>;

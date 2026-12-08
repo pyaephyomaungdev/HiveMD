@@ -838,6 +838,25 @@ export default {
           markdown: file?.content ?? null,
         });
       }
+      if (pathname.startsWith("/api/tasks/") && request.method === "DELETE") {
+        if (principal.role !== "admin") {
+          return jsonResponse({ error: "Forbidden", message: "Admin only" }, 403);
+        }
+        const id = decodeURIComponent(pathname.slice("/api/tasks/".length)).toUpperCase();
+        const existing = await service.repo.getTask(workspace.id, id);
+        if (!existing) return jsonResponse({ error: "NotFound" }, 404);
+        const relPath = `tasks/${id}.md`;
+        await service.repo.deleteVaultFile(workspace.id, relPath);
+        await service.repo.deleteNodeByRelPath(workspace.id, relPath);
+        await service.repo.appendLog({
+          workspaceId: workspace.id,
+          taskId: id,
+          agentId: principal.subject,
+          action: "task.deleted",
+          payload: { title: existing.title, previousStatus: existing.status },
+        });
+        return jsonResponse({ deleted: true, taskId: id, relPath });
+      }
       if (pathname.endsWith("/handoff") && request.method === "POST") {
         const id = pathname.split("/")[3]!;
         const body = (await request.json()) as {

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -10,7 +11,9 @@ import {
   Param,
   Post,
   Query,
+  Req,
 } from "@nestjs/common";
+import type { Request } from "express";
 import { z } from "zod";
 import {
   EvidencePayloadSchema,
@@ -21,6 +24,7 @@ import {
   normalizeSlug,
   parseTaskDocument,
 } from "@hivemark/core";
+import { RequireRole, type AuthPrincipal } from "../auth/auth.guard.js";
 import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
 import { EventsGateway } from "../realtime/events.gateway.js";
 
@@ -231,5 +235,21 @@ export class TasksController {
     });
 
     return { task };
+  }
+
+  @RequireRole("admin")
+  @Delete(":id")
+  @HttpCode(HttpStatus.OK)
+  async deleteTask(
+    @Param("id") id: string,
+    @Req() req: Request & { principal?: AuthPrincipal }
+  ) {
+    const actorId = req.principal?.subject ?? "dashboard";
+    const result = await this.runtime.service.deleteTask(id, actorId);
+    this.events.emitEvent({
+      type: "vault.deleted",
+      relPath: result.relPath,
+    });
+    return { deleted: true, ...result };
   }
 }

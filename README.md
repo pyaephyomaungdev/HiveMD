@@ -13,6 +13,8 @@
     ·
     <a href="#mcp-server">MCP Server</a>
     ·
+    <a href="#updates">Updates (OTA)</a>
+    ·
     <a href="#security">Security</a>
     ·
     <a href="#support">Support</a>
@@ -65,6 +67,7 @@ pnpm run dev
 pnpm run open   # opens http://hivemd.localhost:4310 in your browser
 ```
 
+- **Clean Default Vault (0 Sample Tasks):** Fresh setups start clean at `./.hivemd/vault` (no pre-filled demo tasks). `hivemd init` also generates `.hivemark/config.yaml` and `.hivemark/.gitignore` so local SQLite WAL files stay out of Git.
 - **Local Web Dashboard, Docs & Trust Pages:** `http://hivemd.localhost:5173` (or `http://localhost:5173`) — `/` Overview, `/app` Workspace, `/docs` Interactive Docs, `/security`, `/privacy`, `/terms`
 - **Local SQLite WAL Database:** Automatically created at `<vault>/.hivemark/hivemark.db` (`BEGIN IMMEDIATE` atomic task locking)
 - **1-Click IDE Auto-Connect (`hivemd connect`):** Detects **Antigravity**, **Claude Code**, **Cursor**, and **ZCode**, backs up existing MCP configs (`.bak`), and merges `mcpServers.hivemd` safely (also available inside **Dashboard → MCP & Keys**). Or paste manually:
@@ -125,6 +128,7 @@ See **[`docs/TEAM-SETUP.md`](docs/TEAM-SETUP.md)** for step-by-step Cloudflare D
 - **Hardened Security Boundaries:** Verified against [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) — DNS-rebinding `Host` guards, fail-closed remote startup checks, binary image magic-byte verification, RBAC evidence-gate protection, sliding-window rate limiting, and audit log secret redaction.
 - **Zero-Config Model Auto-Tiering:** Syncs OpenRouter / LiteLLM pricing (with bundled offline fallback) into **Tier 1 Low** (`<$1/1M`), **Tier 2 Medium** (`$1–$5/1M`), and **Tier 3 High** (`>$5/1M`) across Google, Anthropic, xAI, and Z.AI.
 - **Evidence Gate + Auto-Unlock:** `complete_task` verifies Git commit SHAs via `git rev-parse --verify` and blocks placeholder test summaries before writing `## Evidence` and promoting dependent `backlog` tasks to `ready`.
+- **Safe Task Deletion & OTA Updates:** Delete tasks directly from the Dashboard Task Inspector (with active-claim warnings and soft-delete backup to `.hivemark/trash/`), and stay current with built-in `/api/system/version` update notifications and `hivemd update`.
 
 ---
 
@@ -194,15 +198,32 @@ HiveMD exposes **11 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `HIVEMARK_VAULT_PATH` | `./templates/sample-vault` (dev) | Root directory of the Markdown vault |
+| `HIVEMARK_VAULT_PATH` | `./.hivemd/vault` | Root directory of the Markdown vault |
 | `HIVEMARK_REPO_ROOT` | `HIVEMARK_VAULT_PATH` | Git repository root used by the Evidence Gate |
-| `HIVEMARK_PORT` | `4310` | NestJS API / WebSocket / `/api/mcp` port |
-| `HIVEMARK_HOST` | `127.0.0.1` | API bind host |
-| `DATABASE_URL` | *(unset -> SQLite WAL)* | PostgreSQL connection URL for team mode |
-| `AUTH_MODE` | `local` | `local` or `clerk` |
+| `HIVEMARK_API_PORT` | `4310` | NestJS API / WebSocket / `/api/mcp` port (also accepts `PORT` or `HIVEMARK_PORT`) |
+| `HIVEMARK_API_HOST` | `127.0.0.1` | API bind host (also accepts `HIVEMARK_HOST`) |
+| `DATABASE_URL` | *(unset -> SQLite WAL)* | PostgreSQL (`postgres://...`) or Cloudflare D1 (`d1://...`) URL for team mode |
+| `AUTH_MODE` | `local` | `local`, `token`, `clerk`, or `cloudflare_access` |
+| `HIVEMARK_ADMIN_TOKEN` | *(unset)* | Admin Bearer token (>=32 chars) required for `AUTH_MODE=token` |
 | `CLERK_SECRET_KEY` | *(unset)* | Clerk backend secret key when `AUTH_MODE=clerk` |
 | `HIVEMARK_AGENT_API_TOKEN` | *(unset)* | Static Bearer token for headless agents & `/api/mcp` |
 | `HIVEMARK_CORS_ORIGINS` | `http://localhost:5173,...` | Allowed browser origins for REST & WebSockets |
+| `HIVEMARK_UPDATE_REPO` | *(unset)* | Optional `owner/repo` fallback for GitHub Releases OTA update checks |
+
+---
+
+## <a id="updates"></a>Updating HiveMD (OTA & Self-Update)
+
+You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markdown files and SQLite/Postgres/D1 data are always preserved.
+
+- **In-App Update Notification:** The Web Dashboard checks `GET /api/system/version` (cached 24h, offline-safe) and displays an **`Update vX.Y.Z`** pill in the sidebar footer whenever a newer release is available.
+
+| Install Method | How to Update |
+| :--- | :--- |
+| **npm / `npx` CLI** | Run `hivemd update` (or `npm install -g hivemd@latest`), then restart the server |
+| **Local Git Clone** | Run `hivemd update` inside your clone — automatically runs `git pull --ff-only && pnpm install && pnpm build` |
+| **Docker (Team Mode)** | Run `docker compose pull && docker compose up -d` |
+| **Cloudflare Worker (Team)** | **Automatic OTA** — pushing a `v*.*.*` tag triggers `.github/workflows/release.yml` to deploy Workers, GHCR Docker, and npm; just refresh the browser |
 
 ---
 
