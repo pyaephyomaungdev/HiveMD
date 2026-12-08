@@ -360,30 +360,24 @@ export function DocsPage({
                 in WAL mode.
               </p>
               <CodeSnippet
-                label="Interactive Setup Wizard (Personal / Team Lane + IDE Multi-Select)"
+                label="Zero-Clone npm Quickstart (Recommended)"
+                copiedKey={copiedKey}
+                onCopy={handleCopy}
+                code={`# 1. Initialize clean ./.hivemd/vault (0 default tasks + auto .gitignore)
+npx -y hivemd init
+
+# 2. Auto-detect & connect Antigravity, Claude Code, Cursor, ZCode
+npx -y hivemd connect`}
+              />
+              <CodeSnippet
+                label="Full Local Web Dashboard + API (From Source)"
                 copiedKey={copiedKey}
                 onCopy={handleCopy}
                 code={`git clone https://github.com/pyaephyomaungdev/HiveMD.git
 cd HiveMD
 pnpm install && pnpm build
-
-# Interactive TUI: pick Personal or Team lane + toggle IDEs with Space/Enter
-pnpm run setup
-
-# Launch Web Dashboard + Local API & MCP
-pnpm run dev
-
-# Open friendly local domain in browser (works natively without /etc/hosts)
-pnpm run open   # opens http://hivemd.localhost:4310 (dev: http://hivemd.localhost:5173)`}
-              />
-              <CodeSnippet
-                label="Optional: Initialize a standalone personal vault or use hivemd.local"
-                copiedKey={copiedKey}
-                onCopy={handleCopy}
-                code={`node packages/mcp-server/dist/cli.js init --vault ./my-vault
-
-# Optional if you also want http://hivemd.local:5173 instead of hivemd.localhost:
-# echo "127.0.0.1 hivemd.local" | sudo tee -a /etc/hosts`}
+pnpm run setup   # interactive wizard + links hivemd CLI
+pnpm run dev     # open http://hivemd.localhost:4310 (or hivemd open)`}
               />
             </SectionCard>
 

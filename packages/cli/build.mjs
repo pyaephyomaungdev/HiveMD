@@ -70,7 +70,7 @@ async function main() {
   for (const docFile of ["README.md", "LICENSE"]) {
     const src = path.join(repoRoot, docFile);
     if (existsSync(src)) {
-      copyFileSync(src, path.join(cliDir, docFile));
+      copyFileSync(src, path.join(distDir, docFile));
     }
   }
 

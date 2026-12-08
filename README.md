@@ -49,22 +49,24 @@
 
 ### 1. Personal Use (Default — Zero Config, Offline SQLite WAL)
 
-**No Cloudflare account, no Postgres, no `.env`, and no login required.** Install and connect MCP in 30 seconds:
+**No Cloudflare account, no Postgres, no `.env`, and no `git clone` required.** Initialize a clean local vault and connect your IDEs in 10 seconds via npm:
+
+```bash
+# Initialize a clean local vault (./.hivemd/vault) with 0 sample tasks
+npx -y hivemd init
+
+# Auto-connect detected IDEs (Antigravity, Claude Code, Cursor, ZCode)
+npx -y hivemd connect
+```
+
+To run the full **Local Web Dashboard + API** from source:
 
 ```bash
 git clone https://github.com/pyaephyomaungdev/HiveMD.git
 cd HiveMD
 pnpm install && pnpm build
-
-# Option A: Interactive Setup Wizard (Personal / Team Lane + IDE Multi-Select)
-pnpm run setup
-
-# Option B: Initialize a personal vault & auto-connect detected IDEs directly
-pnpm run connect -- --vault ./my-vault
-
-# Option C: Launch the full Local Web Dashboard + API + /api/mcp
-pnpm run dev
-pnpm run open   # opens http://hivemd.localhost:4310 in your browser
+pnpm run setup   # interactive wizard + auto-links `hivemd` CLI
+pnpm run dev     # launches Dashboard & API at http://hivemd.localhost:4310
 ```
 
 - **Clean Default Vault (0 Sample Tasks):** Fresh setups start clean at `./.hivemd/vault` (no pre-filled demo tasks). `hivemd init` also generates `.hivemark/config.yaml` and `.hivemark/.gitignore` so local SQLite WAL files stay out of Git.
