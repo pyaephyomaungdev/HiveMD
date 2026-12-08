@@ -17,10 +17,12 @@ build/
 coverage/
 
 # Hivemark local runtime DB & temp files
-.hivemark/*.db
-.hivemark/*.db-shm
-.hivemark/*.db-wal
-.hivemark/.tmp/
+**/.hivemark/*.db
+**/.hivemark/*.db-shm
+**/.hivemark/*.db-wal
+**/.hivemark/.tmp/
+*.db-shm
+*.db-wal
 
 # OS & editor
 .DS_Store
