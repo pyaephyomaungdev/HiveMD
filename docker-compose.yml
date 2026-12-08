@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_USER: hivemd
       POSTGRES_DB: hivemd
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run pnpm run setup -- --mode=postgres first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env before running docker compose up}
     volumes:
       - hivemd_pg_data:/var/lib/postgresql/data
     healthcheck:

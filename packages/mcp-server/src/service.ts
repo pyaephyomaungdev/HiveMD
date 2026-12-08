@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   access,
   mkdir,
@@ -466,45 +467,17 @@ export class HivemarkService {
   }): Promise<CreateTaskOutput> {
     this.ensureInitialized();
 
-    const taskId = await this.repo.nextTaskId(this.workspace.id);
     const complexity = input.complexity ?? "medium";
     const evidenceRequired =
       input.evidenceRequired ?? this.config.default_evidence;
-
     const depTaskIds = (input.dependsOn ?? []).map(normalizeTaskIdRef);
-    if (depTaskIds.length > 0) {
-      const existingTasks = await this.repo.listTasks(this.workspace.id);
-      const depMap = new Map<string, string[]>();
-      for (const t of existingTasks) {
-        depMap.set(
-          t.id.toUpperCase(),
-          await this.repo.getTaskDependencies(this.workspace.id, t.id)
-        );
-      }
-      const cycle = detectDependencyCycle(taskId, depTaskIds, depMap);
-      if (cycle) {
-        throw new CircularDependencyError(cycle);
-      }
-    }
-
     const clusterLink = input.cluster ? formatWikilink(input.cluster) : null;
     const dependsOnLinks = depTaskIds.map((d) => formatWikilink(d));
     const relatedDocLinks = (input.relatedDocs ?? []).map(formatWikilink);
-
     const initialStatus = depTaskIds.length > 0 ? "backlog" : "ready";
-    const frontmatter: Record<string, unknown> = {
-      id: taskId,
-      title: input.title,
-      status: initialStatus,
-      complexity,
-      preferred_model: input.preferredModel ?? null,
-      cluster: clusterLink,
-      depends_on: dependsOnLinks,
-      related_docs: relatedDocLinks,
-      assignee: null,
-      resolved_model: null,
-      evidence_required: evidenceRequired,
-    };
+    const clusterSlug = clusterLink
+      ? normalizeSlug(clusterLink.replace(/^\[\[|\]\]$/g, ""))
+      : null;
 
     const body = [
       "## Objective",
@@ -516,43 +489,104 @@ export class HivemarkService {
       "",
     ].join("\n");
 
-    const relPath = `tasks/${taskId}.md`;
-    const markdown = serializeMarkdownDocument(frontmatter, body);
-    const { absPath, contentHash } = await writeVaultFileAtomic(
-      this.vaultPath,
-      relPath,
-      markdown
-    );
-    const fileStat = await stat(absPath);
-    const parsed = parseTaskDocument(markdown, relPath);
+    let taskId = "";
+    let relPath = "";
+    let parsed!: ReturnType<typeof parseTaskDocument>;
+    let node!: Awaited<ReturnType<HivemarkRepository["upsertNode"]>>;
+    let createdTask!: TaskRecord;
 
-    const node = await this.repo.upsertNode({
-      workspaceId: this.workspace.id,
-      slug: parsed.slug,
-      relPath,
-      nodeType: "task",
-      title: parsed.title,
-      contentHash,
-      frontmatter: parsed.frontmatter,
-      wordCount: parsed.wordCount,
-      mtimeMs: Math.round(fileStat.mtimeMs),
-    });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      taskId = await this.repo.nextTaskId(this.workspace.id);
 
-    const clusterSlug = clusterLink
-      ? normalizeSlug(clusterLink.replace(/^\[\[|\]\]$/g, ""))
-      : null;
+      if (depTaskIds.length > 0) {
+        const existingTasks = await this.repo.listTasks(this.workspace.id);
+        const depMap = new Map<string, string[]>();
+        for (const t of existingTasks) {
+          depMap.set(
+            t.id.toUpperCase(),
+            await this.repo.getTaskDependencies(this.workspace.id, t.id)
+          );
+        }
+        const cycle = detectDependencyCycle(taskId, depTaskIds, depMap);
+        if (cycle) {
+          throw new CircularDependencyError(cycle);
+        }
+      }
 
-    const createdTask = await this.repo.createTask({
-      workspaceId: this.workspace.id,
-      id: taskId,
-      nodeId: node.id,
-      title: input.title,
-      complexity,
-      preferredModel: input.preferredModel ?? null,
-      clusterSlug,
-      dependsOnTaskIds: depTaskIds,
-      evidenceRequired,
-    });
+      const frontmatter: Record<string, unknown> = {
+        id: taskId,
+        title: input.title,
+        status: initialStatus,
+        complexity,
+        preferred_model: input.preferredModel ?? null,
+        cluster: clusterLink,
+        depends_on: dependsOnLinks,
+        related_docs: relatedDocLinks,
+        assignee: null,
+        resolved_model: null,
+        evidence_required: evidenceRequired,
+      };
+
+      relPath = `tasks/${taskId}.md`;
+      const markdown = serializeMarkdownDocument(frontmatter, body);
+      parsed = parseTaskDocument(markdown, relPath);
+
+      const absPath = await assertWithinVault(this.vaultPath, relPath);
+      await mkdir(path.dirname(absPath), { recursive: true });
+      try {
+        // Reserve the file exclusively so concurrent createTask calls cannot overwrite each other
+        await writeFile(absPath, markdown, { encoding: "utf8", flag: "wx" });
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "EEXIST" && attempt < 4) {
+          continue;
+        }
+        throw err;
+      }
+
+      const { contentHash } = await writeVaultFileAtomic(
+        this.vaultPath,
+        relPath,
+        markdown
+      );
+      const fileStat = await stat(absPath);
+
+      node = await this.repo.upsertNode({
+        workspaceId: this.workspace.id,
+        slug: parsed.slug,
+        relPath,
+        nodeType: "task",
+        title: parsed.title,
+        contentHash,
+        frontmatter: parsed.frontmatter,
+        wordCount: parsed.wordCount,
+        mtimeMs: Math.round(fileStat.mtimeMs),
+      });
+
+      try {
+        createdTask = await this.repo.createTask({
+          workspaceId: this.workspace.id,
+          id: taskId,
+          nodeId: node.id,
+          title: input.title,
+          complexity,
+          preferredModel: input.preferredModel ?? null,
+          clusterSlug,
+          dependsOnTaskIds: depTaskIds,
+          evidenceRequired,
+        });
+        break;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message.toLowerCase() : "";
+        if (
+          attempt < 4 &&
+          (msg.includes("unique") || msg.includes("duplicate key"))
+        ) {
+          await unlink(absPath).catch(() => undefined);
+          continue;
+        }
+        throw err;
+      }
+    }
 
     const fmEdges = extractTaskFrontmatterEdges(parsed.task);
     await this.repo.replaceNodeEdges({
@@ -1130,7 +1164,8 @@ export class HivemarkService {
       .replace(/[^a-z0-9_-]+/g, "-")
       .replace(/^-+|-+$/g, "");
     const safeStem = baseName || "image";
-    const relPath = `assets/${Date.now()}-${safeStem}${ext}`;
+    const suffix = randomBytes(4).toString("hex");
+    const relPath = `assets/${Date.now()}-${suffix}-${safeStem}${ext}`;
     const absPath = await assertWithinVault(this.vaultPath, relPath);
     await mkdir(path.dirname(absPath), { recursive: true });
     await writeFile(absPath, buffer);

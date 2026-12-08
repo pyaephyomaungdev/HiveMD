@@ -194,7 +194,7 @@ export class CloudHivemarkService {
     }));
   }
 
-  async initialize(): Promise<void> {
+  async initialize(options?: { seedSampleData?: boolean }): Promise<void> {
     if (this.initialized) return;
     await this.repo.initialize();
     this.workspace = await this.repo.ensureWorkspace({
@@ -203,10 +203,12 @@ export class CloudHivemarkService {
       vaultPath: "cloudflare-d1://vault",
     });
 
-    const existing = await this.repo.listVaultFiles(this.workspace.id);
-    if (existing.length === 0) {
-      for (const seed of DEFAULT_SEED_FILES) {
-        await this.writeVaultFile(seed.relPath, seed.content, "system");
+    if (options?.seedSampleData) {
+      const existing = await this.repo.listVaultFiles(this.workspace.id);
+      if (existing.length === 0) {
+        for (const seed of DEFAULT_SEED_FILES) {
+          await this.writeVaultFile(seed.relPath, seed.content, "system");
+        }
       }
     }
     this.initialized = true;
@@ -834,7 +836,12 @@ export class CloudHivemarkService {
         .toLowerCase()
         .replace(/[^a-z0-9_-]+/g, "-")
         .replace(/^-+|-+$/g, "") || "image";
-    const relPath = `assets/${Date.now()}-${stem}${ext}`;
+    const rand = new Uint8Array(4);
+    crypto.getRandomValues(rand);
+    const suffix = Array.from(rand)
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    const relPath = `assets/${Date.now()}-${suffix}-${stem}${ext}`;
 
     if (this.r2Bucket) {
       await this.r2Bucket.put(relPath, bytes, {

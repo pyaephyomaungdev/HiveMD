@@ -78,7 +78,21 @@ export function toVaultRelPath(vaultRoot: string, absPath: string): string {
   } catch {
     // Keep path.resolve fallback if vaultRoot does not exist yet
   }
-  const rel = path.relative(resolvedRoot, path.resolve(absPath));
+  let resolvedAbs = path.resolve(absPath);
+  try {
+    resolvedAbs = realpathSync(resolvedAbs);
+  } catch {
+    // On unlink (deleted file), resolve parent dir so /var vs /private/var stays consistent
+    try {
+      resolvedAbs = path.join(
+        realpathSync(path.dirname(resolvedAbs)),
+        path.basename(resolvedAbs)
+      );
+    } catch {
+      // Keep path.resolve fallback
+    }
+  }
+  const rel = path.relative(resolvedRoot, resolvedAbs);
   return rel.split(path.sep).join("/");
 }
 

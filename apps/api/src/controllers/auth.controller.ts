@@ -111,6 +111,12 @@ export class AuthController {
       throw new UnauthorizedException("Invalid workspace token");
     }
 
+    if (principal.mode === "clerk_jwt") {
+      throw new BadRequestException(
+        "Clerk JWTs must be sent as Authorization: Bearer headers rather than session cookies"
+      );
+    }
+
     const cookieVal = createSessionCookieValue(body.token, this.config);
     const secureFlag = isHttpsRequest(req) ? "; Secure" : "";
     res.setHeader(

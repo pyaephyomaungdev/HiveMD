@@ -74,15 +74,12 @@ export class TasksController {
     @Query("cluster") cluster?: string,
     @Query("assignee") assignee?: string
   ) {
-    const repo = this.runtime.service.getRepository();
-    const workspace = this.runtime.service.getWorkspace();
-
     const parsedStatus = status ? TaskStatusSchema.parse(status) : undefined;
     const parsedComplexity = complexity
       ? TaskComplexitySchema.parse(complexity)
       : undefined;
 
-    const tasks = await repo.listTasks(workspace.id, {
+    const tasks = await this.runtime.service.listTasks({
       status: parsedStatus,
       complexity: parsedComplexity,
       clusterSlug: cluster ? normalizeSlug(cluster) : undefined,

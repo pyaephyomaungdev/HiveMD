@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
@@ -109,14 +108,7 @@ export function validateApiSecurityConfig(
 }
 
 function resolveDefaultVaultPath(): string {
-  const sampleVault = path.resolve(
-    import.meta.dirname,
-    "../../../templates/sample-vault"
-  );
-  if (existsSync(sampleVault)) {
-    return sampleVault;
-  }
-  return process.cwd();
+  return path.resolve(process.cwd(), ".hivemd", "vault");
 }
 
 export function loadApiConfigFromEnv(
@@ -126,7 +118,8 @@ export function loadApiConfigFromEnv(
     env.HIVEMARK_VAULT_PATH ?? resolveDefaultVaultPath()
   );
   const repoRoot = path.resolve(env.HIVEMARK_REPO_ROOT ?? vaultPath);
-  const portRaw = env.PORT ?? env.HIVEMARK_API_PORT ?? "4310";
+  const portRaw =
+    env.PORT ?? env.HIVEMARK_API_PORT ?? env.HIVEMARK_PORT ?? "4310";
   const parsedPort = Number.parseInt(portRaw, 10);
 
   const corsOrigins = env.HIVEMARK_CORS_ORIGINS

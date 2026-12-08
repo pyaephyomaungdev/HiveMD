@@ -20,6 +20,7 @@ import type {
   HealthInfo,
   ModelItem,
   TaskItem,
+  UpdateInfo,
   VaultAssetResult,
   VaultRenameResult,
   VaultSearchMatch,
@@ -33,6 +34,7 @@ export interface HivemarkStore {
   mode: "live" | "demo";
   loading: boolean;
   health: HealthInfo | null;
+  updateInfo: UpdateInfo | null;
   authSession: AuthSessionInfo | null;
   authRequired: boolean;
   tasks: TaskItem[];
@@ -90,6 +92,7 @@ export function useHivemark(): HivemarkStore {
   const [mode, setMode] = useState<"live" | "demo">("demo");
   const [loading, setLoading] = useState(true);
   const [health, setHealth] = useState<HealthInfo | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [authSession, setAuthSession] = useState<AuthSessionInfo | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
   const [demoOverride, setDemoOverride] = useState(false);
@@ -220,6 +223,20 @@ export function useHivemark(): HivemarkStore {
       socket?.disconnect();
     };
   }, [authRequired, health?.dialect, loadLiveState, refresh]);
+
+  useEffect(() => {
+    if (mode !== "live") return;
+    let cancelled = false;
+    void fetch("/api/system/version", { credentials: "same-origin" })
+      .then((res) => (res.ok ? (res.json() as Promise<UpdateInfo>) : null))
+      .then((info) => {
+        if (!cancelled && info) setUpdateInfo(info);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
 
   useEffect(() => {
     if (
@@ -970,6 +987,7 @@ export function useHivemark(): HivemarkStore {
     mode,
     loading,
     health,
+    updateInfo,
     authSession,
     authRequired,
     tasks,

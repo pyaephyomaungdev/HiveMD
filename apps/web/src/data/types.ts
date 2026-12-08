@@ -121,6 +121,16 @@ export interface HealthInfo {
   wsClients?: number;
 }
 
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  releaseUrl: string | null;
+  checkedAt: string;
+  source: "npm" | "github" | "offline";
+  updateCommand: string;
+}
+
 export interface VaultTreeEntry {
   name: string;
   relPath: string;

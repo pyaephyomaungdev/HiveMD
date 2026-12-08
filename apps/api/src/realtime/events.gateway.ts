@@ -4,6 +4,7 @@ import {
   WebSocketServer,
   type OnGatewayConnection,
   type OnGatewayDisconnect,
+  type OnGatewayInit,
 } from "@nestjs/websockets";
 import type { HivemarkRepository } from "@hivemark/db";
 import type { Server, Socket } from "socket.io";
@@ -30,7 +31,7 @@ export type HivemarkRealtimeEvent =
   },
 })
 export class EventsGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer()
   private server?: Server;
@@ -44,15 +45,28 @@ export class EventsGateway
     this.repo = repo;
   }
 
-  async handleConnection(client: Socket): Promise<void> {
+  afterInit(server: Server): void {
+    server.use((client, next) => {
+      void this.authorizeSocket(client)
+        .then((allowed) => {
+          if (allowed) {
+            next();
+          } else {
+            next(new Error("Unauthorized WebSocket connection"));
+          }
+        })
+        .catch(() => next(new Error("Unauthorized WebSocket connection")));
+    });
+  }
+
+  private async authorizeSocket(client: Socket): Promise<boolean> {
     const origin = client.handshake.headers.origin;
     if (
       typeof origin === "string" &&
       origin.length > 0 &&
       !this.config.corsOrigins.includes(origin)
     ) {
-      client.disconnect(true);
-      return;
+      return false;
     }
 
     if (this.config.authMode !== "local") {
@@ -74,11 +88,14 @@ export class EventsGateway
         cfHeader
       );
       if (!principal) {
-        client.disconnect(true);
-        return;
+        return false;
       }
     }
 
+    return true;
+  }
+
+  handleConnection(client: Socket): void {
     this.connectedClients.add(client.id);
   }
 

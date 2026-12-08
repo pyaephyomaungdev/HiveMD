@@ -67,11 +67,15 @@ export class SlidingWindowLimiter {
 }
 
 function getClientIp(req: Request): string {
-  const fwd = req.headers["x-forwarded-for"];
-  if (typeof fwd === "string" && fwd.trim()) {
-    return fwd.split(",")[0]!.trim();
+  const trustProxy = Boolean(req.app?.get?.("trust proxy"));
+  if (trustProxy) {
+    const fwd = req.headers["x-forwarded-for"];
+    if (typeof fwd === "string" && fwd.trim()) {
+      return fwd.split(",")[0]!.trim();
+    }
+    if (req.ip) return req.ip;
   }
-  return req.ip || req.socket.remoteAddress || "unknown";
+  return req.socket.remoteAddress || req.ip || "unknown";
 }
 
 export function createRateLimitMiddleware() {

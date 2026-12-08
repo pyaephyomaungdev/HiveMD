@@ -48,16 +48,39 @@ const ROLE_RANK: Record<WorkspaceRole, number> = {
 };
 
 const authFailBuckets = new Map<string, number[]>();
+const MAX_AUTH_BUCKET_ENTRIES = 5_000;
+
+function pruneAuthBuckets(cutoff: number): void {
+  if (authFailBuckets.size <= MAX_AUTH_BUCKET_ENTRIES) return;
+  for (const [key, list] of authFailBuckets.entries()) {
+    const fresh = list.filter((ts) => ts > cutoff);
+    if (fresh.length === 0) {
+      authFailBuckets.delete(key);
+    } else {
+      authFailBuckets.set(key, fresh);
+    }
+  }
+  while (authFailBuckets.size > MAX_AUTH_BUCKET_ENTRIES) {
+    const oldestKey = authFailBuckets.keys().next().value;
+    if (oldestKey === undefined) break;
+    authFailBuckets.delete(oldestKey);
+  }
+}
 
 function isRateLimitedAuth(ip: string): boolean {
   const cutoff = Date.now() - 60_000;
   const stamps = (authFailBuckets.get(ip) ?? []).filter((ts) => ts > cutoff);
+  if (stamps.length === 0) {
+    authFailBuckets.delete(ip);
+    return false;
+  }
   authFailBuckets.set(ip, stamps);
   return stamps.length >= 10;
 }
 
 function recordAuthFailure(ip: string): void {
   const cutoff = Date.now() - 60_000;
+  pruneAuthBuckets(cutoff);
   const stamps = (authFailBuckets.get(ip) ?? []).filter((ts) => ts > cutoff);
   stamps.push(Date.now());
   authFailBuckets.set(ip, stamps);
@@ -143,7 +166,11 @@ function getCookie(req: Request, name: string): string | null {
     const idx = part.indexOf("=");
     if (idx === -1) continue;
     if (part.slice(0, idx).trim() === name) {
-      return decodeURIComponent(part.slice(idx + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return null;
+      }
     }
   }
   return null;
@@ -687,9 +714,15 @@ export default {
     if (principal.authVia === "cookie" && isMutation) {
       const origin = request.headers.get("origin");
       const secFetch = request.headers.get("sec-fetch-site");
-      const sameOrigin =
-        secFetch === "same-origin" ||
-        (origin && new URL(origin).host === url.host);
+      let originMatchesHost = false;
+      if (origin) {
+        try {
+          originMatchesHost = new URL(origin).host === url.host;
+        } catch {
+          originMatchesHost = false;
+        }
+      }
+      const sameOrigin = secFetch === "same-origin" || originMatchesHost;
       if (!sameOrigin) {
         return jsonResponse(
           { error: "Forbidden", message: "CSRF origin check failed" },
@@ -698,7 +731,9 @@ export default {
       }
     }
 
-    const minRole: WorkspaceRole = isMutation ? "agent" : "viewer";
+    // MCP Streamable HTTP uses POST even for read-only tools; viewer write attempts are enforced inside createWorkerMcpServer
+    const minRole: WorkspaceRole =
+      pathname === "/api/mcp" || !isMutation ? "viewer" : "agent";
     if (ROLE_RANK[principal.role] < ROLE_RANK[minRole]) {
       return jsonResponse(
         { error: "Forbidden", message: "Insufficient role permissions" },
@@ -794,7 +829,14 @@ export default {
         const task = await service.repo.getTask(workspace.id, id);
         if (!task) return jsonResponse({ error: "NotFound" }, 404);
         const dependencies = await service.repo.getTaskDependencies(workspace.id, id);
-        return jsonResponse({ task, dependencies });
+        const relPath = `tasks/${task.id}.md`;
+        const file = await service.repo.getVaultFile(workspace.id, relPath);
+        return jsonResponse({
+          task,
+          dependencies,
+          relPath,
+          markdown: file?.content ?? null,
+        });
       }
       if (pathname.endsWith("/handoff") && request.method === "POST") {
         const id = pathname.split("/")[3]!;
@@ -828,8 +870,22 @@ export default {
         return jsonResponse({ nodes, edges });
       }
 
+      if (pathname.startsWith("/api/nodes/") && request.method === "GET") {
+        const slug = decodeURIComponent(pathname.slice("/api/nodes/".length));
+        const note = await service.readVaultNoteByPathOrSlug(slug);
+        return jsonResponse({ slug: note.slug, content: note.content });
+      }
+
       if (pathname === "/api/models" && request.method === "GET") {
         return jsonResponse({ models: service.catalog });
+      }
+
+      if (pathname === "/api/models/sync" && request.method === "POST") {
+        return jsonResponse({
+          source: "bundled",
+          count: service.catalog.length,
+          models: service.catalog,
+        });
       }
 
       if (pathname === "/api/logs" && request.method === "GET") {

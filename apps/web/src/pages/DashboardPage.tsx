@@ -1,7 +1,9 @@
 import {
   Activity,
   ArrowLeft,
+  ArrowUpCircle,
   BookOpen,
+  Check,
   Cpu,
   FolderGit2,
   Kanban,
@@ -78,6 +80,7 @@ export function DashboardPage({
   const [createOpen, setCreateOpen] = useState(false);
   const [completeTarget, setCompleteTarget] = useState<TaskItem | null>(null);
   const [tokensOpen, setTokensOpen] = useState(false);
+  const [updateCopied, setUpdateCopied] = useState(false);
 
   useEffect(() => {
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -359,6 +362,33 @@ export function DashboardPage({
             </>
           ) : (
             <>
+              {store.updateInfo?.updateAvailable && store.updateInfo.latestVersion && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cmd = store.updateInfo?.updateCommand ?? "npx -y hivemd@latest update";
+                    void navigator.clipboard?.writeText(cmd).then(() => {
+                      setUpdateCopied(true);
+                      window.setTimeout(() => setUpdateCopied(false), 2000);
+                    });
+                  }}
+                  title={`Click to copy: ${store.updateInfo.updateCommand}`}
+                  className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-hm-accent/30 bg-hm-accent/10 px-2.5 py-1.5 text-[11.5px] font-medium text-hm-accent hover:bg-hm-accent/15 cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    {updateCopied ? (
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {updateCopied
+                        ? "Copied update cmd"
+                        : `Update v${store.updateInfo.latestVersion}`}
+                    </span>
+                  </span>
+                </button>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <Badge tone={store.mode === "live" ? "accent" : "neutral"} className="truncate">
                   {store.mode === "live"

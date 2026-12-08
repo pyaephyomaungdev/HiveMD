@@ -70,18 +70,40 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
       ).status
     ).toBe(401);
 
-    // 3. Admin lists seeded tasks
-    const tasksRes = await worker.fetch(
+    // 3. Fresh workspace starts clean with 0 default tasks
+    const initialTasksRes = await worker.fetch(
       new Request("https://hivemd.example/api/tasks", {
         headers: { Authorization: `Bearer ${adminToken}` },
       }),
       env
     );
-    expect(tasksRes.status).toBe(200);
-    const tasksJson = (await tasksRes.json()) as { tasks: Array<{ id: string }> };
-    expect(tasksJson.tasks.some((t) => t.id === "TASK-001")).toBe(true);
+    expect(initialTasksRes.status).toBe(200);
+    const initialTasksJson = (await initialTasksRes.json()) as {
+      tasks: Array<{ id: string }>;
+    };
+    expect(initialTasksJson.tasks).toHaveLength(0);
 
-    // 4. Remote MCP tools/list via WebStandardStreamableHTTPServerTransport
+    // 4. Creating a real task works cleanly
+    const createRes = await worker.fetch(
+      new Request("https://hivemd.example/api/tasks", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: "First real task",
+          objective: "Verify clean workspace creation",
+          complexity: "low",
+        }),
+      }),
+      env
+    );
+    expect(createRes.status).toBe(201);
+    const createdJson = (await createRes.json()) as { task: { id: string } };
+    expect(createdJson.task.id).toBe("TASK-001");
+
+    // 5. Remote MCP tools/list via WebStandardStreamableHTTPServerTransport
     const mcpRes = await worker.fetch(
       new Request("https://hivemd.example/api/mcp", {
         method: "POST",

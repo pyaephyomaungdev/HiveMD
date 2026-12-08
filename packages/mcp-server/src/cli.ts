@@ -1,16 +1,24 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
+import { checkForUpdates } from "@hivemark/core";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { handleHivemarkMcpHttpRequest } from "./http.js";
 import { connectIdes, type IdeTargetId } from "./ide-connect.js";
 import { createHivemarkMcpServer } from "./mcp.js";
 import { HivemarkService } from "./service.js";
 
-type CliCommand = "mcp" | "init" | "print-mcp" | "connect" | "disconnect" | "open";
+type CliCommand =
+  | "mcp"
+  | "init"
+  | "print-mcp"
+  | "connect"
+  | "disconnect"
+  | "open"
+  | "update";
 
 function isLoopbackHost(host: string): boolean {
   const normalized = host.trim().toLowerCase();
@@ -46,14 +54,17 @@ function parseCliArgs(argv: string[]): {
     argv[0] === "mcp" ||
     argv[0] === "connect" ||
     argv[0] === "disconnect" ||
-    argv[0] === "open"
+    argv[0] === "open" ||
+    argv[0] === "update"
   ) {
     command = argv[0];
     startIdx = 1;
   }
 
-  let vaultPath = process.env.HIVEMARK_VAULT_PATH ?? process.cwd();
-  let repoRoot = process.env.HIVEMARK_REPO_ROOT ?? vaultPath;
+  let vaultPath =
+    process.env.HIVEMARK_VAULT_PATH ??
+    path.join(process.cwd(), ".hivemd", "vault");
+  let repoRoot = process.env.HIVEMARK_REPO_ROOT ?? process.cwd();
   let agentId = process.env.HIVEMARK_AGENT_ID ?? "antigravity";
   let watch = true;
   let http = false;
@@ -139,17 +150,34 @@ async function ensureVaultFolders(vaultPath: string): Promise<void> {
 
 async function initPersonalVault(vaultPath: string): Promise<void> {
   await ensureVaultFolders(vaultPath);
+  const hivemarkDir = path.join(vaultPath, ".hivemark");
+  await mkdir(hivemarkDir, { recursive: true });
 
-  const configPath = path.join(vaultPath, "hivemark.config.yaml");
+  const configPath = path.join(hivemarkDir, "config.yaml");
   if (!existsSync(configPath)) {
     await writeFile(
       configPath,
       [
-        "vault_name: My HiveMD Vault",
         "lease_ttl_minutes: 30",
         "model_tiers:",
         "  low_max_input_per_m: 1.0",
         "  medium_max_input_per_m: 5.0",
+        "",
+      ].join("\n"),
+      "utf8"
+    );
+  }
+
+  const gitignorePath = path.join(hivemarkDir, ".gitignore");
+  if (!existsSync(gitignorePath)) {
+    await writeFile(
+      gitignorePath,
+      [
+        "# Local SQLite WAL state and model pricing cache (do not commit)",
+        "hivemark.db",
+        "hivemark.db-wal",
+        "hivemark.db-shm",
+        "model-cache.json",
         "",
       ].join("\n"),
       "utf8"
@@ -251,6 +279,54 @@ async function main(): Promise<void> {
       // Ignore if headless environment has no browser opener
     }
     console.log(`Opening HiveMD in browser: ${targetUrl}`);
+    return;
+  }
+
+  if (opts.command === "update") {
+    const currentVersion = process.env.npm_package_version ?? "0.1.0";
+    const info = await checkForUpdates({
+      currentVersion,
+      packageName: process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd",
+      githubRepo: process.env.HIVEMARK_UPDATE_REPO,
+      forceRefresh: true,
+    });
+
+    if (info.source === "offline") {
+      console.error("Unable to check for updates (registry unreachable).");
+      process.exit(1);
+    }
+
+    if (!info.updateAvailable) {
+      console.log(`HiveMD is already up to date (v${info.currentVersion}).`);
+      return;
+    }
+
+    console.log(
+      `Update available: v${info.currentVersion} -> v${info.latestVersion}${info.releaseUrl ? ` (${info.releaseUrl})` : ""}`
+    );
+
+    if (opts.dryRun) {
+      console.log(`Dry run: would run "${info.updateCommand}"`);
+      return;
+    }
+
+    const isGitRepo = existsSync(path.join(process.cwd(), ".git"));
+    if (isGitRepo) {
+      console.log("Detected Git workspace — running git pull --ff-only && pnpm install && pnpm build...");
+      const pull = spawnSync("git", ["pull", "--ff-only"], { stdio: "inherit" });
+      if (pull.status !== 0) process.exit(pull.status ?? 1);
+      const install = spawnSync("pnpm", ["install"], { stdio: "inherit" });
+      if (install.status !== 0) process.exit(install.status ?? 1);
+      const build = spawnSync("pnpm", ["build"], { stdio: "inherit" });
+      if (build.status !== 0) process.exit(build.status ?? 1);
+    } else {
+      console.log("Installing latest hivemd globally via npm...");
+      const res = spawnSync("npm", ["install", "-g", "hivemd@latest"], {
+        stdio: "inherit",
+      });
+      if (res.status !== 0) process.exit(res.status ?? 1);
+    }
+    console.log("HiveMD updated successfully. Restart any running server to apply.");
     return;
   }
 

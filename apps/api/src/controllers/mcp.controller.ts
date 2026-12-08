@@ -16,7 +16,7 @@ import {
 } from "@hivemark/mcp-server";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import type { AuthPrincipal } from "../auth/auth.guard.js";
+import { RequireRole, type AuthPrincipal } from "../auth/auth.guard.js";
 import type { ApiConfig } from "../config.js";
 import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
 import { EventsGateway } from "../realtime/events.gateway.js";
@@ -75,6 +75,7 @@ export class McpController {
     return { results };
   }
 
+  @RequireRole("viewer", "agent", "admin")
   @All()
   async handleMcp(
     @Req() req: Request & { principal?: AuthPrincipal },

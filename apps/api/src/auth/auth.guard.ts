@@ -131,7 +131,11 @@ export function extractCookieValue(
     if (eqIdx === -1) continue;
     const key = part.slice(0, eqIdx).trim();
     if (key === name) {
-      return decodeURIComponent(part.slice(eqIdx + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(eqIdx + 1).trim());
+      } catch {
+        return null;
+      }
     }
   }
   return null;
@@ -187,13 +191,20 @@ async function verifyCloudflareAccessJwt(
     const cached = cfJwksCache.get(cleanDomain);
     let keys = cached?.keys;
     if (!cached || Date.now() - cached.fetchedAt > 5 * 60_000) {
-      const res = await fetch(
-        `https://${cleanDomain}/cdn-cgi/access/certs`
-      );
-      if (!res.ok) return null;
-      const body = (await res.json()) as { keys?: CfJwk[] };
-      keys = body.keys ?? [];
-      cfJwksCache.set(cleanDomain, { keys, fetchedAt: Date.now() });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5_000);
+      try {
+        const res = await fetch(
+          `https://${cleanDomain}/cdn-cgi/access/certs`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) return null;
+        const body = (await res.json()) as { keys?: CfJwk[] };
+        keys = body.keys ?? [];
+        cfJwksCache.set(cleanDomain, { keys, fetchedAt: Date.now() });
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     const matchingKey = keys?.find((k) => k.kid === header.kid);

@@ -12,3 +12,4 @@ export * from "./models/router.js";
 export * from "./evidence/git-verifier.js";
 export * from "./evidence/test-verifier.js";
 export * from "./evidence/evidence-gate.js";
+export * from "./system/update-checker.js";
