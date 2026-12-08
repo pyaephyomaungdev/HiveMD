@@ -33,9 +33,9 @@ describe("Hivemark Web App", () => {
         name: /Built-in Markdown vault for every coding agent/i,
       })
     ).toBeInTheDocument();
-    expect(screen.getByText("Codex")).toBeInTheDocument();
-    expect(screen.getByText("Gemini CLI")).toBeInTheDocument();
-    expect(screen.getByText("OpenCode")).toBeInTheDocument();
+    expect(screen.getAllByText("Codex")).toHaveLength(2);
+    expect(screen.getAllByText("Gemini CLI")).toHaveLength(2);
+    expect(screen.getAllByText("OpenCode")).toHaveLength(2);
     expect(
       screen.getByLabelText("HiveMD multi-agent blackboard architecture diagram")
     ).toBeInTheDocument();
@@ -44,7 +44,7 @@ describe("Hivemark Web App", () => {
     const archSvg = screen.getByLabelText(
       "HiveMD multi-agent blackboard architecture diagram"
     );
-    expect(archSvg.querySelectorAll("svg")).toHaveLength(4);
+    expect(archSvg.querySelectorAll("svg")).toHaveLength(7);
 
     fireEvent.click(screen.getAllByRole("button", { name: /Open Dashboard/i })[0]!);
 

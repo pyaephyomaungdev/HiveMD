@@ -59,7 +59,7 @@ export function HeroExtras({ centered = false }: { centered?: boolean }) {
   };
 
   return (
-    <div className={`space-y-5 pt-2 ${centered ? "flex flex-col items-center" : ""}`}>
+    <div className={`space-y-8 pt-3 ${centered ? "flex flex-col items-center" : ""}`}>
       <div className="inline-flex max-w-full items-center gap-3 rounded-[8px] border border-hm-border bg-hm-surface py-1.5 pl-3.5 pr-1.5 shadow-[0_1px_2px_rgba(23,22,20,0.04)] transition-colors hover:border-hm-border-strong">
         <span className="font-mono text-[12.5px] text-hm-accent">$</span>
         <code className="truncate font-mono text-[12.5px] text-hm-ink">

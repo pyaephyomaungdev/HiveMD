@@ -170,7 +170,7 @@ export function LandingPage({
         <div className="mx-auto max-w-[1160px] px-6">
           <div className="max-w-[58ch]">
             <h2 className="text-[28px] font-bold tracking-[-0.02em] text-hm-ink">
-              Four IDE agents, one Markdown source of truth.
+              Seven coding agents, one Markdown source of truth.
             </h2>
             <p className="mt-2.5 text-[15px] leading-[1.6] text-hm-ink-muted">
               Every agent connects over MCP with its own identity. HiveMD
@@ -181,7 +181,7 @@ export function LandingPage({
 
           <div className="mt-10 rounded-[10px] border border-hm-border bg-hm-canvas p-6">
             <svg
-              viewBox="0 0 980 280"
+              viewBox="0 0 980 348"
               className="w-full h-auto"
               role="img"
               aria-label="HiveMD multi-agent blackboard architecture diagram"
@@ -189,10 +189,13 @@ export function LandingPage({
               {/* Left Agent Nodes */}
               {(
                 [
-                  { y: 24, brand: "antigravity", label: "Antigravity", sub: "google / gemini" },
-                  { y: 88, brand: "claude-code", label: "Claude Code", sub: "anthropic / claude" },
-                  { y: 152, brand: "cursor", label: "Cursor", sub: "xai / grok" },
-                  { y: 216, brand: "zcode", label: "ZCode", sub: "zai / glm" },
+                  { y: 16, brand: "antigravity", label: "Antigravity", sub: "google / gemini" },
+                  { y: 62, brand: "claude-code", label: "Claude Code", sub: "anthropic / claude" },
+                  { y: 108, brand: "cursor", label: "Cursor", sub: "xai / grok" },
+                  { y: 154, brand: "zcode", label: "ZCode", sub: "zai / glm" },
+                  { y: 200, brand: "codex", label: "Codex", sub: "openai / codex" },
+                  { y: 246, brand: "gemini-cli", label: "Gemini CLI", sub: "google / gemini" },
+                  { y: 292, brand: "opencode", label: "OpenCode", sub: "opencode / multi" },
                 ] satisfies Array<{
                   y: number;
                   brand: AgentBrandId;
@@ -202,7 +205,7 @@ export function LandingPage({
               ).map((agent) => (
                 <g key={agent.label}>
                   <path
-                    d={`M 212 ${agent.y + 22} C 294 ${agent.y + 22}, 310 140, 388 140`}
+                    d={`M 212 ${agent.y + 19} C 294 ${agent.y + 19}, 310 174, 388 174`}
                     fill="none"
                     stroke="var(--hm-accent)"
                     strokeWidth="1.5"
@@ -212,18 +215,18 @@ export function LandingPage({
                     x="16"
                     y={agent.y}
                     width="196"
-                    height="44"
+                    height="38"
                     rx="7"
                     fill="var(--hm-surface)"
                     stroke="var(--hm-border)"
                     strokeWidth="1.5"
                   />
-                  <AgentLogoInlineSvg brand={agent.brand} x={26} y={agent.y + 13} size={18} />
+                  <AgentLogoInlineSvg brand={agent.brand} x={26} y={agent.y + 10} size={18} />
                   <text
                     x="52"
-                    y={agent.y + 19}
+                    y={agent.y + 16}
                     fill="var(--hm-ink)"
-                    fontSize="13"
+                    fontSize="12.5"
                     fontWeight="600"
                     fontFamily="Plus Jakarta Sans, sans-serif"
                   >
@@ -231,9 +234,9 @@ export function LandingPage({
                   </text>
                   <text
                     x="52"
-                    y={agent.y + 34}
+                    y={agent.y + 30}
                     fill="var(--hm-ink-muted)"
-                    fontSize="10.5"
+                    fontSize="10"
                     fontFamily="JetBrains Mono, monospace"
                   >
                     {agent.sub}
@@ -244,7 +247,7 @@ export function LandingPage({
               {/* Center Hub: HiveMD MCP */}
               <rect
                 x="388"
-                y="92"
+                y="126"
                 width="184"
                 height="96"
                 rx="10"
@@ -254,7 +257,7 @@ export function LandingPage({
               />
               <text
                 x="480"
-                y="128"
+                y="162"
                 textAnchor="middle"
                 fill="var(--hm-ink)"
                 fontSize="14"
@@ -265,7 +268,7 @@ export function LandingPage({
               </text>
               <text
                 x="480"
-                y="148"
+                y="182"
                 textAnchor="middle"
                 fill="var(--hm-ink-muted)"
                 fontSize="11"
@@ -275,7 +278,7 @@ export function LandingPage({
               </text>
               <text
                 x="480"
-                y="166"
+                y="200"
                 textAnchor="middle"
                 fill="var(--hm-accent)"
                 fontSize="11"
@@ -286,20 +289,20 @@ export function LandingPage({
 
               {/* Right Outputs */}
               <path
-                d="M 572 122 C 626 122, 642 72, 696 72"
+                d="M 572 156 C 626 156, 642 106, 696 106"
                 fill="none"
                 stroke="var(--hm-cobalt)"
                 strokeWidth="1.5"
                 className="hm-pulse-line"
               />
               <path
-                d="M 572 140 L 696 140"
+                d="M 572 174 L 696 174"
                 fill="none"
                 stroke="var(--hm-ink)"
                 strokeWidth="1.5"
               />
               <path
-                d="M 572 158 C 626 158, 642 208, 696 208"
+                d="M 572 192 C 626 192, 642 242, 696 242"
                 fill="none"
                 stroke="var(--hm-amber)"
                 strokeWidth="1.5"
@@ -308,19 +311,19 @@ export function LandingPage({
 
               {[
                 {
-                  y: 44,
+                  y: 78,
                   title: "Built-in Vault (.md)",
                   sub: "/tasks /knowledge /clusters",
                   stroke: "var(--hm-cobalt)",
                 },
                 {
-                  y: 112,
+                  y: 146,
                   title: "SQLite WAL / D1 / Postgres",
                   sub: "Local-first or free team sync",
                   stroke: "var(--hm-ink)",
                 },
                 {
-                  y: 180,
+                  y: 214,
                   title: "Web Dashboard + WS",
                   sub: "Kanban, Graph & Evidence",
                   stroke: "var(--hm-amber)",
