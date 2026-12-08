@@ -60,8 +60,8 @@ export function HeroExtras({ centered = false }: { centered?: boolean }) {
 
   return (
     <div className={`space-y-5 pt-2 ${centered ? "flex flex-col items-center" : ""}`}>
-      <div className="inline-flex max-w-full items-center gap-3 rounded-[6px] border border-hm-border bg-hm-surface py-1.5 pl-3.5 pr-1.5">
-        <span className="font-mono text-[12.5px] text-hm-ink-muted">$</span>
+      <div className="inline-flex max-w-full items-center gap-3 rounded-[8px] border border-hm-border bg-hm-surface py-1.5 pl-3.5 pr-1.5 shadow-[0_1px_2px_rgba(23,22,20,0.04)] transition-colors hover:border-hm-border-strong">
+        <span className="font-mono text-[12.5px] text-hm-accent">$</span>
         <code className="truncate font-mono text-[12.5px] text-hm-ink">
           {command}
         </code>
@@ -81,19 +81,19 @@ export function HeroExtras({ centered = false }: { centered?: boolean }) {
       </div>
 
       <div
-        className={`flex flex-wrap items-center gap-x-5 gap-y-2.5 ${
+        className={`flex flex-wrap items-center gap-2 ${
           centered ? "justify-center" : ""
         }`}
       >
-        <span className="text-[12px] font-medium text-hm-ink-muted">
+        <span className="mr-1 text-[12px] font-medium text-hm-ink-muted">
           Works with
         </span>
         {AGENTS.map((agent) => (
           <span
             key={agent.id}
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-hm-ink"
+            className="inline-flex items-center gap-1.5 rounded-full border border-hm-border bg-hm-surface/90 px-2.5 py-1 text-[12px] font-medium text-hm-ink transition-[transform,border-color] duration-150 hover:-translate-y-0.5 hover:border-hm-border-strong"
           >
-            <AgentLogoSvg brand={agent.id} className="h-4 w-4 shrink-0" />
+            <AgentLogoSvg brand={agent.id} className="h-3.5 w-3.5 shrink-0" />
             {agent.label}
           </span>
         ))}

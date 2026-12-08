@@ -121,30 +121,49 @@ export function LandingPage({
       </header>
 
       {/* Screen 1: Centered Hero */}
-      <section className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-[820px] flex-col items-center justify-center px-6 py-16 text-center">
-        <div className="hm-hero-enter w-full space-y-6">
-          <h1 className="text-balance text-[clamp(2.4rem,4.6vw,3.6rem)] font-bold leading-[1.08] tracking-[-0.03em] text-hm-ink">
-            Built-in Markdown vault for every coding agent.
-          </h1>
-          <p className="mx-auto max-w-[60ch] text-[16.5px] leading-[1.6] text-hm-ink-muted">
-            HiveMD gives Antigravity, Claude Code, Cursor, ZCode, Codex, Gemini
-            CLI, and OpenCode a self-contained local Markdown vault with split
-            editor/preview, backlinks, atomic task locks, and verified
-            completion gates.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <Button variant="primary" size="md" onClick={onOpenDashboard}>
-              Open Dashboard
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-            <a
-              href="#architecture"
-              className="inline-flex h-9 items-center rounded-[6px] border border-hm-border bg-hm-surface px-4 text-[13px] font-medium text-hm-ink hover:border-hm-border-strong hover:bg-hm-subtle"
-            >
-              View Architecture
-            </a>
+      <section className="relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 50% 24%, rgba(15, 107, 84, 0.065), transparent 58%), radial-gradient(rgba(23, 22, 20, 0.085) 1px, transparent 1px)",
+            backgroundSize: "100% 100%, 24px 24px",
+            maskImage:
+              "radial-gradient(ellipse 78% 72% at 50% 42%, #000 45%, transparent 100%)",
+            WebkitMaskImage:
+              "radial-gradient(ellipse 78% 72% at 50% 42%, #000 45%, transparent 100%)",
+          }}
+        />
+        <div className="relative mx-auto flex min-h-[calc(100dvh-4rem)] max-w-[840px] flex-col items-center justify-center px-6 py-16 text-center">
+          <div className="hm-hero-enter w-full space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-hm-border bg-hm-surface px-3 py-1 text-[12px] font-medium text-hm-ink-muted shadow-[0_1px_2px_rgba(23,22,20,0.03)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-hm-accent" />
+              <span>Local-first Markdown · Atomic MCP Lock · MIT</span>
+            </div>
+            <h1 className="text-balance text-[clamp(2.5rem,4.9vw,3.85rem)] font-bold leading-[1.05] tracking-[-0.035em] text-hm-ink">
+              Built-in Markdown vault for every coding agent.
+            </h1>
+            <p className="mx-auto max-w-[58ch] text-[16.5px] leading-[1.65] text-hm-ink-muted">
+              HiveMD gives Antigravity, Claude Code, Cursor, ZCode, Codex,
+              Gemini CLI, and OpenCode a self-contained local Markdown vault
+              with split editor/preview, backlinks, atomic task locks, and
+              verified completion gates.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <Button variant="primary" size="md" onClick={onOpenDashboard}>
+                Open Dashboard
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+              <a
+                href="#architecture"
+                className="inline-flex h-9 items-center rounded-[6px] border border-hm-border bg-hm-surface px-4 text-[13px] font-medium text-hm-ink transition-colors hover:border-hm-border-strong hover:bg-hm-subtle active:translate-y-px"
+              >
+                View Architecture
+              </a>
+            </div>
+            <HeroExtras centered />
           </div>
-          <HeroExtras centered />
         </div>
       </section>
 
