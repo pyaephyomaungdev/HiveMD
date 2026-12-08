@@ -84,7 +84,17 @@ const UploadVaultAssetBodySchema = z.object({
 
 const ConnectIdesBodySchema = z.object({
   targets: z
-    .array(z.enum(["antigravity", "claude-code", "cursor", "zcode"]))
+    .array(
+      z.enum([
+        "antigravity",
+        "claude-code",
+        "cursor",
+        "zcode",
+        "codex",
+        "gemini-cli",
+        "opencode",
+      ])
+    )
     .optional(),
   scope: z.enum(["global", "project", "both"]).optional(),
   remoteUrl: z.string().optional(),

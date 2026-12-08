@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -39,6 +39,9 @@ describe("resolveCurrentVersion", () => {
 
   it("falls back to root package.json when running inside the monorepo", () => {
     delete process.env.npm_package_version;
-    expect(resolveCurrentVersion()).toBe("0.1.9");
+    const rootPkg = JSON.parse(
+      readFileSync(path.resolve(import.meta.dirname, "../../../package.json"), "utf8")
+    ) as { version: string };
+    expect(resolveCurrentVersion()).toBe(rootPkg.version);
   });
 });

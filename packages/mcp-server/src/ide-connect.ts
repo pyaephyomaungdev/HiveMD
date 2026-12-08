@@ -10,7 +10,14 @@ import {
 import os from "node:os";
 import path from "node:path";
 
-export type IdeTargetId = "antigravity" | "claude-code" | "cursor" | "zcode";
+export type IdeTargetId =
+  | "antigravity"
+  | "claude-code"
+  | "cursor"
+  | "zcode"
+  | "codex"
+  | "gemini-cli"
+  | "opencode";
 export type IdeConfigScope = "global" | "project";
 
 export interface DetectedIdeTarget {
@@ -32,11 +39,14 @@ export interface ConnectIdeResult {
   workflowPath?: string;
 }
 
+type IdeConfigFormat = "mcpServers-json" | "opencode-json" | "codex-toml";
+
 interface IdeCandidate {
   id: IdeTargetId;
   label: string;
   scope: IdeConfigScope;
   configPath: string;
+  configFormat: IdeConfigFormat;
   markerPaths: string[];
   workflowPath: string;
   workflowFormat: "markdown" | "cursor-mdc" | "antigravity-skill";
@@ -98,6 +108,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       id: "antigravity",
       label: "Antigravity",
       scope: "global",
+      configFormat: "mcpServers-json",
       configPath: useModernAntigravity
         ? path.join(antigravityConfigDir, "mcp_config.json")
         : path.join(antigravityLegacyDir, "mcp_config.json"),
@@ -116,6 +127,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       id: "claude-code",
       label: "Claude Code",
       scope: "global",
+      configFormat: "mcpServers-json",
       configPath: path.join(homeDir, ".claude.json"),
       markerPaths: [path.join(homeDir, ".claude"), path.join(homeDir, ".claude.json")],
       workflowPath: path.join(homeDir, ".claude", "commands", "next.md"),
@@ -125,6 +137,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       id: "claude-code",
       label: "Claude Code (Project)",
       scope: "project",
+      configFormat: "mcpServers-json",
       configPath: path.join(projectRoot, ".mcp.json"),
       markerPaths: [path.join(projectRoot, ".mcp.json")],
       workflowPath: path.join(projectRoot, ".claude", "commands", "next.md"),
@@ -134,6 +147,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       id: "cursor",
       label: "Cursor",
       scope: "global",
+      configFormat: "mcpServers-json",
       configPath: path.join(homeDir, ".cursor", "mcp.json"),
       markerPaths: [
         path.join(homeDir, ".cursor"),
@@ -146,6 +160,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       id: "cursor",
       label: "Cursor (Project)",
       scope: "project",
+      configFormat: "mcpServers-json",
       configPath: path.join(projectRoot, ".cursor", "mcp.json"),
       markerPaths: [
         path.join(projectRoot, ".cursor"),
@@ -163,6 +178,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       id: "zcode",
       label: "ZCode",
       scope: "global",
+      configFormat: "mcpServers-json",
       configPath: path.join(homeDir, ".zcode", "mcp.json"),
       markerPaths: [
         path.join(homeDir, ".zcode"),
@@ -175,6 +191,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       id: "zcode",
       label: "ZCode (Project)",
       scope: "project",
+      configFormat: "mcpServers-json",
       configPath: path.join(projectRoot, ".zcode", "mcp.json"),
       markerPaths: [
         path.join(projectRoot, ".zcode"),
@@ -183,7 +200,136 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       workflowPath: path.join(projectRoot, ".zcode", "workflows", "next.md"),
       workflowFormat: "markdown",
     },
+    {
+      id: "codex",
+      label: "Codex",
+      scope: "global",
+      configFormat: "codex-toml",
+      configPath: path.join(homeDir, ".codex", "config.toml"),
+      markerPaths: [
+        path.join(homeDir, ".codex"),
+        path.join(homeDir, ".codex", "config.toml"),
+      ],
+      workflowPath: path.join(homeDir, ".codex", "prompts", "next.md"),
+      workflowFormat: "markdown",
+    },
+    {
+      id: "codex",
+      label: "Codex (Project)",
+      scope: "project",
+      configFormat: "codex-toml",
+      configPath: path.join(projectRoot, ".codex", "config.toml"),
+      markerPaths: [
+        path.join(projectRoot, ".codex"),
+        path.join(projectRoot, ".codex", "config.toml"),
+      ],
+      workflowPath: path.join(projectRoot, ".codex", "prompts", "next.md"),
+      workflowFormat: "markdown",
+    },
+    {
+      id: "gemini-cli",
+      label: "Gemini CLI",
+      scope: "global",
+      configFormat: "mcpServers-json",
+      configPath: path.join(homeDir, ".gemini", "settings.json"),
+      markerPaths: [
+        path.join(homeDir, ".gemini", "settings.json"),
+        path.join(homeDir, ".gemini", "commands"),
+      ],
+      workflowPath: path.join(homeDir, ".gemini", "commands", "next.md"),
+      workflowFormat: "markdown",
+    },
+    {
+      id: "gemini-cli",
+      label: "Gemini CLI (Project)",
+      scope: "project",
+      configFormat: "mcpServers-json",
+      configPath: path.join(projectRoot, ".gemini", "settings.json"),
+      markerPaths: [
+        path.join(projectRoot, ".gemini", "settings.json"),
+        path.join(projectRoot, ".gemini", "commands"),
+      ],
+      workflowPath: path.join(projectRoot, ".gemini", "commands", "next.md"),
+      workflowFormat: "markdown",
+    },
+    {
+      id: "opencode",
+      label: "OpenCode",
+      scope: "global",
+      configFormat: "opencode-json",
+      configPath: path.join(homeDir, ".config", "opencode", "opencode.json"),
+      markerPaths: [
+        path.join(homeDir, ".config", "opencode"),
+        path.join(homeDir, ".config", "opencode", "opencode.json"),
+      ],
+      workflowPath: path.join(homeDir, ".config", "opencode", "commands", "next.md"),
+      workflowFormat: "markdown",
+    },
+    {
+      id: "opencode",
+      label: "OpenCode (Project)",
+      scope: "project",
+      configFormat: "opencode-json",
+      configPath: path.join(projectRoot, "opencode.json"),
+      markerPaths: [path.join(projectRoot, "opencode.json")],
+      workflowPath: path.join(projectRoot, ".opencode", "commands", "next.md"),
+      workflowFormat: "markdown",
+    },
   ];
+}
+
+function escapeTomlString(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+function hasCodexTomlServer(raw: string, serverName: string): boolean {
+  const escaped = serverName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^\\[mcp_servers\\.${escaped}\\]\\s*$`, "m").test(raw);
+}
+
+function stripCodexTomlServer(raw: string, serverName: string): string {
+  const lines = raw.split(/\r?\n/);
+  const kept: string[] = [];
+  let skipping = false;
+  const exactHeader = `[mcp_servers.${serverName}]`;
+  const subPrefix = `[mcp_servers.${serverName}.`;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("[")) {
+      if (trimmed === exactHeader || trimmed.startsWith(subPrefix)) {
+        skipping = true;
+        continue;
+      }
+      skipping = false;
+    }
+    if (!skipping) {
+      kept.push(line);
+    }
+  }
+
+  return kept.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
+}
+
+function renderCodexTomlSection(
+  serverName: string,
+  options: { vaultPath: string; remoteUrl?: string; token?: string }
+): string {
+  const lines = [`[mcp_servers.${serverName}]`];
+  if (options.remoteUrl) {
+    lines.push(`url = "${escapeTomlString(options.remoteUrl)}"`);
+    if (options.token) {
+      lines.push(`[mcp_servers.${serverName}.http_headers]`);
+      lines.push(
+        `Authorization = "Bearer ${escapeTomlString(options.token)}"`
+      );
+    }
+  } else {
+    const resolvedVault = escapeTomlString(path.resolve(options.vaultPath));
+    lines.push(`command = "npx"`);
+    lines.push(`args = ["-y", "hivemd@latest", "--vault", "${resolvedVault}"]`);
+  }
+  return lines.join("\n");
 }
 
 async function readJsonObjectSafe(
@@ -217,14 +363,24 @@ export async function detectInstalledIdes(options?: {
     let connected = false;
     if (existsSync(c.configPath)) {
       try {
-        const json = await readJsonObjectSafe(c.configPath);
-        const mcpServers = json.mcpServers;
-        if (
-          mcpServers &&
-          typeof mcpServers === "object" &&
-          !Array.isArray(mcpServers)
-        ) {
-          connected = Object.prototype.hasOwnProperty.call(mcpServers, serverName);
+        if (c.configFormat === "codex-toml") {
+          const raw = await readFile(c.configPath, "utf8");
+          connected = hasCodexTomlServer(raw, serverName);
+        } else {
+          const json = await readJsonObjectSafe(c.configPath);
+          const containerKey =
+            c.configFormat === "opencode-json" ? "mcp" : "mcpServers";
+          const servers = json[containerKey];
+          if (
+            servers &&
+            typeof servers === "object" &&
+            !Array.isArray(servers)
+          ) {
+            connected = Object.prototype.hasOwnProperty.call(
+              servers,
+              serverName
+            );
+          }
         }
       } catch {
         connected = false;
@@ -314,13 +470,85 @@ export async function connectIdes(options: {
       continue;
     }
 
-    const existing = await readJsonObjectSafe(c.configPath);
-    const prevServers =
-      existing.mcpServers &&
-      typeof existing.mcpServers === "object" &&
-      !Array.isArray(existing.mcpServers)
-        ? { ...(existing.mcpServers as Record<string, unknown>) }
-        : {};
+    let nextFileContent: string;
+    if (c.configFormat === "codex-toml") {
+      const existingToml = existsSync(c.configPath)
+        ? await readFile(c.configPath, "utf8")
+        : "";
+      if (options.remove) {
+        if (!hasCodexTomlServer(existingToml, serverName)) {
+          results.push({
+            id: c.id,
+            label: c.label,
+            scope: c.scope,
+            configPath: c.configPath,
+            action: "skipped",
+          });
+          continue;
+        }
+        const stripped = stripCodexTomlServer(existingToml, serverName);
+        nextFileContent = stripped ? `${stripped}\n` : "";
+      } else {
+        const stripped = stripCodexTomlServer(existingToml, serverName);
+        const section = renderCodexTomlSection(serverName, options);
+        nextFileContent = stripped
+          ? `${stripped}\n\n${section}\n`
+          : `${section}\n`;
+      }
+    } else {
+      const existing = await readJsonObjectSafe(c.configPath);
+      const containerKey =
+        c.configFormat === "opencode-json" ? "mcp" : "mcpServers";
+      const prevServers =
+        existing[containerKey] &&
+        typeof existing[containerKey] === "object" &&
+        !Array.isArray(existing[containerKey])
+          ? { ...(existing[containerKey] as Record<string, unknown>) }
+          : {};
+
+      if (options.remove) {
+        if (!Object.prototype.hasOwnProperty.call(prevServers, serverName)) {
+          results.push({
+            id: c.id,
+            label: c.label,
+            scope: c.scope,
+            configPath: c.configPath,
+            action: "skipped",
+          });
+          continue;
+        }
+        delete prevServers[serverName];
+      } else if (c.configFormat === "opencode-json") {
+        prevServers[serverName] = options.remoteUrl
+          ? {
+              type: "remote",
+              url: options.remoteUrl,
+              ...(options.token
+                ? { headers: { Authorization: `Bearer ${options.token}` } }
+                : {}),
+              enabled: true,
+            }
+          : {
+              type: "local",
+              command: [
+                "npx",
+                "-y",
+                "hivemd@latest",
+                "--vault",
+                path.resolve(options.vaultPath),
+              ],
+              enabled: true,
+            };
+      } else {
+        prevServers[serverName] = serverEntry;
+      }
+
+      const nextJson = {
+        ...existing,
+        [containerKey]: prevServers,
+      };
+      nextFileContent = `${JSON.stringify(nextJson, null, 2)}\n`;
+    }
 
     let backupPath: string | undefined;
     if (existsSync(c.configPath)) {
@@ -330,29 +558,8 @@ export async function connectIdes(options: {
       await mkdir(path.dirname(c.configPath), { recursive: true });
     }
 
-    if (options.remove) {
-      if (!Object.prototype.hasOwnProperty.call(prevServers, serverName)) {
-        results.push({
-          id: c.id,
-          label: c.label,
-          scope: c.scope,
-          configPath: c.configPath,
-          action: "skipped",
-        });
-        continue;
-      }
-      delete prevServers[serverName];
-    } else {
-      prevServers[serverName] = serverEntry;
-    }
-
-    const nextJson = {
-      ...existing,
-      mcpServers: prevServers,
-    };
-
     const tmpPath = `${c.configPath}.tmp-${process.pid}-${Date.now()}`;
-    await writeFile(tmpPath, `${JSON.stringify(nextJson, null, 2)}\n`, {
+    await writeFile(tmpPath, nextFileContent, {
       encoding: "utf8",
       mode: options.token ? 0o600 : 0o644,
     });

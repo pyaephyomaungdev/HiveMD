@@ -6,7 +6,15 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { AgentLogItem, TaskItem } from "@/data/types";
 
-const KNOWN_AGENTS = ["antigravity", "claude-code", "cursor-grok", "zcode"];
+const KNOWN_AGENTS = [
+  "antigravity",
+  "claude-code",
+  "cursor-grok",
+  "zcode",
+  "codex",
+  "gemini-cli",
+  "opencode",
+];
 
 export interface AgentsLogsViewProps {
   tasks: TaskItem[];

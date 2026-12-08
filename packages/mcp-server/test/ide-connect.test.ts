@@ -181,4 +181,76 @@ describe("IDE Auto-Detection & Safe Registration", () => {
     expect(skillContent).toContain("description:");
     expect(skillContent).toContain("claim_next_task");
   });
+
+  it("connects and disconnects Codex (TOML), Gemini CLI (settings.json), and OpenCode (opencode.json)", async () => {
+    tempRoot = await mkdtemp(path.join(os.tmpdir(), "hivemd-connect-extra-"));
+    const homeDir = path.join(tempRoot, "home");
+    const projectRoot = path.join(tempRoot, "repo");
+    const vaultPath = path.join(projectRoot, ".hivemd", "vault");
+
+    await mkdir(path.join(homeDir, ".codex"), { recursive: true });
+    await mkdir(path.join(homeDir, ".gemini"), { recursive: true });
+    await mkdir(path.join(homeDir, ".config", "opencode"), { recursive: true });
+
+    const codexPath = path.join(homeDir, ".codex", "config.toml");
+    await writeFile(
+      codexPath,
+      `model = "o3"\n\n[mcp_servers.other]\ncommand = "echo"\nargs = ["hi"]\n`,
+      "utf8"
+    );
+
+    const geminiPath = path.join(homeDir, ".gemini", "settings.json");
+    await writeFile(geminiPath, JSON.stringify({ theme: "default" }), "utf8");
+
+    const opencodePath = path.join(homeDir, ".config", "opencode", "opencode.json");
+    await writeFile(
+      opencodePath,
+      JSON.stringify({ $schema: "https://opencode.ai/config.json" }),
+      "utf8"
+    );
+
+    const connectResults = await connectIdes({
+      homeDir,
+      projectRoot,
+      vaultPath,
+      targets: ["codex", "gemini-cli", "opencode"],
+    });
+
+    expect(connectResults.every((r) => r.action === "connected")).toBe(true);
+
+    const codexContent = await readFile(codexPath, "utf8");
+    expect(codexContent).toContain('model = "o3"');
+    expect(codexContent).toContain("[mcp_servers.other]");
+    expect(codexContent).toContain("[mcp_servers.hivemd]");
+
+    const geminiJson = JSON.parse(await readFile(geminiPath, "utf8")) as {
+      mcpServers: Record<string, { command: string }>;
+    };
+    expect(geminiJson.mcpServers.hivemd?.command).toBe("npx");
+
+    const opencodeJson = JSON.parse(await readFile(opencodePath, "utf8")) as {
+      mcp: Record<string, { type: string; command: string[]; enabled: boolean }>;
+    };
+    expect(opencodeJson.mcp.hivemd?.type).toBe("local");
+    expect(opencodeJson.mcp.hivemd?.enabled).toBe(true);
+
+    // Disconnect removes hivemd cleanly while preserving other entries
+    const removeResults = await connectIdes({
+      homeDir,
+      projectRoot,
+      vaultPath,
+      targets: ["codex", "gemini-cli", "opencode"],
+      remove: true,
+    });
+    expect(removeResults.every((r) => r.action === "removed")).toBe(true);
+
+    const codexAfter = await readFile(codexPath, "utf8");
+    expect(codexAfter).toContain("[mcp_servers.other]");
+    expect(codexAfter).not.toContain("[mcp_servers.hivemd]");
+
+    const opencodeAfter = JSON.parse(await readFile(opencodePath, "utf8")) as {
+      mcp: Record<string, unknown>;
+    };
+    expect(opencodeAfter.mcp.hivemd).toBeUndefined();
+  });
 });

@@ -2,7 +2,7 @@
   <img src="apps/web/public/favicon.svg" width="84" height="84" alt="HiveMD Logo" />
   <h1>HiveMD</h1>
   <p><strong>Built-in Markdown vault &amp; multi-agent MCP coordinator for coding teams.</strong></p>
-  <p>Coordinate <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Cursor</strong>, and <strong>ZCode</strong> inside a single local-first Markdown workspace — featuring an Obsidian-grade Vault, Kanban Board, <code>[[wikilink]]</code> Graph, Atomic Task Locking, Model Auto-Tiering, and an Evidence Gate.</p>
+  <p>Coordinate <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Cursor</strong>, <strong>ZCode</strong>, <strong>Codex</strong>, <strong>Gemini CLI</strong>, and <strong>OpenCode</strong> inside a single local-first Markdown workspace — featuring an Obsidian-grade Vault, Kanban Board, <code>[[wikilink]]</code> Graph, Atomic Task Locking, Model Auto-Tiering, and an Evidence Gate.</p>
 
   <p>
     <a href="#quickstart">Quickstart</a>
@@ -72,7 +72,7 @@ pnpm run dev     # launches Dashboard & API at http://hivemd.localhost:4310
 - **Clean Default Vault (0 Sample Tasks):** Fresh setups start clean at `./.hivemd/vault` (no pre-filled demo tasks). `hivemd init` also generates `.hivemark/config.yaml` and `.hivemark/.gitignore` so local SQLite WAL files stay out of Git.
 - **Local Web Dashboard, Docs & Trust Pages:** `http://hivemd.localhost:5173` (or `http://localhost:5173`) — `/` Overview, `/app` Workspace, `/docs` Interactive Docs, `/security`, `/privacy`, `/terms`
 - **Local SQLite WAL Database:** Automatically created at `<vault>/.hivemark/hivemark.db` (`BEGIN IMMEDIATE` atomic task locking)
-- **1-Click IDE Auto-Connect (`hivemd connect`):** Detects **Antigravity**, **Claude Code**, **Cursor**, and **ZCode**, backs up existing MCP configs (`.bak`), and merges `mcpServers.hivemd` safely (also available inside **Dashboard → MCP & Keys**). Or paste manually:
+- **1-Click IDE Auto-Connect (`hivemd connect`):** Detects **Antigravity**, **Claude Code**, **Cursor**, **ZCode**, **Codex**, **Gemini CLI**, and **OpenCode**, backs up existing MCP configs (`.bak`), and merges the HiveMD MCP entry safely (also available inside **Dashboard → MCP & Keys**). Or paste manually:
 
 ```json
 {

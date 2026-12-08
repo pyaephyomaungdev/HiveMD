@@ -58,7 +58,7 @@ const DOC_SECTIONS: DocSectionMeta[] = [
     subtitle: "Detect & register Antigravity, Claude Code, Cursor, ZCode",
     icon: PlugZap,
     keywords:
-      "auto detect connect hivemd mcp_config.json claude.json cursor zcode antigravity",
+      "auto detect connect hivemd mcp_config.json claude.json cursor zcode antigravity codex gemini-cli opencode config.toml settings.json opencode.json",
   },
   {
     id: "vault-graph",
@@ -419,6 +419,21 @@ pnpm run dev     # open http://hivemd.localhost:4310 (or hivemd open)`}
                     id: "zcode" as const,
                     name: "ZCode",
                     path: "~/.zcode/mcp.json · .zcode/mcp.json",
+                  },
+                  {
+                    id: "codex" as const,
+                    name: "Codex",
+                    path: "~/.codex/config.toml · .codex/config.toml",
+                  },
+                  {
+                    id: "gemini-cli" as const,
+                    name: "Gemini CLI",
+                    path: "~/.gemini/settings.json · .gemini/settings.json",
+                  },
+                  {
+                    id: "opencode" as const,
+                    name: "OpenCode",
+                    path: "~/.config/opencode/opencode.json · opencode.json",
                   },
                 ].map((ide) => (
                   <div

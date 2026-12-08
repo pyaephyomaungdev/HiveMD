@@ -21,6 +21,9 @@ const AGENTS: Array<{ id: AgentBrandId; label: string }> = [
   { id: "claude-code", label: "Claude Code" },
   { id: "cursor", label: "Cursor" },
   { id: "zcode", label: "ZCode" },
+  { id: "codex", label: "Codex" },
+  { id: "gemini-cli", label: "Gemini CLI" },
+  { id: "opencode", label: "OpenCode" },
 ];
 
 function SectionHeading({
