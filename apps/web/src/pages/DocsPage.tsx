@@ -671,12 +671,16 @@ docker compose up -d`}
                 label="Update commands by install mode"
                 copiedKey={copiedKey}
                 onCopy={handleCopy}
-                code={`# Install or update via npx (refreshes IDE MCP & /next workflows, preserves your vault)
-npx -y hivemd@latest init
+                code={`# Global npm CLI (or check installed version)
+npm install -g hivemd@latest
+hivemd --version
 
-# Local Git Clone or Global CLI (update or upgrade both work)
-hivemd upgrade
+# Or self-update / dry-run check
+hivemd update
 hivemd update --dry-run
+
+# Local Git Clone — sync local changes to your global hivemd binary
+pnpm install:global
 
 # Self-Hosted Docker Team Mode
 docker compose pull && docker compose up -d

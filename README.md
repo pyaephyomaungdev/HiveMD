@@ -222,8 +222,9 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 
 | Install Method | How to Update |
 | :--- | :--- |
-| **npm / `npx` CLI** | Run `npx -y hivemd@latest init` (installs or updates) or `hivemd upgrade` / `hivemd update` |
-| **Local Git Clone** | Run `hivemd upgrade` (or `hivemd update`) inside your clone — runs `git pull --ff-only && pnpm install && pnpm build` |
+| **Global npm CLI** | Run `npm install -g hivemd@latest` or `hivemd update` (`hivemd --version` to verify) |
+| **npx (No Global Install)** | Run `npx -y hivemd@latest init` (refreshes IDE MCP & `/next` workflows, preserves your vault) |
+| **Local Git Clone** | Run `hivemd update` (pulls, builds, and syncs the global `hivemd` binary) or `pnpm install:global` to build & install local edits globally |
 | **Docker (Team Mode)** | Run `docker compose pull && docker compose up -d` |
 | **Cloudflare Worker (Team)** | **Automatic OTA** — pushing a `v*.*.*` tag triggers `.github/workflows/release.yml` to deploy Workers, GHCR Docker, and npm; just refresh the browser |
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
   SAMPLE_DEPENDENCIES,
@@ -97,20 +97,19 @@ export function useHivemark(): HivemarkStore {
   const [authSession, setAuthSession] = useState<AuthSessionInfo | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
   const [demoOverride, setDemoOverride] = useState(false);
-  const [tasks, setTasks] = useState<TaskItem[]>(SAMPLE_TASKS);
-  const [nodes, setNodes] = useState<GraphNodeItem[]>(SAMPLE_NODES);
-  const [edges, setEdges] = useState<GraphEdgeItem[]>(SAMPLE_EDGES);
-  const [logs, setLogs] = useState<AgentLogItem[]>(SAMPLE_LOGS);
-  const [models, setModels] = useState<ModelItem[]>(SAMPLE_MODELS);
+  const demoInitializedRef = useRef(false);
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [nodes, setNodes] = useState<GraphNodeItem[]>([]);
+  const [edges, setEdges] = useState<GraphEdgeItem[]>([]);
+  const [logs, setLogs] = useState<AgentLogItem[]>([]);
+  const [models, setModels] = useState<ModelItem[]>([]);
   const [demoFolders, setDemoFolders] = useState<string[]>([
     "clusters",
     "knowledge",
     "tasks",
     "logs",
   ]);
-  const [vaultTree, setVaultTree] = useState<VaultTreeEntry[]>(() =>
-    buildVaultTreeFromNodes(SAMPLE_NODES, ["clusters", "knowledge", "tasks", "logs"])
-  );
+  const [vaultTree, setVaultTree] = useState<VaultTreeEntry[]>([]);
 
   const loadLiveState = useCallback(async (): Promise<boolean> => {
     try {
@@ -190,6 +189,22 @@ export function useHivemark(): HivemarkStore {
     if (!connected) {
       setMode("demo");
       setAuthRequired(false);
+      if (!demoInitializedRef.current) {
+        demoInitializedRef.current = true;
+        setTasks(SAMPLE_TASKS);
+        setNodes(SAMPLE_NODES);
+        setEdges(SAMPLE_EDGES);
+        setLogs(SAMPLE_LOGS);
+        setModels(SAMPLE_MODELS);
+        setVaultTree(
+          buildVaultTreeFromNodes(SAMPLE_NODES, [
+            "clusters",
+            "knowledge",
+            "tasks",
+            "logs",
+          ])
+        );
+      }
     }
     setLoading(false);
   }, [loadLiveState]);

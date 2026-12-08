@@ -23,6 +23,7 @@
     "update": "node packages/mcp-server/dist/cli.js update",
     "link:cli": "pnpm --dir packages/mcp-server link --global",
     "build:npm": "node packages/cli/build.mjs",
+    "install:global": "node scripts/install-global.mjs",
     "prepare": "husky"
   },
   "devDependencies": {

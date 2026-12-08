@@ -26,7 +26,8 @@ type CliCommand =
   | "disconnect"
   | "open"
   | "web"
-  | "update";
+  | "update"
+  | "version";
 
 function isLoopbackHost(host: string): boolean {
   const normalized = host.trim().toLowerCase();
@@ -60,7 +61,10 @@ function parseCliArgs(argv: string[]): {
       ? "init"
       : "mcp";
   let startIdx = 0;
-  if (argv[0] === "run") {
+  if (argv[0] === "--version" || argv[0] === "-v" || argv[0] === "version") {
+    command = "version";
+    startIdx = 1;
+  } else if (argv[0] === "run") {
     if (
       argv[1] === "web" ||
       argv[1] === "open" ||
@@ -157,6 +161,8 @@ function parseCliArgs(argv: string[]): {
       dryRun = true;
     } else if (arg === "--non-interactive" || arg === "-y") {
       nonInteractive = true;
+    } else if (arg === "--version" || arg === "-v") {
+      command = "version";
     }
   }
 
@@ -217,6 +223,11 @@ function buildMcpClientConfig(opts: {
 
 async function main(): Promise<void> {
   const opts = parseCliArgs(process.argv.slice(2));
+
+  if (opts.command === "version") {
+    console.log(resolveCurrentVersion());
+    return;
+  }
 
   if (opts.command === "init" || opts.command === "setup") {
     if (!opts.nonInteractive && process.stdin.isTTY && process.stdout.isTTY) {
@@ -306,6 +317,20 @@ async function main(): Promise<void> {
       if (install.status !== 0) process.exit(install.status ?? 1);
       const build = spawnSync("pnpm", ["build"], { stdio: "inherit" });
       if (build.status !== 0) process.exit(build.status ?? 1);
+      const installGlobalScript = path.join(
+        process.cwd(),
+        "scripts",
+        "install-global.mjs"
+      );
+      if (existsSync(installGlobalScript)) {
+        console.log("Syncing global hivemd CLI from local build...");
+        const syncRes = spawnSync(
+          "node",
+          [installGlobalScript, "--skip-web-build"],
+          { stdio: "inherit" }
+        );
+        if (syncRes.status !== 0) process.exit(syncRes.status ?? 1);
+      }
     } else {
       console.log("Installing latest hivemd globally via npm...");
       const res = spawnSync("npm", ["install", "-g", "hivemd@latest"], {

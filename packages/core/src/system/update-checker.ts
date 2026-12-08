@@ -159,7 +159,7 @@ export async function checkForUpdates(
     releaseUrl,
     checkedAt: now.toISOString(),
     source,
-    updateCommand: "npx -y hivemd@latest init",
+    updateCommand: "npm install -g hivemd@latest",
   };
 
   updateCache.set(cacheKey, {

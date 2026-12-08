@@ -366,7 +366,7 @@ export function DashboardPage({
                 <button
                   type="button"
                   onClick={() => {
-                    const cmd = store.updateInfo?.updateCommand ?? "npx -y hivemd@latest update";
+                    const cmd = store.updateInfo?.updateCommand ?? "npm install -g hivemd@latest";
                     void navigator.clipboard?.writeText(cmd).then(() => {
                       setUpdateCopied(true);
                       window.setTimeout(() => setUpdateCopied(false), 2000);
@@ -393,7 +393,9 @@ export function DashboardPage({
                 <Badge tone={store.mode === "live" ? "accent" : "neutral"} className="truncate">
                   {store.mode === "live"
                     ? `Live · ${store.health?.dialect ?? "sqlite"}`
-                    : "Preview Vault"}
+                    : store.loading
+                      ? "Connecting..."
+                      : "Preview Vault"}
                 </Badge>
                 <button
                   type="button"

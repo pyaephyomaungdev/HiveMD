@@ -242,4 +242,19 @@ describe("Hivemark Web App", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("does not flash sample items while initial live state is loading", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      () => new Promise(() => {})
+    );
+    window.history.pushState({}, "", "/app");
+
+    render(<App />);
+
+    expect(
+      screen.getByRole("heading", { name: "Task Board" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("TASK-042")).not.toBeInTheDocument();
+    expect(screen.getByText("Connecting...")).toBeInTheDocument();
+  });
 });
