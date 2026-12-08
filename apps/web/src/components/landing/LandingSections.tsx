@@ -82,9 +82,8 @@ export function HeroExtras({ centered = false }: { centered?: boolean }) {
       </div>
 
       <div
-        className={`flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-1 ${
-          centered ? "justify-center" : ""
-        }`}
+        className={`flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-1 ${centered ? "justify-center" : ""
+          }`}
       >
         <span className="text-[12px] font-medium text-hm-ink-muted">
           Works with
@@ -183,11 +182,10 @@ export function FeaturesSection() {
                   key={key}
                   type="button"
                   onClick={() => setActiveLink(key)}
-                  className={`rounded-[5px] px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
-                    activeLink === key
-                      ? "bg-hm-accent text-hm-surface"
-                      : "bg-hm-subtle text-hm-ink-muted hover:text-hm-ink"
-                  }`}
+                  className={`rounded-[5px] px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${activeLink === key
+                    ? "bg-hm-accent text-hm-surface"
+                    : "bg-hm-subtle text-hm-ink-muted hover:text-hm-ink"
+                    }`}
                 >
                   {key}
                 </button>
@@ -622,8 +620,8 @@ export function LandingFooter({
 }) {
   const linkClass = "hover:text-hm-ink cursor-pointer transition-colors";
   return (
-    <footer className="border-t border-hm-border bg-hm-canvas">
-      <div className="mx-auto max-w-[1160px] px-6 py-12">
+    <footer className="relative overflow-hidden border-t border-hm-border bg-hm-canvas">
+      <div className="relative z-10 mx-auto max-w-[1160px] px-6 pt-12 pb-6">
         <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="max-w-[34ch]">
             <div className="flex items-center gap-2.5 text-[15px] font-semibold text-hm-ink">
@@ -724,7 +722,7 @@ export function LandingFooter({
           </nav>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-hm-border pt-6 text-[12.5px] text-hm-ink-muted sm:flex-row sm:items-center">
+        <div className="mt-10 flex flex-col items-center sm:items-start justify-between gap-3 border-t border-hm-border pt-6 text-[12.5px] text-hm-ink-muted sm:flex-row sm:items-center">
           <span>MIT License · © 2026 Pyae Phyo Maung</span>
           <div className="flex flex-wrap items-center gap-2">
             <a
@@ -746,6 +744,21 @@ export function LandingFooter({
               Buy Me a Coffee
             </a>
           </div>
+        </div>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none overflow-hidden px-6 pt-4 text-center"
+        style={{
+          maskImage:
+            "linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%)",
+          WebkitMaskImage:
+            "linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%)",
+        }}
+      >
+        <div className="mx-auto mb-0 sm:-mb-2 max-w-[1160px] whitespace-nowrap text-[clamp(1.55rem,7.6vw,6.85rem)] font-black leading-[0.84] tracking-[-0.04em] text-hm-ink/[0.13]">
+          PYAE PHYO MAUNG
         </div>
       </div>
     </footer>
