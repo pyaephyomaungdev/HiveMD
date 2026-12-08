@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { checkForUpdates } from "@hivemark/core";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { handleHivemarkMcpHttpRequest } from "./http.js";
 import { connectIdes, type IdeTargetId } from "./ide-connect.js";
+import {
+  initializeVaultDirectory,
+  runInteractiveInitWizard,
+} from "./init-wizard.js";
 import { createHivemarkMcpServer } from "./mcp.js";
 import { HivemarkService } from "./service.js";
 
 type CliCommand =
   | "mcp"
   | "init"
+  | "setup"
   | "print-mcp"
   | "connect"
   | "disconnect"
@@ -45,11 +50,13 @@ function parseCliArgs(argv: string[]): {
   ides?: IdeTargetId[];
   scope: "global" | "project" | "both";
   dryRun: boolean;
+  nonInteractive: boolean;
 } {
   let command: CliCommand = "mcp";
   let startIdx = 0;
   if (
     argv[0] === "init" ||
+    argv[0] === "setup" ||
     argv[0] === "print-mcp" ||
     argv[0] === "mcp" ||
     argv[0] === "connect" ||
@@ -75,6 +82,7 @@ function parseCliArgs(argv: string[]): {
   let ides: IdeTargetId[] | undefined;
   let scope: "global" | "project" | "both" = "global";
   let dryRun = false;
+  let nonInteractive = false;
 
   for (let i = startIdx; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -121,6 +129,8 @@ function parseCliArgs(argv: string[]): {
       i += 1;
     } else if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--non-interactive" || arg === "-y") {
+      nonInteractive = true;
     }
   }
 
@@ -138,6 +148,7 @@ function parseCliArgs(argv: string[]): {
     ides,
     scope,
     dryRun,
+    nonInteractive,
   };
 }
 
@@ -145,63 +156,6 @@ async function ensureVaultFolders(vaultPath: string): Promise<void> {
   await mkdir(vaultPath, { recursive: true });
   for (const dir of ["clusters", "knowledge", "tasks", "logs"]) {
     await mkdir(path.join(vaultPath, dir), { recursive: true });
-  }
-}
-
-async function initPersonalVault(vaultPath: string): Promise<void> {
-  await ensureVaultFolders(vaultPath);
-  const hivemarkDir = path.join(vaultPath, ".hivemark");
-  await mkdir(hivemarkDir, { recursive: true });
-
-  const configPath = path.join(hivemarkDir, "config.yaml");
-  if (!existsSync(configPath)) {
-    await writeFile(
-      configPath,
-      [
-        "lease_ttl_minutes: 30",
-        "model_tiers:",
-        "  low_max_input_per_m: 1.0",
-        "  medium_max_input_per_m: 5.0",
-        "",
-      ].join("\n"),
-      "utf8"
-    );
-  }
-
-  const gitignorePath = path.join(hivemarkDir, ".gitignore");
-  if (!existsSync(gitignorePath)) {
-    await writeFile(
-      gitignorePath,
-      [
-        "# Local SQLite WAL state and model pricing cache (do not commit)",
-        "hivemark.db",
-        "hivemark.db-wal",
-        "hivemark.db-shm",
-        "model-cache.json",
-        "",
-      ].join("\n"),
-      "utf8"
-    );
-  }
-
-  const welcomePath = path.join(vaultPath, "knowledge", "getting-started.md");
-  if (!existsSync(welcomePath)) {
-    await writeFile(
-      welcomePath,
-      [
-        "---",
-        "id: getting-started",
-        "title: Getting Started with HiveMD",
-        "type: knowledge",
-        "---",
-        "",
-        "# Getting Started with HiveMD",
-        "",
-        "Your local-first Markdown vault is ready. Connect any MCP client (Antigravity, Claude Code, Cursor, or ZCode) via stdio — zero cloud account or API key needed.",
-        "",
-      ].join("\n"),
-      "utf8"
-    );
   }
 }
 
@@ -238,12 +192,19 @@ function buildMcpClientConfig(opts: {
 async function main(): Promise<void> {
   const opts = parseCliArgs(process.argv.slice(2));
 
-  if (opts.command === "init") {
-    await initPersonalVault(opts.vaultPath);
+  if (opts.command === "init" || opts.command === "setup") {
+    if (!opts.nonInteractive && process.stdin.isTTY && process.stdout.isTTY) {
+      await runInteractiveInitWizard({
+        defaultVaultPath: opts.vaultPath,
+        projectRoot: opts.repoRoot,
+      });
+      return;
+    }
+    await initializeVaultDirectory(opts.vaultPath);
     const configJson = buildMcpClientConfig({ vaultPath: opts.vaultPath });
-    console.log(`Initialized personal HiveMD vault at: ${opts.vaultPath}`);
+    console.log(`Initialized clean HiveMD vault at: ${opts.vaultPath}`);
     console.log(
-      "\nPaste this into Antigravity, Claude Code (.mcp.json), Cursor (.cursor/mcp.json), or ZCode:\n"
+      "\nRun `npx -y hivemd connect` to auto-connect IDEs, or paste manually:\n"
     );
     console.log(JSON.stringify(configJson, null, 2));
     return;
