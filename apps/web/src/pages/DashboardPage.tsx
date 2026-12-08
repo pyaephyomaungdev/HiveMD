@@ -35,6 +35,7 @@ import {
   type DropdownOption,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import type { TaskItem } from "@/data/types";
 import { useHivemark } from "@/data/use-hivemark";
 import { runViewTransition } from "@/lib/view-transition";
@@ -350,6 +351,7 @@ export function DashboardPage({
               >
                 <KeyRound className="h-3.5 w-3.5" />
               </button>
+              <ThemeToggle className="h-7 w-7 border-transparent bg-transparent" />
               <button
                 type="button"
                 onClick={onNavigateLanding}
@@ -397,14 +399,17 @@ export function DashboardPage({
                       ? "Connecting..."
                       : "Preview Vault"}
                 </Badge>
-                <button
-                  type="button"
-                  onClick={() => void store.refresh()}
-                  aria-label="Refresh workspace state"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <ThemeToggle className="h-7 w-7 border-transparent bg-transparent" />
+                  <button
+                    type="button"
+                    onClick={() => void store.refresh()}
+                    aria-label="Refresh workspace state"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <button

@@ -262,14 +262,14 @@ export function GraphView({
                 const inHop = highlightedIds.has(node.id);
                 const fill =
                   node.nodeType === "cluster"
-                    ? "#1D4ED8"
+                    ? "var(--hm-cobalt)"
                     : task?.status === "done"
-                      ? "#0F6B54"
+                      ? "var(--hm-accent)"
                       : task?.status === "claimed"
-                        ? "#B45309"
+                        ? "var(--hm-amber)"
                         : node.nodeType === "phantom"
-                          ? "#FFFFFF"
-                          : "#171614";
+                          ? "var(--hm-surface)"
+                          : "var(--hm-ink)";
 
                 return (
                   <g
@@ -291,21 +291,21 @@ export function GraphView({
                       <circle
                         r={node.nodeType === "cluster" ? 20 : 15}
                         fill="none"
-                        stroke="#0F6B54"
+                        stroke="var(--hm-accent)"
                         strokeWidth="2"
                       />
                     )}
                     <circle
                       r={node.nodeType === "cluster" ? 13 : 9}
                       fill={fill}
-                      stroke={node.nodeType === "phantom" ? "#5A5751" : "#FFFFFF"}
+                      stroke={node.nodeType === "phantom" ? "var(--hm-ink-muted)" : "var(--hm-surface)"}
                       strokeWidth="2"
                       strokeDasharray={node.nodeType === "phantom" ? "3 2" : undefined}
                     />
                     <text
                       y={node.nodeType === "cluster" ? 26 : 22}
                       textAnchor="middle"
-                      fill="#171614"
+                      fill="var(--hm-ink)"
                       fontSize="11"
                       fontWeight={isSelected ? "700" : "500"}
                       fontFamily="JetBrains Mono, monospace"

@@ -257,4 +257,27 @@ describe("Hivemark Web App", () => {
     expect(screen.queryByText("TASK-042")).not.toBeInTheDocument();
     expect(screen.getByText("Connecting...")).toBeInTheDocument();
   });
+
+  it("toggles light/dark color-scheme meta and persists override", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    try {
+      window.localStorage?.removeItem?.("color-scheme");
+    } catch {
+      // Ignore if localStorage is unavailable in Node test env
+    }
+
+    render(<App />);
+
+    const toggleBtn = screen.getByRole("button", { name: "Switch to dark mode" });
+    fireEvent.click(toggleBtn);
+
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    expect(meta?.content).toBe("dark");
+    expect(
+      screen.getByRole("button", { name: "Switch to light mode" })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
+    expect(meta?.content).toBe("light dark");
+  });
 });

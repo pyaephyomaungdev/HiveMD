@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export interface DocsPageProps {
   onOpenDashboard: () => void;
@@ -256,6 +257,7 @@ export function DocsPage({
         </div>
 
         <div className="flex items-center gap-2.5">
+          <ThemeToggle />
           <Button variant="ghost" size="sm" onClick={onNavigateLanding}>
             Overview
           </Button>

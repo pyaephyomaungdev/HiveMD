@@ -15,6 +15,7 @@ import {
   type LegalKind,
 } from "@/components/landing/LandingSections";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export interface LandingPageProps {
   onOpenDashboard: () => void;
@@ -113,10 +114,13 @@ export function LandingPage({
               </button>
             )}
           </nav>
-          <Button variant="primary" size="md" onClick={onOpenDashboard}>
-            Open Dashboard
-            <ArrowRight className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
+            <Button variant="primary" size="md" onClick={onOpenDashboard}>
+              Open Dashboard
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -127,7 +131,7 @@ export function LandingPage({
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 50% 24%, rgba(15, 107, 84, 0.065), transparent 58%), radial-gradient(rgba(23, 22, 20, 0.085) 1px, transparent 1px)",
+              "radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--hm-accent) 8%, transparent), transparent 58%), radial-gradient(color-mix(in srgb, var(--hm-ink) 10%, transparent) 1px, transparent 1px)",
             backgroundSize: "100% 100%, 24px 24px",
             maskImage:
               "radial-gradient(ellipse 78% 72% at 50% 42%, #000 45%, transparent 100%)",

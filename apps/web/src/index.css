@@ -1,52 +1,129 @@
 @import "tailwindcss";
 
-@theme {
-  --color-hm-canvas: #F8F7F4;
-  --color-hm-surface: #FFFFFF;
-  --color-hm-subtle: #F1EFEA;
-  --color-hm-subtle-hover: #E7E3DB;
-  --color-hm-border: #E4E1DA;
-  --color-hm-border-strong: #CCC7BC;
-  --color-hm-ink: #171614;
-  --color-hm-ink-muted: #5A5751;
-  --color-hm-accent: #0F6B54;
-  --color-hm-accent-hover: #0B5542;
-  --color-hm-accent-tint: #E9F5F1;
-  --color-hm-accent-border: #BCE3D7;
-  --color-hm-amber: #B45309;
-  --color-hm-amber-tint: #FEF3C7;
-  --color-hm-amber-ink: #92400E;
-  --color-hm-amber-border: #FCD34D;
-  --color-hm-crimson: #B91C1C;
-  --color-hm-crimson-hover: #991B1B;
-  --color-hm-crimson-tint: #FEE2E2;
-  --color-hm-crimson-ink: #991B1B;
-  --color-hm-crimson-border: #FECACA;
-  --color-hm-cobalt: #1D4ED8;
-  --color-hm-cobalt-tint: #EFF6FF;
-  --color-hm-cobalt-ink: #1E40AF;
-  --color-hm-cobalt-border: #BFDBFE;
+@theme inline {
+  --color-hm-canvas: var(--hm-canvas);
+  --color-hm-surface: var(--hm-surface);
+  --color-hm-subtle: var(--hm-subtle);
+  --color-hm-subtle-hover: var(--hm-subtle-hover);
+  --color-hm-border: var(--hm-border);
+  --color-hm-border-strong: var(--hm-border-strong);
+  --color-hm-ink: var(--hm-ink);
+  --color-hm-ink-muted: var(--hm-ink-muted);
+  --color-hm-accent: var(--hm-accent);
+  --color-hm-accent-hover: var(--hm-accent-hover);
+  --color-hm-accent-tint: var(--hm-accent-tint);
+  --color-hm-accent-border: var(--hm-accent-border);
+  --color-hm-amber: var(--hm-amber);
+  --color-hm-amber-tint: var(--hm-amber-tint);
+  --color-hm-amber-ink: var(--hm-amber-ink);
+  --color-hm-amber-border: var(--hm-amber-border);
+  --color-hm-crimson: var(--hm-crimson);
+  --color-hm-crimson-hover: var(--hm-crimson-hover);
+  --color-hm-crimson-tint: var(--hm-crimson-tint);
+  --color-hm-crimson-ink: var(--hm-crimson-ink);
+  --color-hm-crimson-border: var(--hm-crimson-border);
+  --color-hm-cobalt: var(--hm-cobalt);
+  --color-hm-cobalt-tint: var(--hm-cobalt-tint);
+  --color-hm-cobalt-ink: var(--hm-cobalt-ink);
+  --color-hm-cobalt-border: var(--hm-cobalt-border);
 
   --font-sans: "Plus Jakarta Sans", "Noto Sans Myanmar", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root {
+  color-scheme: light dark;
+  accent-color: var(--hm-accent);
+
   --hm-canvas: #F8F7F4;
   --hm-surface: #FFFFFF;
   --hm-subtle: #F1EFEA;
+  --hm-subtle-hover: #E7E3DB;
   --hm-border: #E4E1DA;
   --hm-border-strong: #CCC7BC;
   --hm-ink: #171614;
   --hm-ink-muted: #5A5751;
   --hm-accent: #0F6B54;
+  --hm-accent-hover: #0B5542;
   --hm-accent-tint: #E9F5F1;
+  --hm-accent-border: #BCE3D7;
   --hm-amber: #B45309;
   --hm-amber-tint: #FEF3C7;
+  --hm-amber-ink: #92400E;
+  --hm-amber-border: #FCD34D;
   --hm-crimson: #B91C1C;
+  --hm-crimson-hover: #991B1B;
   --hm-crimson-tint: #FEE2E2;
+  --hm-crimson-ink: #991B1B;
+  --hm-crimson-border: #FECACA;
   --hm-cobalt: #1D4ED8;
   --hm-cobalt-tint: #EFF6FF;
+  --hm-cobalt-ink: #1E40AF;
+  --hm-cobalt-border: #BFDBFE;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --hm-canvas: #121210;
+    --hm-surface: #1A1917;
+    --hm-subtle: #23211E;
+    --hm-subtle-hover: #2C2925;
+    --hm-border: #2E2C27;
+    --hm-border-strong: #434039;
+    --hm-ink: #F2EFE9;
+    --hm-ink-muted: #A39E93;
+    --hm-accent: #22A67F;
+    --hm-accent-hover: #1B8C6B;
+    --hm-accent-tint: rgba(34, 166, 127, 0.14);
+    --hm-accent-border: rgba(34, 166, 127, 0.35);
+    --hm-amber: #F59E0B;
+    --hm-amber-tint: rgba(245, 158, 11, 0.14);
+    --hm-amber-ink: #FBBF24;
+    --hm-amber-border: rgba(245, 158, 11, 0.35);
+    --hm-crimson: #EF4444;
+    --hm-crimson-hover: #DC2626;
+    --hm-crimson-tint: rgba(239, 68, 68, 0.14);
+    --hm-crimson-ink: #FCA5A5;
+    --hm-crimson-border: rgba(239, 68, 68, 0.35);
+    --hm-cobalt: #60A5FA;
+    --hm-cobalt-tint: rgba(96, 165, 250, 0.14);
+    --hm-cobalt-ink: #93C5FD;
+    --hm-cobalt-border: rgba(96, 165, 250, 0.35);
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+
+  --hm-canvas: #121210;
+  --hm-surface: #1A1917;
+  --hm-subtle: #23211E;
+  --hm-subtle-hover: #2C2925;
+  --hm-border: #2E2C27;
+  --hm-border-strong: #434039;
+  --hm-ink: #F2EFE9;
+  --hm-ink-muted: #A39E93;
+  --hm-accent: #22A67F;
+  --hm-accent-hover: #1B8C6B;
+  --hm-accent-tint: rgba(34, 166, 127, 0.14);
+  --hm-accent-border: rgba(34, 166, 127, 0.35);
+  --hm-amber: #F59E0B;
+  --hm-amber-tint: rgba(245, 158, 11, 0.14);
+  --hm-amber-ink: #FBBF24;
+  --hm-amber-border: rgba(245, 158, 11, 0.35);
+  --hm-crimson: #EF4444;
+  --hm-crimson-hover: #DC2626;
+  --hm-crimson-tint: rgba(239, 68, 68, 0.14);
+  --hm-crimson-ink: #FCA5A5;
+  --hm-crimson-border: rgba(239, 68, 68, 0.35);
+  --hm-cobalt: #60A5FA;
+  --hm-cobalt-tint: rgba(96, 165, 250, 0.14);
+  --hm-cobalt-ink: #93C5FD;
+  --hm-cobalt-border: rgba(96, 165, 250, 0.35);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
 }
 
 html {

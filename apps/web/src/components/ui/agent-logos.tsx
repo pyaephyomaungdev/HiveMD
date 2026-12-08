@@ -69,11 +69,11 @@ function AgentLogoPaths({
   }
 
   if (brand === "cursor") {
-    return <path d={CURSOR_PATH} fill="#171614" fillRule="evenodd" />;
+    return <path d={CURSOR_PATH} fill="var(--hm-ink)" fillRule="evenodd" />;
   }
 
   if (brand === "codex") {
-    return <path d={CODEX_PATH} fill="#171614" fillRule="nonzero" />;
+    return <path d={CODEX_PATH} fill="var(--hm-ink)" fillRule="nonzero" />;
   }
 
   if (brand === "gemini-cli") {
@@ -92,10 +92,10 @@ function AgentLogoPaths({
   }
 
   if (brand === "opencode") {
-    return <path d={OPENCODE_PATH} fill="#171614" fillRule="evenodd" />;
+    return <path d={OPENCODE_PATH} fill="var(--hm-ink)" fillRule="evenodd" />;
   }
 
-  return <path d={ZAI_PATH} fill="#171614" fillRule="evenodd" />;
+  return <path d={ZAI_PATH} fill="var(--hm-ink)" fillRule="evenodd" />;
 }
 
 export function AgentLogoSvg({
