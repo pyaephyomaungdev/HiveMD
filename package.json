@@ -24,6 +24,7 @@
     "link:cli": "pnpm --dir packages/mcp-server link --global",
     "build:npm": "node packages/cli/build.mjs",
     "install:global": "node scripts/install-global.mjs",
+    "publish:npm": "pnpm --filter @hivemark/web build && node packages/cli/build.mjs && npm publish ./packages/cli/dist --access public",
     "prepare": "husky"
   },
   "devDependencies": {
