@@ -128,7 +128,8 @@ See **[`docs/TEAM-SETUP.md`](docs/TEAM-SETUP.md)** for step-by-step Cloudflare D
 - **Hardened Security Boundaries:** Verified against [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) — DNS-rebinding `Host` guards, fail-closed remote startup checks, binary image magic-byte verification, RBAC evidence-gate protection, sliding-window rate limiting, and audit log secret redaction.
 - **Zero-Config Model Auto-Tiering:** Syncs OpenRouter / LiteLLM pricing (with bundled offline fallback) into **Tier 1 Low** (`<$1/1M`), **Tier 2 Medium** (`$1–$5/1M`), and **Tier 3 High** (`>$5/1M`) across Google, Anthropic, xAI, and Z.AI.
 - **Evidence Gate + Auto-Unlock:** `complete_task` verifies Git commit SHAs via `git rev-parse --verify` and blocks placeholder test summaries before writing `## Evidence` and promoting dependent `backlog` tasks to `ready`.
-- **Safe Task Deletion & OTA Updates:** Delete tasks directly from the Dashboard Task Inspector (with active-claim warnings and soft-delete backup to `.hivemark/trash/`), and stay current with built-in `/api/system/version` update notifications and `hivemd update`.
+- **System-Aware Light & Dark Mode:** Follows OS `prefers-color-scheme` by default with a zero-FOUC `color-scheme` override toggle across Overview, Dashboard, Docs, and Trust pages.
+- **Safe Task Deletion & OTA Updates:** Delete tasks directly from the Dashboard Task Inspector (with active-claim warnings and soft-delete backup to `.hivemark/trash/`), and stay current with built-in `/api/system/version` update notifications, `hivemd --version`, and `hivemd update`.
 
 ---
 
@@ -140,6 +141,9 @@ flowchart LR
   A2["Claude Code (anthropic/claude)"] -->|MCP| M
   A3["Cursor (xai/grok)"] -->|MCP| M
   A4["ZCode (zai/glm)"] -->|MCP| M
+  A5["Codex (openai/codex)"] -->|MCP| M
+  A6["Gemini CLI (google/gemini)"] -->|MCP| M
+  A7["OpenCode (opencode/multi)"] -->|MCP| M
 
   M -->|Read & Write| V["Built-in Vault (.md)"]
   M -->|Atomic Lock + Graph| DB["SQLite WAL / Cloudflare D1 / PostgreSQL"]
@@ -229,6 +233,16 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 ---
 
 ## Changelog
+
+<details open>
+<summary><strong>[0.1.10] - 2026-12-09 — Codex, Gemini CLI & OpenCode Support + Dark Mode</strong></summary>
+
+* Added 1-click MCP auto-connect and Works-with branding for **Codex** (`~/.codex/config.toml` TOML), **Gemini CLI** (`~/.gemini/settings.json`), and **OpenCode** (`~/.config/opencode/opencode.json`).
+* Added system-aware **Light / Dark Mode** (`ThemeToggle`, zero-FOUC `<meta name="color-scheme">`, and full theme-adaptive SVGs & graphs).
+* Added `hivemd --version` / `-v`, centralized version resolution from root `package.json`, `pnpm install:global`, and `pnpm publish:npm`.
+* Made Kanban cards clickable across the entire card surface, eliminated sample-data reload flash, and expanded Trust & Legal pages (`/security`, `/privacy`, `/terms`).
+
+</details>
 
 <details>
 <summary><strong>[0.1.0] - 2026-12-08 — Initial Open-Source Release</strong> (Click to expand)</summary>
