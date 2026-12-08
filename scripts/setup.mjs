@@ -225,6 +225,9 @@ async function promptConnectIdes({ vaultDir, remoteUrl, token, nonInteractive })
     console.log("\nAuto-connected IDEs (with .bak backups):");
     for (const r of connected) {
       console.log(`  ✓ ${r.label} -> ${r.configPath}`);
+      if (r.workflowPath) {
+        console.log(`    └─ /next workflow -> ${r.workflowPath}`);
+      }
     }
   }
 }

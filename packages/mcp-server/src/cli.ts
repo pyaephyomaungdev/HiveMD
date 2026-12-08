@@ -14,6 +14,7 @@ import {
 } from "./init-wizard.js";
 import { createHivemarkMcpServer } from "./mcp.js";
 import { HivemarkService } from "./service.js";
+import { startLocalWebServer } from "./web-server.js";
 
 type CliCommand =
   | "mcp"
@@ -23,6 +24,7 @@ type CliCommand =
   | "connect"
   | "disconnect"
   | "open"
+  | "web"
   | "update";
 
 function isLoopbackHost(host: string): boolean {
@@ -52,9 +54,30 @@ function parseCliArgs(argv: string[]): {
   dryRun: boolean;
   nonInteractive: boolean;
 } {
-  let command: CliCommand = "mcp";
+  let command: CliCommand =
+    argv.length === 0 && process.stdin.isTTY && process.stdout.isTTY
+      ? "init"
+      : "mcp";
   let startIdx = 0;
-  if (
+  if (argv[0] === "run") {
+    if (
+      argv[1] === "web" ||
+      argv[1] === "open" ||
+      argv[1] === "mcp" ||
+      argv[1] === "init" ||
+      argv[1] === "setup" ||
+      argv[1] === "connect" ||
+      argv[1] === "disconnect" ||
+      argv[1] === "update" ||
+      argv[1] === "upgrade"
+    ) {
+      command = argv[1] === "upgrade" ? "update" : argv[1];
+      startIdx = 2;
+    } else {
+      command = "web";
+      startIdx = 1;
+    }
+  } else if (
     argv[0] === "init" ||
     argv[0] === "setup" ||
     argv[0] === "print-mcp" ||
@@ -62,9 +85,11 @@ function parseCliArgs(argv: string[]): {
     argv[0] === "connect" ||
     argv[0] === "disconnect" ||
     argv[0] === "open" ||
-    argv[0] === "update"
+    argv[0] === "web" ||
+    argv[0] === "update" ||
+    argv[0] === "upgrade"
   ) {
-    command = argv[0];
+    command = argv[0] === "upgrade" ? "update" : argv[0];
     startIdx = 1;
   }
 
@@ -183,7 +208,7 @@ function buildMcpClientConfig(opts: {
     mcpServers: {
       hivemd: {
         command: "npx",
-        args: ["-y", "hivemd", "--vault", opts.vaultPath],
+        args: ["-y", "hivemd@latest", "--vault", opts.vaultPath],
       },
     },
   };
@@ -220,7 +245,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (opts.command === "open") {
+  if (opts.command === "open" && opts.remoteUrl) {
     const targetUrl =
       opts.remoteUrl ??
       `http://hivemd.localhost:${process.env.HIVEMARK_API_PORT ?? "4310"}`;
@@ -327,6 +352,23 @@ async function main(): Promise<void> {
   await service.initialize();
   if (opts.watch) {
     await service.startWatching();
+  }
+
+  if (opts.command === "web" || opts.command === "open") {
+    const webPort =
+      opts.port !== 4315
+        ? opts.port
+        : Number.parseInt(process.env.HIVEMARK_API_PORT ?? "4310", 10) || 4310;
+    const { port: boundPort } = await startLocalWebServer({
+      service,
+      host: opts.host,
+      port: webPort,
+      repoRoot: opts.repoRoot,
+    });
+    console.log(
+      `\nHiveMD Local Web Dashboard ready -> http://localhost:${boundPort}/app (vault: ${opts.vaultPath})\nPress Ctrl+C to stop.`
+    );
+    return;
   }
 
   if (opts.http) {

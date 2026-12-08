@@ -1,5 +1,12 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -22,6 +29,7 @@ export interface ConnectIdeResult {
   configPath: string;
   action: "connected" | "removed" | "dry_run" | "skipped";
   backupPath?: string;
+  workflowPath?: string;
 }
 
 interface IdeCandidate {
@@ -30,19 +38,79 @@ interface IdeCandidate {
   scope: IdeConfigScope;
   configPath: string;
   markerPaths: string[];
+  workflowPath: string;
+  workflowFormat: "markdown" | "cursor-mdc" | "antigravity-skill";
+}
+
+const HIVEMD_WORKFLOW_MARKER = "# HiveMD `/next` Agent Workflow Rule";
+
+const HIVEMD_NEXT_WORKFLOW_BODY = `${HIVEMD_WORKFLOW_MARKER}
+
+When the user invokes \`/next\` (or asks you to pick up the next HiveMD task), follow this exact protocol:
+
+1. **Claim a task:** Call \`claim_next_task\` with your \`current_model\` (and optional \`cluster\`).
+   - Use \`list_tasks\` if you need to inspect backlog/claimed tasks first.
+   - If \`claimed: false\`, report that no matching ready tasks remain and stop.
+2. **Load Graph-Aware Context:** Call \`get_graph_context\` with \`task_id\` and \`depth: 1\` (use \`depth: 2\` only if you need broader architecture context). Use \`search_vault_notes\`, \`read_vault_note\`, or \`list_vault_tree\` if you need additional docs, and \`write_vault_note\` to document architecture notes under \`knowledge/\` or \`clusters/\`. Do NOT scan unrelated files.
+3. **Execute & Verify:**
+   - Implement the task objective cleanly.
+   - Run the project's real test/typecheck/lint suite and record the exact passing summary.
+   - Commit your changes cleanly in git (\`git commit\`).
+4. **Complete or Handoff:**
+   - If all requirements and tests pass: call \`complete_task\` with \`task_id\` and \`evidence: { git_commit: { commitSha }, test_output: { command, exitCode: 0, summary, passedCount } }\`.
+   - Never mark a task done without real evidence. If blocked or needing a higher-tier model, call \`handoff_task\` with \`task_id\`, \`next_complexity\`, and clear \`notes\`. If you need to abandon a task without handoff notes, call \`release_task_lock\`.
+`;
+
+function renderWorkflowFile(
+  format: "markdown" | "cursor-mdc" | "antigravity-skill"
+): string {
+  const frontmatter =
+    format === "cursor-mdc"
+      ? [
+          "---",
+          "description: Claim and execute the next ready HiveMD task with graph-aware context and verified completion gates",
+          "alwaysApply: false",
+          "---",
+        ]
+      : format === "antigravity-skill"
+        ? [
+            "---",
+            "name: next",
+            "description: Claim and execute the next ready HiveMD task with graph-aware context and verified completion gates",
+            "---",
+          ]
+        : [
+            "---",
+            "description: Claim and execute the next ready HiveMD task with graph-aware context and verified completion gates",
+            "---",
+          ];
+  return `${frontmatter.join("\n")}\n\n${HIVEMD_NEXT_WORKFLOW_BODY}`;
 }
 
 function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] {
+  const antigravityConfigDir = path.join(homeDir, ".gemini", "config");
+  const antigravityLegacyDir = path.join(homeDir, ".gemini", "antigravity");
+  const useModernAntigravity =
+    existsSync(antigravityConfigDir) || !existsSync(antigravityLegacyDir);
+
   return [
     {
       id: "antigravity",
       label: "Antigravity",
       scope: "global",
-      configPath: path.join(homeDir, ".gemini", "antigravity", "mcp_config.json"),
+      configPath: useModernAntigravity
+        ? path.join(antigravityConfigDir, "mcp_config.json")
+        : path.join(antigravityLegacyDir, "mcp_config.json"),
       markerPaths: [
-        path.join(homeDir, ".gemini", "antigravity"),
-        path.join(homeDir, ".gemini", "antigravity", "mcp_config.json"),
+        antigravityConfigDir,
+        path.join(antigravityConfigDir, "mcp_config.json"),
+        antigravityLegacyDir,
+        path.join(antigravityLegacyDir, "mcp_config.json"),
       ],
+      workflowPath: useModernAntigravity
+        ? path.join(antigravityConfigDir, "skills", "next", "SKILL.md")
+        : path.join(antigravityLegacyDir, "global_workflows", "next.md"),
+      workflowFormat: useModernAntigravity ? "antigravity-skill" : "markdown",
     },
     {
       id: "claude-code",
@@ -50,6 +118,8 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       scope: "global",
       configPath: path.join(homeDir, ".claude.json"),
       markerPaths: [path.join(homeDir, ".claude"), path.join(homeDir, ".claude.json")],
+      workflowPath: path.join(homeDir, ".claude", "commands", "next.md"),
+      workflowFormat: "markdown",
     },
     {
       id: "claude-code",
@@ -57,6 +127,8 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       scope: "project",
       configPath: path.join(projectRoot, ".mcp.json"),
       markerPaths: [path.join(projectRoot, ".mcp.json")],
+      workflowPath: path.join(projectRoot, ".claude", "commands", "next.md"),
+      workflowFormat: "markdown",
     },
     {
       id: "cursor",
@@ -67,6 +139,8 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(homeDir, ".cursor"),
         path.join(homeDir, ".cursor", "mcp.json"),
       ],
+      workflowPath: path.join(homeDir, ".cursor", "commands", "next.md"),
+      workflowFormat: "markdown",
     },
     {
       id: "cursor",
@@ -77,6 +151,13 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(projectRoot, ".cursor"),
         path.join(projectRoot, ".cursor", "mcp.json"),
       ],
+      workflowPath: path.join(
+        projectRoot,
+        ".cursor",
+        "rules",
+        "hivemd-next.mdc"
+      ),
+      workflowFormat: "cursor-mdc",
     },
     {
       id: "zcode",
@@ -87,6 +168,8 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(homeDir, ".zcode"),
         path.join(homeDir, ".zcode", "mcp.json"),
       ],
+      workflowPath: path.join(homeDir, ".zcode", "workflows", "next.md"),
+      workflowFormat: "markdown",
     },
     {
       id: "zcode",
@@ -97,6 +180,8 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(projectRoot, ".zcode"),
         path.join(projectRoot, ".zcode", "mcp.json"),
       ],
+      workflowPath: path.join(projectRoot, ".zcode", "workflows", "next.md"),
+      workflowFormat: "markdown",
     },
   ];
 }
@@ -195,7 +280,7 @@ export async function connectIdes(options: {
       }
     : {
         command: "npx",
-        args: ["-y", "hivemd", "--vault", path.resolve(options.vaultPath)],
+        args: ["-y", "hivemd@latest", "--vault", path.resolve(options.vaultPath)],
       };
 
   const results: ConnectIdeResult[] = [];
@@ -273,6 +358,36 @@ export async function connectIdes(options: {
     });
     await rename(tmpPath, c.configPath);
 
+    let workflowPath: string | undefined;
+    if (options.remove) {
+      if (existsSync(c.workflowPath)) {
+        const existingWorkflow = await readFile(c.workflowPath, "utf8").catch(
+          () => ""
+        );
+        if (existingWorkflow.includes(HIVEMD_WORKFLOW_MARKER)) {
+          await rm(c.workflowPath, { force: true });
+          workflowPath = c.workflowPath;
+        }
+      }
+    } else {
+      await mkdir(path.dirname(c.workflowPath), { recursive: true });
+      if (existsSync(c.workflowPath)) {
+        const existingWorkflow = await readFile(c.workflowPath, "utf8").catch(
+          () => ""
+        );
+        if (!existingWorkflow.includes(HIVEMD_WORKFLOW_MARKER)) {
+          await copyFile(c.workflowPath, `${c.workflowPath}.bak`);
+        }
+      }
+      const wfTmpPath = `${c.workflowPath}.tmp-${process.pid}-${Date.now()}`;
+      await writeFile(wfTmpPath, renderWorkflowFile(c.workflowFormat), {
+        encoding: "utf8",
+        mode: 0o644,
+      });
+      await rename(wfTmpPath, c.workflowPath);
+      workflowPath = c.workflowPath;
+    }
+
     results.push({
       id: c.id,
       label: c.label,
@@ -280,6 +395,7 @@ export async function connectIdes(options: {
       configPath: c.configPath,
       action: options.remove ? "removed" : "connected",
       backupPath,
+      workflowPath,
     });
   }
 

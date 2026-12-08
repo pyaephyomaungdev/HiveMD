@@ -360,14 +360,14 @@ export function DocsPage({
                 in WAL mode.
               </p>
               <CodeSnippet
-                label="Zero-Clone npm Quickstart (Recommended)"
+                label="Zero-Clone npm Quickstart — Install, Update & Local Web"
                 copiedKey={copiedKey}
                 onCopy={handleCopy}
-                code={`# 1. Initialize clean ./.hivemd/vault (0 default tasks + auto .gitignore)
-npx -y hivemd init
+                code={`# 1. Install or update HiveMD (interactive wizard + clean ./.hivemd/vault + IDE MCP + /next workflow)
+npx -y hivemd@latest init
 
-# 2. Auto-detect & connect Antigravity, Claude Code, Cursor, ZCode
-npx -y hivemd connect`}
+# 2. Launch the built-in Local Web Dashboard (Vault · Kanban · Graph) at http://localhost:4310/app
+npx -y hivemd@latest web`}
               />
               <CodeSnippet
                 label="Full Local Web Dashboard + API (From Source)"
@@ -671,10 +671,11 @@ docker compose up -d`}
                 label="Update commands by install mode"
                 copiedKey={copiedKey}
                 onCopy={handleCopy}
-                code={`# Local Git Clone or Global npm CLI (auto-detects install type)
-hivemd update
+                code={`# Install or update via npx (refreshes IDE MCP & /next workflows, preserves your vault)
+npx -y hivemd@latest init
 
-# Preview without modifying files
+# Local Git Clone or Global CLI (update or upgrade both work)
+hivemd upgrade
 hivemd update --dry-run
 
 # Self-Hosted Docker Team Mode

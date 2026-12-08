@@ -99,7 +99,27 @@ describe("IDE Auto-Detection & Safe Registration", () => {
     expect(updatedCursor.mcpServers.otherTool?.command).toBe("echo");
     expect(updatedCursor.mcpServers.hivemd?.command).toBe("npx");
 
-    // Disconnect removes only hivemd and keeps otherTool
+    // /next workflows are auto-installed for connected IDEs
+    const antigravityWorkflowPath = path.join(
+      homeDir,
+      ".gemini",
+      "antigravity",
+      "global_workflows",
+      "next.md"
+    );
+    const cursorWorkflowPath = path.join(
+      homeDir,
+      ".cursor",
+      "commands",
+      "next.md"
+    );
+    expect(existsSync(antigravityWorkflowPath)).toBe(true);
+    expect(existsSync(cursorWorkflowPath)).toBe(true);
+    const agWorkflowContent = await readFile(antigravityWorkflowPath, "utf8");
+    expect(agWorkflowContent).toContain("description:");
+    expect(agWorkflowContent).toContain("claim_next_task");
+
+    // Disconnect removes only hivemd and its /next workflow, keeping otherTool
     await connectIdes({
       homeDir,
       projectRoot,
@@ -111,5 +131,54 @@ describe("IDE Auto-Detection & Safe Registration", () => {
     };
     expect(afterRemove.mcpServers.otherTool).toBeDefined();
     expect(afterRemove.mcpServers.hivemd).toBeUndefined();
+    expect(existsSync(antigravityWorkflowPath)).toBe(false);
+    expect(existsSync(cursorWorkflowPath)).toBe(false);
+  });
+
+  it("installs Antigravity 2.x skill at ~/.gemini/config/skills/next/SKILL.md and mcp_config.json", async () => {
+    tempRoot = await mkdtemp(path.join(os.tmpdir(), "hivemd-ag2-connect-"));
+    const homeDir = path.join(tempRoot, "home");
+    const projectRoot = path.join(tempRoot, "project");
+    const vaultPath = path.join(projectRoot, "vault");
+
+    await mkdir(path.join(homeDir, ".gemini", "config"), { recursive: true });
+    await mkdir(path.join(homeDir, ".gemini", "antigravity"), {
+      recursive: true,
+    });
+    await mkdir(vaultPath, { recursive: true });
+
+    const results = await connectIdes({
+      homeDir,
+      projectRoot,
+      vaultPath,
+      targets: ["antigravity"],
+    });
+
+    const ag = results.find((r) => r.id === "antigravity");
+    const expectedConfig = path.join(
+      homeDir,
+      ".gemini",
+      "config",
+      "mcp_config.json"
+    );
+    const expectedSkill = path.join(
+      homeDir,
+      ".gemini",
+      "config",
+      "skills",
+      "next",
+      "SKILL.md"
+    );
+
+    expect(ag?.action).toBe("connected");
+    expect(ag?.configPath).toBe(expectedConfig);
+    expect(ag?.workflowPath).toBe(expectedSkill);
+    expect(existsSync(expectedConfig)).toBe(true);
+    expect(existsSync(expectedSkill)).toBe(true);
+
+    const skillContent = await readFile(expectedSkill, "utf8");
+    expect(skillContent).toContain("name: next");
+    expect(skillContent).toContain("description:");
+    expect(skillContent).toContain("claim_next_task");
   });
 });

@@ -52,11 +52,11 @@
 **No Cloudflare account, no Postgres, no `.env`, and no `git clone` required.** Initialize a clean local vault and connect your IDEs in 10 seconds via npm:
 
 ```bash
-# Initialize a clean local vault (./.hivemd/vault) with 0 sample tasks
-npx -y hivemd init
+# 1. Install or update HiveMD (interactive wizard + clean ./.hivemd/vault + IDE MCP + /next workflow)
+npx -y hivemd@latest init
 
-# Auto-connect detected IDEs (Antigravity, Claude Code, Cursor, ZCode)
-npx -y hivemd connect
+# 2. Launch the built-in Local Web Dashboard (Vault · Kanban · Graph) at http://localhost:4310/app
+npx -y hivemd@latest web
 ```
 
 To run the full **Local Web Dashboard + API** from source:
@@ -222,8 +222,8 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 
 | Install Method | How to Update |
 | :--- | :--- |
-| **npm / `npx` CLI** | Run `hivemd update` (or `npm install -g hivemd@latest`), then restart the server |
-| **Local Git Clone** | Run `hivemd update` inside your clone — automatically runs `git pull --ff-only && pnpm install && pnpm build` |
+| **npm / `npx` CLI** | Run `npx -y hivemd@latest init` (installs or updates) or `hivemd upgrade` / `hivemd update` |
+| **Local Git Clone** | Run `hivemd upgrade` (or `hivemd update`) inside your clone — runs `git pull --ff-only && pnpm install && pnpm build` |
 | **Docker (Team Mode)** | Run `docker compose pull && docker compose up -d` |
 | **Cloudflare Worker (Team)** | **Automatic OTA** — pushing a `v*.*.*` tag triggers `.github/workflows/release.yml` to deploy Workers, GHCR Docker, and npm; just refresh the browser |
 

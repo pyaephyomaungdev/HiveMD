@@ -1,4 +1,12 @@
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -67,6 +75,16 @@ async function main() {
 
   chmodSync(outFile, 0o755);
 
+  const webDistSrc = path.join(repoRoot, "apps/web/dist");
+  const webDistOut = path.join(distDir, "web");
+  if (!existsSync(path.join(webDistSrc, "index.html"))) {
+    throw new Error(
+      `Web dashboard build not found at ${webDistSrc}. Build @hivemark/web first.`
+    );
+  }
+  rmSync(webDistOut, { recursive: true, force: true });
+  cpSync(webDistSrc, webDistOut, { recursive: true });
+
   for (const docFile of ["README.md", "LICENSE"]) {
     const src = path.join(repoRoot, docFile);
     if (existsSync(src)) {
@@ -74,7 +92,7 @@ async function main() {
     }
   }
 
-  console.log(`Built standalone npm package: ${outFile}`);
+  console.log(`Built standalone npm package (+ web dashboard): ${outFile}`);
 }
 
 main().catch((err) => {

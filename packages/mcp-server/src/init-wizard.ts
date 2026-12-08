@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -196,7 +197,26 @@ async function promptConnectIdes(opts: {
     console.log("\nAuto-connected IDEs (with .bak backups):");
     for (const r of connected) {
       console.log(`  ✓ ${r.label} -> ${r.configPath}`);
+      if (r.workflowPath) {
+        console.log(`    └─ /next workflow -> ${r.workflowPath}`);
+      }
     }
+  }
+}
+
+function ensureGlobalCliInstalled(): void {
+  const pkg = process.env.HIVEMARK_NPM_PACKAGE?.trim() || "hivemd";
+  console.log(`\nInstalling global \`${pkg}\` CLI so \`hivemd run web\` works anywhere...`);
+  const res = spawnSync("npm", ["install", "--global", `${pkg}@latest`], {
+    stdio: "pipe",
+    encoding: "utf8",
+  });
+  if (res.status === 0) {
+    console.log(`✓ Global CLI ready: \`hivemd run web\`, \`hivemd upgrade\`, \`hivemd connect\``);
+  } else {
+    console.log(
+      `Note: Skipped global CLI install (offline or permissions). You can still run \`npx -y ${pkg}@latest run web\`.`
+    );
   }
 }
 
@@ -285,10 +305,21 @@ export async function runInteractiveInitWizard(opts: {
       projectRoot: opts.projectRoot,
     });
 
+    ensureGlobalCliInstalled();
+
     console.log(`\nNext steps:`);
-    console.log(`  1. Restart your connected IDE(s) to load the HiveMD MCP tools`);
-    console.log(`  2. Use /next or ask your agent to list_tasks / create_task`);
-    console.log(`  3. Update anytime with: npx -y hivemd@latest update\n`);
+    console.log(
+      `  1. Restart your connected IDE(s) to load the HiveMD MCP tools & /next`
+    );
+    console.log(
+      `  2. Open Local Web Dashboard anytime: hivemd run web (or npx -y hivemd@latest run web)`
+    );
+    console.log(
+      `  3. Type /next in chat to claim tasks, or ask your agent directly (e.g. "list my HiveMD tasks")`
+    );
+    console.log(
+      `  4. Update anytime with: npx -y hivemd@latest init (or hivemd upgrade)\n`
+    );
     return;
   }
 
