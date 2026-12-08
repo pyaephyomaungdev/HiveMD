@@ -1,0 +1,1165 @@
+import {
+  access,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import path from "node:path";
+import {
+  BUNDLED_MODEL_CATALOG,
+  CircularDependencyError,
+  VaultPathError,
+  assertTaskEvidenceValid,
+  assertWithinVault,
+  classifyModelTier,
+  detectDependencyCycle,
+  detectImageMagicMime,
+  extractTaskFrontmatterEdges,
+  formatEvidenceMarkdown,
+  inferNodeType,
+  loadHivemarkConfig,
+  normalizeSlug,
+  parseMarkdownDocument,
+  parseTaskDocument,
+  resolveAllowedComplexitiesForModel,
+  resolveModelForTask,
+  serializeMarkdownDocument,
+  syncModelCatalog,
+  toVaultRelPath,
+  upsertMarkdownSection,
+  writeVaultFileAtomic,
+  type CatalogModelEntry,
+  type EvidenceRequirement,
+  type FetchLike,
+  type HivemarkConfig,
+  type ResolveModelForTaskResult,
+  type SubgraphEdge,
+  type SubgraphNode,
+  type TaskComplexity,
+} from "@hivemark/core";
+import {
+  createHivemarkDb,
+  type HivemarkRepository,
+  type ListTasksFilter,
+  type TaskRecord,
+  type WorkspaceRecord,
+} from "@hivemark/db";
+import { VaultSyncService, isIgnoredVaultPath } from "./vault-sync.js";
+
+export interface VaultTreeEntry {
+  name: string;
+  relPath: string;
+  kind: "folder" | "file";
+  nodeType?: string;
+  children?: VaultTreeEntry[];
+}
+
+export interface VaultSearchMatch {
+  line: number;
+  text: string;
+}
+
+export interface VaultSearchResult {
+  relPath: string;
+  slug: string;
+  title: string;
+  nodeType: string;
+  matches: VaultSearchMatch[];
+}
+
+export interface VaultRenameResult {
+  fromRelPath: string;
+  toRelPath: string;
+  oldSlug: string;
+  newSlug: string;
+  updatedFiles: string[];
+}
+
+export interface HivemarkServiceOptions {
+  vaultPath: string;
+  repoRoot?: string;
+  databaseUrl?: string;
+  workspaceSlug?: string;
+  workspaceName?: string;
+  defaultAgentId?: string;
+  skipRemoteModelSync?: boolean;
+  fetchImpl?: FetchLike;
+  onSynced?: (relPath: string) => void;
+  onDeleted?: (relPath: string) => void;
+  onError?: (err: Error, relPath?: string) => void;
+}
+
+export interface ClaimNextTaskOutput {
+  claimed: boolean;
+  reason?: string;
+  task?: TaskRecord;
+  relPath?: string;
+  modelRouting?: ResolveModelForTaskResult;
+}
+
+export interface GraphContextDocument {
+  nodeId: string;
+  slug: string;
+  relPath: string;
+  nodeType: string;
+  title: string;
+  depth: number;
+  content: string;
+  truncated: boolean;
+}
+
+export interface GetGraphContextOutput {
+  taskId: string;
+  depth: 1 | 2;
+  rootNodeId: string;
+  nodes: SubgraphNode[];
+  edges: SubgraphEdge[];
+  documents: GraphContextDocument[];
+}
+
+export interface CreateTaskOutput {
+  task: TaskRecord;
+  relPath: string;
+}
+
+export interface HandoffTaskOutput {
+  task: TaskRecord;
+  relPath: string;
+}
+
+export interface CompleteTaskOutput {
+  task: TaskRecord;
+  unlockedTaskIds: string[];
+  relPath: string;
+}
+
+function normalizeTaskIdRef(raw: string): string {
+  const stripped = raw
+    .trim()
+    .replace(/^\[\[/, "")
+    .replace(/\]\]$/, "")
+    .split("|")[0]!
+    .split("#")[0]!
+    .trim();
+  const base = path.posix.basename(stripped.replace(/\\/g, "/"));
+  return base.replace(/\.md$/i, "").toUpperCase();
+}
+
+function formatWikilink(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("[[") && trimmed.endsWith("]]")) {
+    return trimmed;
+  }
+  const clean = trimmed.replace(/\.md$/i, "");
+  return `[[${clean}]]`;
+}
+
+export class HivemarkService {
+  readonly vaultPath: string;
+  readonly defaultRepoRoot: string;
+  readonly defaultAgentId: string;
+  private readonly options: HivemarkServiceOptions;
+
+  private repo!: HivemarkRepository;
+  private workspace!: WorkspaceRecord;
+  private config!: HivemarkConfig;
+  private syncService!: VaultSyncService;
+  private catalog: CatalogModelEntry[] = [...BUNDLED_MODEL_CATALOG];
+  private initialized = false;
+
+  constructor(options: HivemarkServiceOptions) {
+    this.options = options;
+    this.vaultPath = path.resolve(options.vaultPath);
+    this.defaultRepoRoot = path.resolve(options.repoRoot ?? options.vaultPath);
+    this.defaultAgentId = options.defaultAgentId ?? "antigravity";
+  }
+
+  private ensureInitialized(): void {
+    if (!this.initialized) {
+      throw new Error("HivemarkService is not initialized. Call initialize() first.");
+    }
+  }
+
+  getRepository(): HivemarkRepository {
+    this.ensureInitialized();
+    return this.repo;
+  }
+
+  getWorkspace(): WorkspaceRecord {
+    this.ensureInitialized();
+    return this.workspace;
+  }
+
+  getConfig(): HivemarkConfig {
+    this.ensureInitialized();
+    return this.config;
+  }
+
+  getCatalog(): readonly CatalogModelEntry[] {
+    this.ensureInitialized();
+    return this.catalog;
+  }
+
+  async initialize(): Promise<void> {
+    if (this.initialized) return;
+
+    await mkdir(this.vaultPath, { recursive: true });
+    const canonicalVault = await assertWithinVault(this.vaultPath, ".");
+
+    this.config = await loadHivemarkConfig(canonicalVault);
+    this.repo = await createHivemarkDb({
+      databaseUrl: this.options.databaseUrl,
+      vaultPath: canonicalVault,
+    });
+
+    const slug = this.options.workspaceSlug ?? "local";
+    const name =
+      this.options.workspaceName ?? path.basename(canonicalVault) ?? "Local Vault";
+
+    this.workspace = await this.repo.ensureWorkspace({
+      slug,
+      name,
+      vaultPath: canonicalVault,
+    });
+
+    this.syncService = new VaultSyncService({
+      vaultPath: canonicalVault,
+      workspaceId: this.workspace.id,
+      repo: this.repo,
+      onSynced: this.options.onSynced,
+      onDeleted: this.options.onDeleted,
+      onError: this.options.onError,
+    });
+
+    await this.syncService.syncAll();
+
+    const thresholds = {
+      lowMaxInputPerM: this.config.model_tiers.low_max_input_per_m,
+      mediumMaxInputPerM: this.config.model_tiers.medium_max_input_per_m,
+    };
+
+    if (this.options.skipRemoteModelSync) {
+      this.catalog = BUNDLED_MODEL_CATALOG.map((m) => ({
+        ...m,
+        tier: classifyModelTier(m.inputPricePerM, thresholds),
+      }));
+    } else {
+      const synced = await syncModelCatalog({
+        vaultRoot: canonicalVault,
+        thresholds,
+        fetchImpl: this.options.fetchImpl,
+      });
+      this.catalog = synced.models;
+    }
+
+    await this.repo.upsertModelCatalog(this.catalog);
+    this.initialized = true;
+  }
+
+  async startWatching(): Promise<void> {
+    this.ensureInitialized();
+    await this.syncService.startWatching();
+  }
+
+  async close(): Promise<void> {
+    if (!this.initialized) return;
+    await this.syncService.stop();
+    await this.repo.close();
+    this.initialized = false;
+  }
+
+  private async updateTaskMarkdownFile(
+    task: TaskRecord,
+    bodyMutator?: (body: string) => string
+  ): Promise<string> {
+    const node = await this.repo.getNodeBySlug(
+      this.workspace.id,
+      task.id.toLowerCase()
+    );
+    const relPath = node?.relPath ?? `tasks/${task.id}.md`;
+    const absPath = await assertWithinVault(this.vaultPath, relPath);
+    const raw = await readFile(absPath, "utf8");
+    const parsed = parseTaskDocument(raw, relPath);
+
+    const nextFrontmatter: Record<string, unknown> = {
+      ...parsed.task,
+      ...parsed.extraFrontmatter,
+      status: task.status,
+      complexity: task.complexity,
+      assignee: task.assignee,
+      resolved_model: task.resolvedModel,
+    };
+
+    const nextBody = bodyMutator ? bodyMutator(parsed.body) : parsed.body;
+    const serialized = serializeMarkdownDocument(nextFrontmatter, nextBody);
+    const { contentHash } = await writeVaultFileAtomic(
+      this.vaultPath,
+      relPath,
+      serialized
+    );
+    const fileStat = await stat(absPath);
+
+    await this.repo.upsertNode({
+      workspaceId: this.workspace.id,
+      slug: parsed.slug,
+      relPath,
+      nodeType: "task",
+      title: task.title,
+      contentHash,
+      frontmatter: nextFrontmatter,
+      wordCount: parsed.wordCount,
+      mtimeMs: Math.round(fileStat.mtimeMs),
+    });
+
+    return relPath;
+  }
+
+  async claimNextTask(input: {
+    agentId?: string;
+    currentModel: string;
+    skills?: string[];
+    clusterSlug?: string;
+  }): Promise<ClaimNextTaskOutput> {
+    this.ensureInitialized();
+
+    const agentId = input.agentId?.trim() || this.defaultAgentId;
+    const allowedComplexities = resolveAllowedComplexitiesForModel(
+      input.currentModel,
+      this.catalog
+    );
+
+    const claimed = await this.repo.claimNextTask({
+      workspaceId: this.workspace.id,
+      agentId,
+      resolvedModel: input.currentModel,
+      allowedComplexities,
+      leaseTtlMinutes: this.config.lease_ttl_minutes,
+      clusterSlug: input.clusterSlug
+        ? normalizeSlug(input.clusterSlug)
+        : undefined,
+    });
+
+    if (!claimed) {
+      return {
+        claimed: false,
+        reason: `No ready tasks matching complexities [${allowedComplexities.join(", ")}]`,
+      };
+    }
+
+    const routing = resolveModelForTask({
+      currentModel: input.currentModel,
+      taskComplexity: claimed.complexity,
+      preferredModel: claimed.preferredModel,
+      catalog: this.catalog,
+    });
+
+    if (routing.resolvedModel !== claimed.resolvedModel) {
+      await this.repo.updateTaskResolvedModel(
+        this.workspace.id,
+        claimed.id,
+        routing.resolvedModel
+      );
+    }
+
+    const finalTask: TaskRecord = {
+      ...claimed,
+      resolvedModel: routing.resolvedModel,
+    };
+
+    const relPath = await this.updateTaskMarkdownFile(finalTask);
+
+    return {
+      claimed: true,
+      task: finalTask,
+      relPath,
+      modelRouting: routing,
+    };
+  }
+
+  async getGraphContext(input: {
+    taskId: string;
+    depth?: 1 | 2;
+    maxNodes?: number;
+    maxChars?: number;
+  }): Promise<GetGraphContextOutput> {
+    this.ensureInitialized();
+
+    const depth = input.depth ?? 1;
+    const maxNodes = input.maxNodes ?? 25;
+    const maxChars = input.maxChars ?? 24000;
+    const rootSlug = normalizeSlug(input.taskId);
+
+    const subgraph = await this.repo.getSubgraph(
+      this.workspace.id,
+      rootSlug,
+      depth,
+      maxNodes
+    );
+
+    const typePriority: Record<string, number> = {
+      task: 0,
+      cluster: 1,
+      knowledge: 2,
+      log: 3,
+      phantom: 4,
+    };
+
+    const sortedNodes = [...subgraph.nodes].sort((a, b) => {
+      if (a.depth !== b.depth) return a.depth - b.depth;
+      return (typePriority[a.nodeType] ?? 9) - (typePriority[b.nodeType] ?? 9);
+    });
+
+    const documents: GraphContextDocument[] = [];
+    let usedChars = 0;
+
+    for (const node of sortedNodes) {
+      if (node.nodeType === "phantom") continue;
+      if (usedChars >= maxChars) break;
+
+      try {
+        const absPath = await assertWithinVault(this.vaultPath, node.relPath);
+        const raw = await readFile(absPath, "utf8");
+        const remaining = maxChars - usedChars;
+        const truncated = raw.length > remaining;
+        const content = truncated ? `${raw.slice(0, remaining)}\n...[truncated]` : raw;
+        usedChars += content.length;
+
+        documents.push({
+          nodeId: node.id,
+          slug: node.slug,
+          relPath: node.relPath,
+          nodeType: node.nodeType,
+          title: node.title,
+          depth: node.depth,
+          content,
+          truncated,
+        });
+      } catch {
+        // Skip unreadable or missing file on disk
+      }
+    }
+
+    return {
+      taskId: input.taskId.toUpperCase(),
+      depth,
+      rootNodeId: subgraph.rootNodeId,
+      nodes: subgraph.nodes,
+      edges: subgraph.edges,
+      documents,
+    };
+  }
+
+  async createTask(input: {
+    title: string;
+    objective: string;
+    complexity?: TaskComplexity;
+    cluster?: string | null;
+    dependsOn?: string[];
+    relatedDocs?: string[];
+    evidenceRequired?: EvidenceRequirement[];
+    preferredModel?: string | null;
+    agentId?: string;
+  }): Promise<CreateTaskOutput> {
+    this.ensureInitialized();
+
+    const taskId = await this.repo.nextTaskId(this.workspace.id);
+    const complexity = input.complexity ?? "medium";
+    const evidenceRequired =
+      input.evidenceRequired ?? this.config.default_evidence;
+
+    const depTaskIds = (input.dependsOn ?? []).map(normalizeTaskIdRef);
+    if (depTaskIds.length > 0) {
+      const existingTasks = await this.repo.listTasks(this.workspace.id);
+      const depMap = new Map<string, string[]>();
+      for (const t of existingTasks) {
+        depMap.set(
+          t.id.toUpperCase(),
+          await this.repo.getTaskDependencies(this.workspace.id, t.id)
+        );
+      }
+      const cycle = detectDependencyCycle(taskId, depTaskIds, depMap);
+      if (cycle) {
+        throw new CircularDependencyError(cycle);
+      }
+    }
+
+    const clusterLink = input.cluster ? formatWikilink(input.cluster) : null;
+    const dependsOnLinks = depTaskIds.map((d) => formatWikilink(d));
+    const relatedDocLinks = (input.relatedDocs ?? []).map(formatWikilink);
+
+    const initialStatus = depTaskIds.length > 0 ? "backlog" : "ready";
+    const frontmatter: Record<string, unknown> = {
+      id: taskId,
+      title: input.title,
+      status: initialStatus,
+      complexity,
+      preferred_model: input.preferredModel ?? null,
+      cluster: clusterLink,
+      depends_on: dependsOnLinks,
+      related_docs: relatedDocLinks,
+      assignee: null,
+      resolved_model: null,
+      evidence_required: evidenceRequired,
+    };
+
+    const body = [
+      "## Objective",
+      input.objective.trim(),
+      "",
+      "## Agent Handoff Notes",
+      "",
+      "## Evidence (Auto-filled by Hivemark MCP on completion)",
+      "",
+    ].join("\n");
+
+    const relPath = `tasks/${taskId}.md`;
+    const markdown = serializeMarkdownDocument(frontmatter, body);
+    const { absPath, contentHash } = await writeVaultFileAtomic(
+      this.vaultPath,
+      relPath,
+      markdown
+    );
+    const fileStat = await stat(absPath);
+    const parsed = parseTaskDocument(markdown, relPath);
+
+    const node = await this.repo.upsertNode({
+      workspaceId: this.workspace.id,
+      slug: parsed.slug,
+      relPath,
+      nodeType: "task",
+      title: parsed.title,
+      contentHash,
+      frontmatter: parsed.frontmatter,
+      wordCount: parsed.wordCount,
+      mtimeMs: Math.round(fileStat.mtimeMs),
+    });
+
+    const clusterSlug = clusterLink
+      ? normalizeSlug(clusterLink.replace(/^\[\[|\]\]$/g, ""))
+      : null;
+
+    const createdTask = await this.repo.createTask({
+      workspaceId: this.workspace.id,
+      id: taskId,
+      nodeId: node.id,
+      title: input.title,
+      complexity,
+      preferredModel: input.preferredModel ?? null,
+      clusterSlug,
+      dependsOnTaskIds: depTaskIds,
+      evidenceRequired,
+    });
+
+    const fmEdges = extractTaskFrontmatterEdges(parsed.task);
+    await this.repo.replaceNodeEdges({
+      workspaceId: this.workspace.id,
+      sourceNodeId: node.id,
+      edges: [
+        ...parsed.wikilinks.map((w) => ({
+          targetSlug: w.targetSlug,
+          edgeType: "wikilink" as const,
+          contextSnippet: w.contextSnippet,
+        })),
+        ...fmEdges.map((e) => ({
+          targetSlug: e.targetSlug,
+          edgeType: e.edgeType,
+          contextSnippet: e.raw,
+        })),
+      ],
+    });
+
+    if (createdTask.status !== initialStatus) {
+      await this.updateTaskMarkdownFile(createdTask);
+    }
+
+    return { task: createdTask, relPath };
+  }
+
+  async handoffTask(input: {
+    taskId: string;
+    agentId?: string;
+    nextComplexity?: TaskComplexity;
+    notes: string;
+    targetStatus?: "ready" | "review";
+  }): Promise<HandoffTaskOutput> {
+    this.ensureInitialized();
+
+    const agentId = input.agentId?.trim() || this.defaultAgentId;
+    const updated = await this.repo.handoffTask({
+      workspaceId: this.workspace.id,
+      taskId: input.taskId,
+      agentId,
+      nextComplexity: input.nextComplexity,
+      notes: input.notes,
+      targetStatus: input.targetStatus ?? "ready",
+    });
+
+    const relPath = await this.updateTaskMarkdownFile(updated, (body) =>
+      upsertMarkdownSection(
+        body,
+        "Agent Handoff Notes",
+        `- [${agentId}]: ${input.notes.trim()}`,
+        "append"
+      )
+    );
+
+    return { task: updated, relPath };
+  }
+
+  async completeTask(input: {
+    taskId: string;
+    agentId?: string;
+    resolvedModel?: string | null;
+    evidence: unknown;
+    repoRoot?: string;
+    verifyGitRepo?: boolean;
+  }): Promise<CompleteTaskOutput> {
+    this.ensureInitialized();
+
+    const agentId = input.agentId?.trim() || this.defaultAgentId;
+    const existing = await this.repo.getTask(this.workspace.id, input.taskId);
+    if (!existing) {
+      throw new Error(`Task not found: ${input.taskId.toUpperCase()}`);
+    }
+
+    const verifiedEvidence = await assertTaskEvidenceValid({
+      required: existing.evidenceRequired,
+      evidence: input.evidence,
+      repoRoot: input.repoRoot ?? this.defaultRepoRoot,
+      vaultRoot: this.vaultPath,
+      claimedAt: existing.claimedAt,
+      verifyGitRepo: input.verifyGitRepo,
+    });
+
+    const result = await this.repo.completeTask({
+      workspaceId: this.workspace.id,
+      taskId: existing.id,
+      agentId,
+      resolvedModel: input.resolvedModel ?? existing.resolvedModel,
+      evidence: verifiedEvidence,
+    });
+
+    const evidenceMarkdown = formatEvidenceMarkdown({
+      agentId,
+      resolvedModel: result.task.resolvedModel,
+      evidence: verifiedEvidence,
+    });
+
+    const relPath = await this.updateTaskMarkdownFile(result.task, (body) =>
+      upsertMarkdownSection(
+        body,
+        "Evidence",
+        evidenceMarkdown,
+        "replace"
+      )
+    );
+
+    for (const unlockedId of result.unlockedTaskIds) {
+      const unlockedTask = await this.repo.getTask(
+        this.workspace.id,
+        unlockedId
+      );
+      if (unlockedTask) {
+        await this.updateTaskMarkdownFile(unlockedTask);
+      }
+    }
+
+    return {
+      task: result.task,
+      unlockedTaskIds: result.unlockedTaskIds,
+      relPath,
+    };
+  }
+
+  private async reapAndSyncExpiredLocks(): Promise<string[]> {
+    const expiredIds = await this.repo.reapExpiredLocks(this.workspace.id);
+    for (const id of expiredIds) {
+      const t = await this.repo.getTask(this.workspace.id, id);
+      if (t) {
+        await this.updateTaskMarkdownFile(t);
+      }
+    }
+    return expiredIds;
+  }
+
+  async listTasks(filter?: ListTasksFilter): Promise<TaskRecord[]> {
+    this.ensureInitialized();
+    await this.reapAndSyncExpiredLocks();
+    return this.repo.listTasks(this.workspace.id, filter);
+  }
+
+  async releaseTaskLock(
+    taskId: string,
+    actorId?: string
+  ): Promise<{ task: TaskRecord; relPath: string }> {
+    this.ensureInitialized();
+    const actor = actorId?.trim() || this.defaultAgentId;
+    const updated = await this.repo.releaseLock(
+      this.workspace.id,
+      taskId,
+      actor
+    );
+    const relPath = await this.updateTaskMarkdownFile(updated);
+    return { task: updated, relPath };
+  }
+
+  async getBoardSummary(): Promise<{
+    workspace: WorkspaceRecord;
+    countsByStatus: Record<string, number>;
+    tasks: TaskRecord[];
+  }> {
+    this.ensureInitialized();
+    await this.reapAndSyncExpiredLocks();
+    const tasks = await this.repo.listTasks(this.workspace.id);
+    const countsByStatus: Record<string, number> = {
+      backlog: 0,
+      ready: 0,
+      claimed: 0,
+      in_progress: 0,
+      review: 0,
+      done: 0,
+    };
+    for (const t of tasks) {
+      countsByStatus[t.status] = (countsByStatus[t.status] ?? 0) + 1;
+    }
+    return {
+      workspace: this.workspace,
+      countsByStatus,
+      tasks,
+    };
+  }
+
+  private normalizeVaultRelPath(
+    relPath: string,
+    allowAssetsDir = false
+  ): string {
+    for (let i = 0; i < relPath.length; i += 1) {
+      const code = relPath.charCodeAt(i);
+      if (code < 32 || code === 127) {
+        throw new VaultPathError("Control characters are not allowed in vault paths");
+      }
+    }
+    const normalized = relPath.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").trim();
+    if (!normalized) {
+      throw new VaultPathError("Vault path must not be empty");
+    }
+    const segments = normalized.split("/");
+    for (const seg of segments) {
+      if (!seg || seg === "." || seg === ".." || seg.startsWith(".")) {
+        throw new VaultPathError(
+          `Vault path "${relPath}" contains a disallowed or hidden segment`
+        );
+      }
+    }
+    if (!allowAssetsDir && isIgnoredVaultPath(normalized)) {
+      throw new VaultPathError(
+        `Vault path "${relPath}" is inside an ignored or system directory`
+      );
+    }
+    return normalized;
+  }
+
+  private assertEditableMarkdownRelPath(relPath: string): string {
+    const normalized = this.normalizeVaultRelPath(relPath, false);
+    if (!normalized.toLowerCase().endsWith(".md")) {
+      throw new VaultPathError(
+        `Only Markdown (.md) files are editable in the vault: "${relPath}"`
+      );
+    }
+    return normalized;
+  }
+
+  private async walkVaultTree(dirAbs: string): Promise<VaultTreeEntry[]> {
+    const entries = await readdir(dirAbs, { withFileTypes: true });
+    const folders: VaultTreeEntry[] = [];
+    const files: VaultTreeEntry[] = [];
+
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || isIgnoredVaultPath(entry.name)) {
+        continue;
+      }
+      const fullPath = path.join(dirAbs, entry.name);
+      const relPath = toVaultRelPath(this.vaultPath, fullPath);
+
+      if (entry.isDirectory()) {
+        const children = await this.walkVaultTree(fullPath);
+        folders.push({
+          name: entry.name,
+          relPath,
+          kind: "folder",
+          children,
+        });
+      } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
+        files.push({
+          name: entry.name,
+          relPath,
+          kind: "file",
+          nodeType: inferNodeType(relPath),
+        });
+      }
+    }
+
+    folders.sort((a, b) => a.name.localeCompare(b.name));
+    files.sort((a, b) => a.name.localeCompare(b.name));
+    return [...folders, ...files];
+  }
+
+  async listVaultTree(): Promise<VaultTreeEntry[]> {
+    this.ensureInitialized();
+    const rootAbs = await assertWithinVault(this.vaultPath, ".");
+    return this.walkVaultTree(rootAbs);
+  }
+
+  async readVaultFile(relPath: string): Promise<{
+    relPath: string;
+    content: string;
+    slug: string;
+    nodeType: string;
+  }> {
+    this.ensureInitialized();
+    const normalized = this.assertEditableMarkdownRelPath(relPath);
+    const absPath = await assertWithinVault(this.vaultPath, normalized);
+    const content = await readFile(absPath, "utf8");
+    const parsed = parseMarkdownDocument(content, normalized);
+    return {
+      relPath: normalized,
+      content,
+      slug: parsed.slug,
+      nodeType: parsed.nodeType,
+    };
+  }
+
+  async readVaultNoteByPathOrSlug(pathOrSlug: string): Promise<{
+    relPath: string;
+    content: string;
+    slug: string;
+    nodeType: string;
+  }> {
+    this.ensureInitialized();
+    const raw = pathOrSlug.trim();
+    if (!raw) {
+      throw new VaultPathError("path_or_slug must not be empty");
+    }
+    if (raw.includes("/") || raw.toLowerCase().endsWith(".md")) {
+      return this.readVaultFile(raw);
+    }
+    const slug = normalizeSlug(raw);
+    const node = await this.repo.getNodeBySlug(this.workspace.id, slug);
+    if (!node || node.nodeType === "phantom") {
+      throw new Error(`Vault note not found: ${pathOrSlug}`);
+    }
+    return this.readVaultFile(node.relPath);
+  }
+
+  async writeAgentVaultNote(input: {
+    relPath: string;
+    content: string;
+    agentId?: string;
+  }): Promise<{ relPath: string; contentHash: string }> {
+    this.ensureInitialized();
+    const normalized = this.assertEditableMarkdownRelPath(input.relPath);
+    if (normalized.toLowerCase().startsWith("tasks/")) {
+      throw new VaultPathError(
+        "Task files under tasks/ are managed exclusively by create_task, handoff_task, and complete_task."
+      );
+    }
+    const result = await this.writeVaultFile(normalized, input.content);
+    await this.repo.appendLog({
+      workspaceId: this.workspace.id,
+      taskId: null,
+      agentId: input.agentId?.trim() || this.defaultAgentId,
+      action: "vault.note_written",
+      payload: { relPath: normalized },
+    });
+    return result;
+  }
+
+  async writeVaultFile(
+    relPath: string,
+    content: string
+  ): Promise<{ relPath: string; contentHash: string }> {
+    this.ensureInitialized();
+    if (Buffer.byteLength(content, "utf8") > 2 * 1024 * 1024) {
+      throw new VaultPathError(
+        "Markdown note exceeds maximum 2 MB size limit"
+      );
+    }
+    const normalized = this.assertEditableMarkdownRelPath(relPath);
+    const { contentHash } = await writeVaultFileAtomic(
+      this.vaultPath,
+      normalized,
+      content
+    );
+    await this.syncService.syncFile(normalized);
+    return { relPath: normalized, contentHash };
+  }
+
+  async createVaultFolder(relPath: string): Promise<{ relPath: string }> {
+    this.ensureInitialized();
+    const normalized = this.normalizeVaultRelPath(relPath, false);
+    const absPath = await assertWithinVault(this.vaultPath, normalized);
+    await mkdir(absPath, { recursive: true });
+    return { relPath: normalized };
+  }
+
+  async deleteVaultFile(relPath: string): Promise<{ relPath: string }> {
+    this.ensureInitialized();
+    const normalized = this.assertEditableMarkdownRelPath(relPath);
+    const absPath = await assertWithinVault(this.vaultPath, normalized);
+    await unlink(absPath);
+    await this.repo.deleteNodeByRelPath(this.workspace.id, normalized);
+    return { relPath: normalized };
+  }
+
+  private async collectMarkdownFiles(dirAbs: string): Promise<string[]> {
+    const entries = await readdir(dirAbs, { withFileTypes: true });
+    const collected: string[] = [];
+
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || isIgnoredVaultPath(entry.name)) {
+        continue;
+      }
+      const fullPath = path.join(dirAbs, entry.name);
+      const relPath = toVaultRelPath(this.vaultPath, fullPath);
+      if (entry.isDirectory()) {
+        collected.push(...(await this.collectMarkdownFiles(fullPath)));
+      } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
+        collected.push(relPath);
+      }
+    }
+
+    return collected.sort((a, b) => a.localeCompare(b));
+  }
+
+  async searchVaultContent(query: string): Promise<VaultSearchResult[]> {
+    this.ensureInitialized();
+    const q = query.trim().slice(0, 200).toLowerCase();
+    if (!q) return [];
+
+    const rootAbs = await assertWithinVault(this.vaultPath, ".");
+    const files = await this.collectMarkdownFiles(rootAbs);
+    const results: VaultSearchResult[] = [];
+
+    for (const relPath of files) {
+      const absPath = await assertWithinVault(this.vaultPath, relPath);
+      const content = await readFile(absPath, "utf8");
+      const parsed = parseMarkdownDocument(content, relPath);
+      const lines = content.split(/\r?\n/);
+      const matches: VaultSearchMatch[] = [];
+
+      for (let idx = 0; idx < lines.length; idx += 1) {
+        const lineText = lines[idx] ?? "";
+        if (lineText.toLowerCase().includes(q)) {
+          matches.push({
+            line: idx + 1,
+            text: lineText.trim().slice(0, 160),
+          });
+          if (matches.length >= 5) break;
+        }
+      }
+
+      const pathOrTitleMatch =
+        relPath.toLowerCase().includes(q) ||
+        parsed.title.toLowerCase().includes(q);
+
+      if (matches.length > 0 || pathOrTitleMatch) {
+        results.push({
+          relPath,
+          slug: parsed.slug,
+          title: parsed.title,
+          nodeType: parsed.nodeType,
+          matches,
+        });
+        if (results.length >= 40) break;
+      }
+    }
+
+    return results;
+  }
+
+  async renameVaultFile(
+    fromRelPath: string,
+    toRelPath: string
+  ): Promise<VaultRenameResult> {
+    this.ensureInitialized();
+    const normalizedFrom = this.assertEditableMarkdownRelPath(fromRelPath);
+    const normalizedTo = this.assertEditableMarkdownRelPath(toRelPath);
+    const oldSlug = normalizeSlug(path.basename(normalizedFrom, ".md"));
+    const newSlug = normalizeSlug(path.basename(normalizedTo, ".md"));
+
+    if (normalizedFrom === normalizedTo) {
+      return {
+        fromRelPath: normalizedFrom,
+        toRelPath: normalizedTo,
+        oldSlug,
+        newSlug,
+        updatedFiles: [],
+      };
+    }
+
+    const fromAbs = await assertWithinVault(this.vaultPath, normalizedFrom);
+    const toAbs = await assertWithinVault(this.vaultPath, normalizedTo);
+
+    await access(fromAbs);
+    let targetExists = false;
+    try {
+      await access(toAbs);
+      targetExists = true;
+    } catch {
+      targetExists = false;
+    }
+    if (targetExists) {
+      const err = new Error(
+        `Vault file already exists: ${normalizedTo}`
+      ) as NodeJS.ErrnoException;
+      err.code = "EEXIST";
+      throw err;
+    }
+
+    await mkdir(path.dirname(toAbs), { recursive: true });
+    await rename(fromAbs, toAbs);
+    await this.repo.deleteNodeByRelPath(this.workspace.id, normalizedFrom);
+    await this.syncService.syncFile(normalizedTo);
+
+    const updatedFiles: string[] = [];
+    if (oldSlug !== newSlug) {
+      const rootAbs = await assertWithinVault(this.vaultPath, ".");
+      const allFiles = await this.collectMarkdownFiles(rootAbs);
+      for (const rel of allFiles) {
+        const abs = await assertWithinVault(this.vaultPath, rel);
+        const raw = await readFile(abs, "utf8");
+        let changed = false;
+        const rewritten = raw.replace(
+          /\[\[([^[\]\r\n]+)\]\]/g,
+          (full, inner: string) => {
+            const [targetAndHeading, aliasPart] = inner.split("|");
+            const [targetPart, headingPart] = (targetAndHeading ?? "").split(
+              "#"
+            );
+            const cleanTarget = normalizeSlug(
+              (targetPart ?? "").trim().replace(/\.md$/i, "")
+            );
+            if (cleanTarget !== oldSlug) {
+              return full;
+            }
+            changed = true;
+            const headingSuffix =
+              headingPart !== undefined ? `#${headingPart}` : "";
+            const aliasSuffix =
+              aliasPart !== undefined ? `|${aliasPart}` : "";
+            return `[[${newSlug}${headingSuffix}${aliasSuffix}]]`;
+          }
+        );
+
+        if (changed) {
+          await writeVaultFileAtomic(this.vaultPath, rel, rewritten);
+          await this.syncService.syncFile(rel);
+          updatedFiles.push(rel);
+        }
+      }
+    }
+
+    return {
+      fromRelPath: normalizedFrom,
+      toRelPath: normalizedTo,
+      oldSlug,
+      newSlug,
+      updatedFiles,
+    };
+  }
+
+  private static readonly ASSET_MIME_TO_EXT: Record<string, string> = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+  };
+
+  private static readonly ASSET_EXT_TO_MIME: Record<string, string> = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+  };
+
+  async saveVaultAsset(input: {
+    filename: string;
+    mimeType: string;
+    dataBase64: string;
+  }): Promise<{
+    relPath: string;
+    url: string;
+    mimeType: string;
+    sizeBytes: number;
+  }> {
+    this.ensureInitialized();
+    const mime = input.mimeType.trim().toLowerCase();
+    const ext = HivemarkService.ASSET_MIME_TO_EXT[mime];
+    if (!ext) {
+      throw new VaultPathError(
+        `Unsupported image MIME type "${input.mimeType}". Allowed: png, jpeg, webp, gif.`
+      );
+    }
+
+    const stripped = input.dataBase64.replace(
+      /^data:image\/[a-z0-9.+-]+;base64,/i,
+      ""
+    );
+    const buffer = Buffer.from(stripped, "base64");
+    if (buffer.length === 0) {
+      throw new VaultPathError("Image payload is empty.");
+    }
+    if (buffer.length > 5 * 1024 * 1024) {
+      throw new VaultPathError("Image exceeds maximum 5 MB limit.");
+    }
+    const detectedMime = detectImageMagicMime(buffer);
+    if (!detectedMime || detectedMime !== mime) {
+      throw new VaultPathError(
+        "Image binary signature does not match declared MIME type."
+      );
+    }
+
+    const baseName = path
+      .basename(input.filename, path.extname(input.filename))
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const safeStem = baseName || "image";
+    const relPath = `assets/${Date.now()}-${safeStem}${ext}`;
+    const absPath = await assertWithinVault(this.vaultPath, relPath);
+    await mkdir(path.dirname(absPath), { recursive: true });
+    await writeFile(absPath, buffer);
+
+    return {
+      relPath,
+      url: `/api/vault/asset?path=${encodeURIComponent(relPath)}`,
+      mimeType: mime,
+      sizeBytes: buffer.length,
+    };
+  }
+
+  async readVaultAsset(
+    relPath: string
+  ): Promise<{ buffer: Buffer; mimeType: string }> {
+    this.ensureInitialized();
+    const normalized = this.normalizeVaultRelPath(relPath, true);
+    if (!normalized.startsWith("assets/")) {
+      throw new VaultPathError(
+        `Asset path must reside inside assets/: "${relPath}"`
+      );
+    }
+    const ext = path.extname(normalized).toLowerCase();
+    const mimeType = HivemarkService.ASSET_EXT_TO_MIME[ext];
+    if (!mimeType) {
+      throw new VaultPathError(`Unsupported asset extension: "${ext}"`);
+    }
+    const absPath = await assertWithinVault(this.vaultPath, normalized);
+    const buffer = await readFile(absPath);
+    return { buffer, mimeType };
+  }
+}

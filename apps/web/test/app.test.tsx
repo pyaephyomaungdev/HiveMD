@@ -1,0 +1,220 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "@/App";
+import { safeSetHTML } from "@/lib/sanitize";
+
+afterEach(() => {
+  window.history.pushState({}, "", "/");
+  vi.restoreAllMocks();
+});
+
+describe("Hivemark Web App", () => {
+  it("strips unsafe XSS payloads in safeSetHTML while keeping allowed tags", async () => {
+    const container = document.createElement("div");
+    await safeSetHTML(
+      container,
+      `<p>Safe <a href="#node:auth-schema" class="hm-wikilink">[[auth-schema]]</a> <a href="javascript:alert(1)">bad</a></p><script>window.xss=1</script><img src="x" onerror="window.xss=2">`
+    );
+
+    expect(container.innerHTML).toContain("Safe");
+    expect(container.innerHTML).toContain("hm-wikilink");
+    expect(container.innerHTML).not.toContain("<script");
+    expect(container.innerHTML).not.toContain("onerror");
+    expect(container.innerHTML).not.toContain("javascript:");
+  });
+
+  it("renders the Landing Page with live app-frame and navigates to Dashboard", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+
+    render(<App />);
+
+    expect(
+      screen.getByRole("heading", {
+        name: /Built-in Markdown vault for every coding agent/i,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Interactive HiveMD board preview")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("HiveMD multi-agent blackboard architecture diagram")
+    ).toBeInTheDocument();
+
+    // Verify official agent logos render in the architecture diagram
+    const archSvg = screen.getByLabelText(
+      "HiveMD multi-agent blackboard architecture diagram"
+    );
+    expect(archSvg.querySelectorAll("svg")).toHaveLength(4);
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Open Dashboard/i })[0]!);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Task Board" })
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText("TASK-042")).toBeInTheDocument();
+  });
+
+  it("switches across Board, Graph, Agents & Logs, and Models views and creates a task", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    window.history.pushState({}, "", "/app");
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("TASK-042")).toBeInTheDocument();
+    });
+
+    // Open New Task dialog and create TASK-045
+    fireEvent.click(screen.getByRole("button", { name: /New Task/i }));
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Verify Burmese error copy" },
+    });
+    fireEvent.change(screen.getByLabelText("Objective"), {
+      target: { value: "Check Noto Sans Myanmar line-height on login errors." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Task" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Verify Burmese error copy")
+      ).toBeInTheDocument();
+    });
+
+    // Open TASK-044 in inspector and test inline Handoff
+    fireEvent.click(screen.getByText("TASK-044"));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Handoff" })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Handoff" }));
+    fireEvent.change(screen.getByLabelText("Handoff Notes"), {
+      target: { value: "Passing to Antigravity for final check." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send Handoff" }));
+
+    // Test custom DropdownSelect cluster filter
+    const clusterTrigger = screen.getByRole("button", {
+      name: "Filter by cluster",
+    });
+    fireEvent.click(clusterTrigger);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "All clusters" }));
+
+    // Test ContextMenu on TASK-042 via right-click and navigate to Graph
+    const task42Btn = screen.getByRole("button", { name: "TASK-042" });
+    fireEvent.contextMenu(task42Btn, { clientX: 120, clientY: 160 });
+    expect(
+      screen.getByRole("menu", { name: "Actions for TASK-042" })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open in Graph" }));
+    expect(
+      screen.getByRole("heading", { name: "Wikilink Graph" })
+    ).toBeInTheDocument();
+
+    // Switch back to Board, then Graph, Agents & Logs, and Models views
+    fireEvent.click(screen.getByRole("button", { name: "Board" }));
+    expect(
+      screen.getByRole("heading", { name: "Task Board" })
+    ).toBeInTheDocument();
+
+    // Test collapsible left sidebar
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(
+      screen.getByRole("button", { name: "Expand sidebar" })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+
+    // Switch to Built-in Vault view, edit a note, and create a new note
+    fireEvent.click(screen.getByRole("button", { name: "Vault" }));
+    expect(
+      screen.getByRole("heading", { name: "Markdown Vault" })
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByText("auth-schema.md").length).toBeGreaterThan(0);
+    });
+
+    // Test Obsidian-grade Vault features: Quick Switcher, Outline, and Local Graph
+    fireEvent.click(screen.getByRole("button", { name: "Quick Switcher" }));
+    expect(
+      screen.getByLabelText("Quick Switcher search")
+    ).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByLabelText("Quick Switcher search"), {
+      key: "Escape",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Outline" }));
+    expect(screen.getByText(/Document Outline/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Local" }));
+    expect(
+      screen.getByLabelText("Local graph for auth-schema")
+    ).toBeInTheDocument();
+
+    const editor = screen.getByLabelText("Markdown content editor");
+    fireEvent.change(editor, {
+      target: { value: "# Updated Auth Schema\nAdded [[i18n-guide]]." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Note" }));
+    fireEvent.change(screen.getByLabelText("Filename"), {
+      target: { value: "rate-limit.md" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create Note" }));
+    await waitFor(() => {
+      expect(screen.getAllByText("rate-limit.md").length).toBeGreaterThan(0);
+    });
+
+    // Test Full-Text Content Search tab in Vault
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    const contentSearch = screen.getByLabelText("Search vault content");
+    fireEvent.change(contentSearch, { target: { value: "i18n-guide" } });
+    await waitFor(() => {
+      expect(screen.getByText(/L2:/i)).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Files" }));
+
+    // Test Auto-save toggle in status bar
+    const autoSaveBtn = screen.getByRole("button", { name: /Auto-save:/i });
+    expect(autoSaveBtn).toHaveTextContent("Auto-save: On");
+    fireEvent.click(autoSaveBtn);
+    expect(autoSaveBtn).toHaveTextContent("Auto-save: Off");
+
+    // Test Rename / Move context menu & dialog
+    fireEvent.click(
+      screen.getByRole("button", { name: "Actions for rate-limit.md" })
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "Rename / Move..." })
+    );
+    fireEvent.change(screen.getByLabelText("New Filename"), {
+      target: { value: "rate-limit-v2.md" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Rename Note" }));
+    await waitFor(() => {
+      expect(screen.getAllByText("rate-limit-v2.md").length).toBeGreaterThan(0);
+    });
+
+    // Switch to Graph view
+    const nav = screen.getByRole("navigation", { name: "Dashboard sections" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Graph" }));
+    expect(
+      screen.getByRole("heading", { name: "Wikilink Graph" })
+    ).toBeInTheDocument();
+
+    // Switch to Agents & Logs view
+    fireEvent.click(screen.getByRole("button", { name: "Agents & Logs" }));
+    expect(
+      screen.getByRole("heading", { name: "Agents & Audit Logs" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Execution Audit Log")).toBeInTheDocument();
+
+    // Switch to Models view
+    fireEvent.click(screen.getByRole("button", { name: "Models" }));
+    expect(
+      screen.getByRole("heading", { name: "Model Auto-Tiering" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Tier 1 · Low")).toBeInTheDocument();
+  });
+});

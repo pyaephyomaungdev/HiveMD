@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hivemd",
+  "main": "apps/worker/src/index.ts",
+  "compatibility_date": "2026-04-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./apps/web/dist",
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hivemd-db",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // Optional: Uncomment after enabling R2 in Cloudflare Dashboard for larger binary assets.
+  // When omitted, HiveMD automatically falls back to D1 vault_assets so 1-click deploys work with $0 / no card required.
+  // "r2_buckets": [
+  //   {
+  //     "binding": "VAULT_ASSETS",
+  //     "bucket_name": "hivemd-assets"
+  //   }
+  // ]
+}

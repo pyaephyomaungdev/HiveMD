@@ -1,0 +1,938 @@
+import {
+  McpServer,
+  ResourceTemplate,
+} from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { z } from "zod";
+import {
+  CircularDependencyError,
+  EvidenceGateError,
+  EvidencePayloadSchema,
+  EvidenceRequirementSchema,
+  TaskComplexitySchema,
+  TaskStatusSchema,
+  VaultPathError,
+  type EvidencePayload,
+} from "@hivemark/core";
+import type { D1DatabaseLike, WorkspaceRole } from "@hivemark/db";
+import { CloudHivemarkService, type R2BucketLike } from "./cloud-vault.js";
+
+export interface FetcherLike {
+  fetch(request: Request): Promise<Response>;
+}
+
+export interface Env {
+  DB: D1DatabaseLike;
+  VAULT_ASSETS?: R2BucketLike;
+  ASSETS?: FetcherLike;
+  AUTH_MODE?: string;
+  HIVEMARK_ADMIN_TOKEN?: string;
+  HIVEMARK_AGENT_API_TOKEN?: string;
+  HIVEMARK_WORKSPACE_SLUG?: string;
+  HIVEMARK_WORKSPACE_NAME?: string;
+  HIVEMARK_CORS_ORIGINS?: string;
+}
+
+interface WorkerPrincipal {
+  mode: "admin_token" | "agent_token" | "workspace_token";
+  subject: string;
+  role: WorkspaceRole;
+  authVia: "bearer" | "cookie";
+}
+
+const SESSION_COOKIE_NAME = "hm_session";
+const ROLE_RANK: Record<WorkspaceRole, number> = {
+  viewer: 1,
+  agent: 2,
+  admin: 3,
+};
+
+const authFailBuckets = new Map<string, number[]>();
+
+function isRateLimitedAuth(ip: string): boolean {
+  const cutoff = Date.now() - 60_000;
+  const stamps = (authFailBuckets.get(ip) ?? []).filter((ts) => ts > cutoff);
+  authFailBuckets.set(ip, stamps);
+  return stamps.length >= 10;
+}
+
+function recordAuthFailure(ip: string): void {
+  const cutoff = Date.now() - 60_000;
+  const stamps = (authFailBuckets.get(ip) ?? []).filter((ts) => ts > cutoff);
+  stamps.push(Date.now());
+  authFailBuckets.set(ip, stamps);
+}
+
+async function sha256Bytes(value: string): Promise<Uint8Array> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value)
+  );
+  return new Uint8Array(digest);
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = await sha256Bytes(value);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function constantTimeEqual(a: string, b: string): Promise<boolean> {
+  const [ha, hb] = await Promise.all([sha256Bytes(a), sha256Bytes(b)]);
+  if (ha.length !== hb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ha.length; i += 1) {
+    diff |= ha[i]! ^ hb[i]!;
+  }
+  return diff === 0;
+}
+
+async function signCookiePayload(
+  payload: string,
+  secret: string
+): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(payload)
+  );
+  return btoa(String.fromCharCode(...new Uint8Array(sig)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+async function createSessionCookie(
+  rawToken: string,
+  adminSecret: string
+): Promise<string> {
+  const tokenHash = await sha256Hex(rawToken);
+  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7;
+  const payload = `${tokenHash}.${exp}`;
+  const sig = await signCookiePayload(payload, adminSecret);
+  return `${payload}.${sig}`;
+}
+
+async function verifySessionCookie(
+  cookieValue: string,
+  adminSecret: string
+): Promise<{ tokenHash: string } | null> {
+  const parts = cookieValue.split(".");
+  if (parts.length !== 3) return null;
+  const [tokenHash, expStr, sig] = parts;
+  if (!tokenHash || !expStr || !sig) return null;
+  const exp = Number.parseInt(expStr, 10);
+  if (!Number.isFinite(exp) || exp * 1000 <= Date.now()) return null;
+  const expected = await signCookiePayload(`${tokenHash}.${expStr}`, adminSecret);
+  if (!(await constantTimeEqual(sig, expected))) return null;
+  return { tokenHash };
+}
+
+function getCookie(req: Request, name: string): string | null {
+  const header = req.headers.get("cookie");
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return null;
+}
+
+function jsonResponse(
+  data: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {}
+): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      ...extraHeaders,
+    },
+  });
+}
+
+async function resolvePrincipal(
+  request: Request,
+  env: Env,
+  service: CloudHivemarkService
+): Promise<WorkerPrincipal | null> {
+  const adminToken = env.HIVEMARK_ADMIN_TOKEN?.trim();
+  const agentToken = env.HIVEMARK_AGENT_API_TOKEN?.trim();
+  const authHeader = request.headers.get("authorization");
+
+  if (authHeader) {
+    const m = authHeader.match(/^Bearer\s+(.+)$/i);
+    const token = m?.[1]?.trim();
+    if (token) {
+      if (adminToken && (await constantTimeEqual(token, adminToken))) {
+        return {
+          mode: "admin_token",
+          subject: "workspace-admin",
+          role: "admin",
+          authVia: "bearer",
+        };
+      }
+      if (agentToken && (await constantTimeEqual(token, agentToken))) {
+        return {
+          mode: "agent_token",
+          subject: "agent-api-token",
+          role: "agent",
+          authVia: "bearer",
+        };
+      }
+      const matched = await service.repo.verifyWorkspaceTokenHash(
+        await sha256Hex(token)
+      );
+      if (matched) {
+        return {
+          mode: "workspace_token",
+          subject: matched.token.name,
+          role: matched.token.role,
+          authVia: "bearer",
+        };
+      }
+    }
+  }
+
+  const cookieVal = getCookie(request, SESSION_COOKIE_NAME);
+  if (cookieVal && adminToken) {
+    const verified = await verifySessionCookie(cookieVal, adminToken);
+    if (verified) {
+      if (
+        await constantTimeEqual(verified.tokenHash, await sha256Hex(adminToken))
+      ) {
+        return {
+          mode: "admin_token",
+          subject: "workspace-admin",
+          role: "admin",
+          authVia: "cookie",
+        };
+      }
+      if (
+        agentToken &&
+        (await constantTimeEqual(verified.tokenHash, await sha256Hex(agentToken)))
+      ) {
+        return {
+          mode: "agent_token",
+          subject: "agent-api-token",
+          role: "agent",
+          authVia: "cookie",
+        };
+      }
+      const matched = await service.repo.verifyWorkspaceTokenHash(
+        verified.tokenHash
+      );
+      if (matched) {
+        return {
+          mode: "workspace_token",
+          subject: matched.token.name,
+          role: matched.token.role,
+          authVia: "cookie",
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+function createWorkerMcpServer(
+  service: CloudHivemarkService,
+  readOnly: boolean
+): McpServer {
+  const server = new McpServer({ name: "hivemd", version: "0.1.0" });
+  const assertWrite = () => {
+    if (readOnly) {
+      throw new Error("Forbidden: viewer tokens have read-only MCP access.");
+    }
+  };
+  const ok = (data: unknown) => ({
+    content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
+  });
+  const fail = (err: unknown) => ({
+    isError: true,
+    content: [
+      {
+        type: "text" as const,
+        text: JSON.stringify({
+          error: err instanceof Error ? err.name : "Error",
+          message: err instanceof Error ? err.message : String(err),
+        }),
+      },
+    ],
+  });
+
+  server.registerTool(
+    "claim_next_task",
+    {
+      description: "Atomically claim the next ready task on Cloudflare D1.",
+      inputSchema: {
+        agent_id: z.string().min(1).optional(),
+        current_model: z.string().min(1),
+        skills: z.array(z.string()).optional(),
+        cluster: z.string().optional(),
+      },
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok(
+          await service.claimNextTask({
+            agentId: args.agent_id,
+            currentModel: args.current_model,
+            skills: args.skills,
+            clusterSlug: args.cluster,
+          })
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "get_graph_context",
+    {
+      description: "Retrieve 1-hop or 2-hop [[wikilink]] context for a task.",
+      inputSchema: {
+        task_id: z.string().min(1),
+        depth: z.union([z.literal(1), z.literal(2)]).optional(),
+        max_nodes: z.number().int().positive().max(100).optional(),
+        max_chars: z.number().int().positive().max(100000).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        return ok(
+          await service.getGraphContext({
+            taskId: args.task_id,
+            depth: args.depth ?? 1,
+            maxNodes: args.max_nodes,
+            maxChars: args.max_chars,
+          })
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "create_task",
+    {
+      description: "Create a new task in the HiveMD cloud vault.",
+      inputSchema: {
+        title: z.string().min(1),
+        objective: z.string().min(1),
+        complexity: TaskComplexitySchema.optional(),
+        cluster: z.string().nullable().optional(),
+        depends_on: z.array(z.string()).optional(),
+        related_docs: z.array(z.string()).optional(),
+        evidence_required: z.array(EvidenceRequirementSchema).optional(),
+        preferred_model: z.string().nullable().optional(),
+        agent_id: z.string().optional(),
+      },
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok(
+          await service.createTask({
+            title: args.title,
+            objective: args.objective,
+            complexity: args.complexity,
+            cluster: args.cluster,
+            dependsOn: args.depends_on,
+            relatedDocs: args.related_docs,
+            evidenceRequired: args.evidence_required,
+            preferredModel: args.preferred_model,
+            agentId: args.agent_id,
+          })
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "handoff_task",
+    {
+      description: "Handoff a claimed task back to ready or review.",
+      inputSchema: {
+        task_id: z.string().min(1),
+        agent_id: z.string().min(1).optional(),
+        next_complexity: TaskComplexitySchema.optional(),
+        notes: z.string().min(1),
+        target_status: z.enum(["ready", "review"]).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok(
+          await service.handoffTask({
+            taskId: args.task_id,
+            agentId: args.agent_id,
+            nextComplexity: args.next_complexity,
+            notes: args.notes,
+            targetStatus: args.target_status,
+          })
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "complete_task",
+    {
+      description: "Validate evidence and complete a task.",
+      inputSchema: {
+        task_id: z.string().min(1),
+        agent_id: z.string().min(1).optional(),
+        resolved_model: z.string().nullable().optional(),
+        evidence: EvidencePayloadSchema,
+      },
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok(
+          await service.completeTask({
+            taskId: args.task_id,
+            agentId: args.agent_id,
+            resolvedModel: args.resolved_model,
+            evidence: args.evidence,
+          })
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "list_tasks",
+    {
+      description: "List tasks in the workspace.",
+      inputSchema: {
+        status: TaskStatusSchema.optional(),
+        complexity: TaskComplexitySchema.optional(),
+        cluster: z.string().min(1).optional(),
+        assignee: z.string().min(1).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        return ok({
+          tasks: await service.listTasks({
+            status: args.status,
+            complexity: args.complexity,
+            clusterSlug: args.cluster,
+            assignee: args.assignee,
+          }),
+        });
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "release_task_lock",
+    {
+      description: "Release a claimed task lock back to ready.",
+      inputSchema: {
+        task_id: z.string().min(1),
+        agent_id: z.string().min(1).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok(await service.releaseTaskLock(args.task_id, args.agent_id));
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "list_vault_tree",
+    {
+      description: "List all Markdown files and folders in the cloud vault.",
+      inputSchema: {},
+    },
+    async () => {
+      try {
+        return ok({ tree: await service.listVaultTree() });
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "search_vault_notes",
+    {
+      description: "Search across all Markdown notes in the cloud vault.",
+      inputSchema: { query: z.string().min(1) },
+    },
+    async (args) => {
+      try {
+        return ok({
+          query: args.query,
+          results: await service.searchVaultContent(args.query),
+        });
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "read_vault_note",
+    {
+      description: "Read a Markdown note by path or slug.",
+      inputSchema: { path_or_slug: z.string().min(1) },
+    },
+    async (args) => {
+      try {
+        return ok(await service.readVaultNoteByPathOrSlug(args.path_or_slug));
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "write_vault_note",
+    {
+      description: "Write a knowledge/ or clusters/ Markdown note.",
+      inputSchema: {
+        rel_path: z.string().min(1),
+        content: z.string(),
+        agent_id: z.string().min(1).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok(
+          await service.writeAgentVaultNote({
+            relPath: args.rel_path,
+            content: args.content,
+            agentId: args.agent_id,
+          })
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerResource(
+    "vault-note",
+    new ResourceTemplate("hivemark://vault/note/{slug}", { list: undefined }),
+    {
+      title: "HiveMD Cloud Vault Note",
+      description: "Read a cloud vault note by slug",
+      mimeType: "text/markdown",
+    },
+    async (uri, { slug }) => {
+      const note = await service.readVaultNoteByPathOrSlug(String(slug ?? ""));
+      return {
+        contents: [
+          { uri: uri.href, mimeType: "text/markdown", text: note.content },
+        ],
+      };
+    }
+  );
+
+  return server;
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const pathname = url.pathname;
+
+    if (!pathname.startsWith("/api")) {
+      if (env.ASSETS) {
+        return env.ASSETS.fetch(request);
+      }
+      return new Response("Not Found", { status: 404 });
+    }
+
+    const adminToken = env.HIVEMARK_ADMIN_TOKEN?.trim();
+    if (!adminToken || adminToken.length < 32) {
+      return jsonResponse(
+        {
+          error: "ConfigurationError",
+          message:
+            "Worker misconfigured: HIVEMARK_ADMIN_TOKEN secret (>=32 chars) is required.",
+        },
+        503
+      );
+    }
+
+    const clientIp =
+      request.headers.get("cf-connecting-ip") ||
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "unknown";
+    if (isRateLimitedAuth(clientIp)) {
+      return jsonResponse(
+        { error: "TooManyRequests", message: "Too many failed attempts." },
+        429,
+        { "Retry-After": "60" }
+      );
+    }
+
+    const service = new CloudHivemarkService(
+      env.DB,
+      env.VAULT_ASSETS,
+      env.HIVEMARK_WORKSPACE_SLUG ?? "team",
+      env.HIVEMARK_WORKSPACE_NAME ?? "HiveMD Cloud Team"
+    );
+    await service.initialize();
+    const workspace = service.getWorkspace();
+    const principal = await resolvePrincipal(request, env, service);
+
+    // Public endpoints
+    if (pathname === "/api/health" && request.method === "GET") {
+      if (!principal) {
+        return jsonResponse({ status: "ok", dialect: "d1", authMode: "token" });
+      }
+      return jsonResponse({
+        status: "ok",
+        dialect: "d1",
+        authMode: "token",
+        workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name },
+        wsClients: 0,
+      });
+    }
+
+    if (pathname === "/api/auth/me" && request.method === "GET") {
+      return jsonResponse({
+        authenticated: Boolean(principal),
+        authMode: "token",
+        role: principal?.role ?? null,
+        subject: principal?.subject ?? null,
+      });
+    }
+
+    if (pathname === "/api/auth/session" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as { token?: string };
+      const rawToken = typeof body.token === "string" ? body.token.trim() : "";
+      const fakeReq = new Request(request.url, {
+        headers: { Authorization: `Bearer ${rawToken}` },
+      });
+      const matched = await resolvePrincipal(fakeReq, env, service);
+      if (!matched) {
+        recordAuthFailure(clientIp);
+        return jsonResponse(
+          { error: "Unauthorized", message: "Invalid workspace token" },
+          401
+        );
+      }
+      const cookieVal = await createSessionCookie(rawToken, adminToken);
+      const secureFlag = url.protocol === "https:" ? "; Secure" : "";
+      return jsonResponse(
+        {
+          authenticated: true,
+          authMode: "token",
+          role: matched.role,
+          subject: matched.subject,
+        },
+        200,
+        {
+          "Set-Cookie": `${SESSION_COOKIE_NAME}=${encodeURIComponent(cookieVal)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${secureFlag}`,
+        }
+      );
+    }
+
+    if (pathname === "/api/auth/session" && request.method === "DELETE") {
+      const secureFlag = url.protocol === "https:" ? "; Secure" : "";
+      return jsonResponse({ authenticated: false }, 200, {
+        "Set-Cookie": `${SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureFlag}`,
+      });
+    }
+
+    if (!principal) {
+      recordAuthFailure(clientIp);
+      return jsonResponse(
+        { error: "Unauthorized", message: "Missing or invalid credentials" },
+        401
+      );
+    }
+
+    const isMutation = !["GET", "HEAD", "OPTIONS"].includes(request.method);
+    if (principal.authVia === "cookie" && isMutation) {
+      const origin = request.headers.get("origin");
+      const secFetch = request.headers.get("sec-fetch-site");
+      const sameOrigin =
+        secFetch === "same-origin" ||
+        (origin && new URL(origin).host === url.host);
+      if (!sameOrigin) {
+        return jsonResponse(
+          { error: "Forbidden", message: "CSRF origin check failed" },
+          403
+        );
+      }
+    }
+
+    const minRole: WorkspaceRole = isMutation ? "agent" : "viewer";
+    if (ROLE_RANK[principal.role] < ROLE_RANK[minRole]) {
+      return jsonResponse(
+        { error: "Forbidden", message: "Insufficient role permissions" },
+        403
+      );
+    }
+
+    try {
+      // Token Management (Admin only)
+      if (pathname === "/api/auth/tokens") {
+        if (principal.role !== "admin") {
+          return jsonResponse({ error: "Forbidden", message: "Admin only" }, 403);
+        }
+        if (request.method === "GET") {
+          const tokens = await service.repo.listWorkspaceTokens(workspace.id);
+          return jsonResponse({ tokens });
+        }
+        if (request.method === "POST") {
+          const body = (await request.json()) as {
+            name: string;
+            role: WorkspaceRole;
+            expiresInDays?: number | null;
+          };
+          const roleTag = body.role === "viewer" ? "view" : body.role;
+          const randBytes = new Uint8Array(24);
+          crypto.getRandomValues(randBytes);
+          const secret = btoa(String.fromCharCode(...randBytes))
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=+$/, "");
+          const rawToken = `hmd_${roleTag}_${secret}`;
+          const record = await service.repo.createWorkspaceToken({
+            workspaceId: workspace.id,
+            name: body.name.trim(),
+            tokenPrefix: rawToken.slice(0, 14),
+            tokenHash: await sha256Hex(rawToken),
+            role: body.role,
+            createdBy: principal.subject,
+            expiresAt:
+              typeof body.expiresInDays === "number"
+                ? new Date(Date.now() + body.expiresInDays * 86_400_000)
+                : null,
+          });
+          return jsonResponse({ token: record, rawToken });
+        }
+      }
+
+      if (pathname.startsWith("/api/auth/tokens/") && request.method === "DELETE") {
+        if (principal.role !== "admin") {
+          return jsonResponse({ error: "Forbidden", message: "Admin only" }, 403);
+        }
+        const id = decodeURIComponent(pathname.slice("/api/auth/tokens/".length));
+        const ok = await service.repo.revokeWorkspaceToken(workspace.id, id);
+        return ok
+          ? jsonResponse({ revoked: true, id })
+          : jsonResponse({ error: "NotFound" }, 404);
+      }
+
+      // Remote MCP Streamable HTTP
+      if (pathname === "/api/mcp") {
+        const transport = new WebStandardStreamableHTTPServerTransport({
+          sessionIdGenerator: undefined,
+        });
+        const mcpServer = createWorkerMcpServer(
+          service,
+          principal.role === "viewer"
+        );
+        await mcpServer.connect(transport);
+        return await transport.handleRequest(request);
+      }
+
+      // Tasks, Graph, Models, Logs, Vault REST endpoints
+      if (pathname === "/api/tasks" && request.method === "GET") {
+        const tasks = await service.listTasks();
+        return jsonResponse({ tasks });
+      }
+      if (pathname === "/api/tasks" && request.method === "POST") {
+        const body = (await request.json()) as Parameters<
+          CloudHivemarkService["createTask"]
+        >[0];
+        return jsonResponse(await service.createTask(body), 201);
+      }
+      if (pathname === "/api/tasks/claim" && request.method === "POST") {
+        const body = (await request.json()) as {
+          agentId?: string;
+          currentModel: string;
+          clusterSlug?: string;
+        };
+        return jsonResponse(await service.claimNextTask(body));
+      }
+      if (pathname.startsWith("/api/tasks/") && request.method === "GET") {
+        const id = decodeURIComponent(pathname.slice("/api/tasks/".length)).toUpperCase();
+        const task = await service.repo.getTask(workspace.id, id);
+        if (!task) return jsonResponse({ error: "NotFound" }, 404);
+        const dependencies = await service.repo.getTaskDependencies(workspace.id, id);
+        return jsonResponse({ task, dependencies });
+      }
+      if (pathname.endsWith("/handoff") && request.method === "POST") {
+        const id = pathname.split("/")[3]!;
+        const body = (await request.json()) as {
+          agentId?: string;
+          nextComplexity?: "low" | "medium" | "high";
+          notes: string;
+          targetStatus?: "ready" | "review";
+        };
+        return jsonResponse(await service.handoffTask({ taskId: id, ...body }));
+      }
+      if (pathname.endsWith("/complete") && request.method === "POST") {
+        const id = pathname.split("/")[3]!;
+        const body = (await request.json()) as {
+          agentId?: string;
+          resolvedModel?: string | null;
+          evidence: EvidencePayload;
+        };
+        return jsonResponse(await service.completeTask({ taskId: id, ...body }));
+      }
+      if (pathname.endsWith("/release-lock") && request.method === "POST") {
+        const id = pathname.split("/")[3]!;
+        return jsonResponse(await service.releaseTaskLock(id, principal.subject));
+      }
+
+      if (pathname === "/api/graph" && request.method === "GET") {
+        const [nodes, edges] = await Promise.all([
+          service.repo.listNodes(workspace.id),
+          service.repo.listEdges(workspace.id),
+        ]);
+        return jsonResponse({ nodes, edges });
+      }
+
+      if (pathname === "/api/models" && request.method === "GET") {
+        return jsonResponse({ models: service.catalog });
+      }
+
+      if (pathname === "/api/logs" && request.method === "GET") {
+        const limit = Number.parseInt(url.searchParams.get("limit") ?? "100", 10);
+        const logs = await service.repo.listLogs(workspace.id, {
+          limit: Number.isFinite(limit) ? limit : 100,
+        });
+        return jsonResponse({ logs });
+      }
+
+      if (pathname === "/api/vault/tree" && request.method === "GET") {
+        return jsonResponse({
+          vaultName: workspace.name,
+          storage: "cloudflare-d1",
+          tree: await service.listVaultTree(),
+        });
+      }
+
+      if (pathname === "/api/vault/file") {
+        if (request.method === "GET") {
+          const p = url.searchParams.get("path") ?? "";
+          return jsonResponse(await service.readVaultFile(p));
+        }
+        if (request.method === "PUT" || request.method === "POST") {
+          const body = (await request.json()) as {
+            relPath: string;
+            content: string;
+          };
+          if (
+            body.relPath.replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase().startsWith("tasks/") &&
+            principal.role === "agent"
+          ) {
+            return jsonResponse(
+              { error: "Forbidden", message: "Agents cannot directly overwrite tasks/*.md" },
+              403
+            );
+          }
+          return jsonResponse(
+            await service.writeVaultFile(body.relPath, body.content, principal.subject)
+          );
+        }
+        if (request.method === "DELETE") {
+          if (principal.role !== "admin") {
+            return jsonResponse({ error: "Forbidden", message: "Admin only" }, 403);
+          }
+          const p = url.searchParams.get("path") ?? "";
+          return jsonResponse(await service.deleteVaultFile(p));
+        }
+      }
+
+      if (pathname === "/api/vault/search" && request.method === "GET") {
+        const q = url.searchParams.get("q") ?? "";
+        return jsonResponse({
+          query: q,
+          results: await service.searchVaultContent(q),
+        });
+      }
+
+      if (pathname === "/api/vault/asset") {
+        if (request.method === "POST") {
+          const body = (await request.json()) as {
+            filename: string;
+            mimeType: string;
+            dataBase64: string;
+          };
+          return jsonResponse(await service.saveVaultAsset(body), 201);
+        }
+        if (request.method === "GET") {
+          const p = url.searchParams.get("path") ?? "";
+          const { bytes, mimeType } = await service.readVaultAsset(p);
+          return new Response(bytes as BodyInit, {
+            status: 200,
+            headers: {
+              "Content-Type": mimeType,
+              "Content-Security-Policy": "default-src 'none'; sandbox",
+              "X-Content-Type-Options": "nosniff",
+              "Cache-Control": "private, max-age=3600",
+            },
+          });
+        }
+      }
+
+      return jsonResponse({ error: "NotFound", message: `Unknown route: ${pathname}` }, 404);
+    } catch (error) {
+      if (error instanceof VaultPathError) {
+        return jsonResponse({ error: error.name, message: error.message }, 400);
+      }
+      if (error instanceof EvidenceGateError) {
+        return jsonResponse(
+          { error: error.name, message: error.message, failures: error.failures },
+          422
+        );
+      }
+      if (error instanceof CircularDependencyError) {
+        return jsonResponse({ error: error.name, message: error.message }, 409);
+      }
+      return jsonResponse(
+        {
+          error: "InternalServerError",
+          message: error instanceof Error ? error.message : "Unexpected error",
+        },
+        500
+      );
+    }
+  },
+};

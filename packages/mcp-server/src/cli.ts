@@ -1,0 +1,377 @@
+#!/usr/bin/env node
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { handleHivemarkMcpHttpRequest } from "./http.js";
+import { connectIdes, type IdeTargetId } from "./ide-connect.js";
+import { createHivemarkMcpServer } from "./mcp.js";
+import { HivemarkService } from "./service.js";
+
+type CliCommand = "mcp" | "init" | "print-mcp" | "connect" | "disconnect" | "open";
+
+function isLoopbackHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase();
+  return (
+    normalized === "127.0.0.1" ||
+    normalized === "localhost" ||
+    normalized === "::1" ||
+    normalized === "[::1]" ||
+    normalized.endsWith(".localhost")
+  );
+}
+
+function parseCliArgs(argv: string[]): {
+  command: CliCommand;
+  vaultPath: string;
+  repoRoot: string;
+  agentId: string;
+  watch: boolean;
+  http: boolean;
+  port: number;
+  host: string;
+  remoteUrl?: string;
+  token?: string;
+  ides?: IdeTargetId[];
+  scope: "global" | "project" | "both";
+  dryRun: boolean;
+} {
+  let command: CliCommand = "mcp";
+  let startIdx = 0;
+  if (
+    argv[0] === "init" ||
+    argv[0] === "print-mcp" ||
+    argv[0] === "mcp" ||
+    argv[0] === "connect" ||
+    argv[0] === "disconnect" ||
+    argv[0] === "open"
+  ) {
+    command = argv[0];
+    startIdx = 1;
+  }
+
+  let vaultPath = process.env.HIVEMARK_VAULT_PATH ?? process.cwd();
+  let repoRoot = process.env.HIVEMARK_REPO_ROOT ?? vaultPath;
+  let agentId = process.env.HIVEMARK_AGENT_ID ?? "antigravity";
+  let watch = true;
+  let http = false;
+  let port = Number.parseInt(process.env.HIVEMARK_MCP_PORT ?? "4315", 10);
+  let host = process.env.HIVEMARK_MCP_HOST ?? "127.0.0.1";
+  let remoteUrl: string | undefined;
+  let token: string | undefined;
+  let ides: IdeTargetId[] | undefined;
+  let scope: "global" | "project" | "both" = "global";
+  let dryRun = false;
+
+  for (let i = startIdx; i < argv.length; i += 1) {
+    const arg = argv[i];
+    const next = argv[i + 1];
+    if (arg === "--vault" && next) {
+      vaultPath = next;
+      i += 1;
+    } else if (arg === "--repo" && next) {
+      repoRoot = next;
+      i += 1;
+    } else if (arg === "--agent" && next) {
+      agentId = next;
+      i += 1;
+    } else if (arg === "--no-watch") {
+      watch = false;
+    } else if (arg === "--http") {
+      http = true;
+    } else if (arg === "--host" && next) {
+      host = next;
+      i += 1;
+    } else if (arg === "--port" && next) {
+      const parsed = Number.parseInt(next, 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        port = parsed;
+      }
+      i += 1;
+    } else if (arg === "--url" && next) {
+      remoteUrl = next;
+      i += 1;
+    } else if (arg === "--token" && next) {
+      token = next;
+      i += 1;
+    } else if (arg === "--ide" && next) {
+      ides = next
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean) as IdeTargetId[];
+      i += 1;
+    } else if (
+      arg === "--scope" &&
+      (next === "global" || next === "project" || next === "both")
+    ) {
+      scope = next;
+      i += 1;
+    } else if (arg === "--dry-run") {
+      dryRun = true;
+    }
+  }
+
+  return {
+    command,
+    vaultPath: path.resolve(vaultPath),
+    repoRoot: path.resolve(repoRoot),
+    agentId,
+    watch,
+    http,
+    port,
+    host,
+    remoteUrl,
+    token,
+    ides,
+    scope,
+    dryRun,
+  };
+}
+
+async function ensureVaultFolders(vaultPath: string): Promise<void> {
+  await mkdir(vaultPath, { recursive: true });
+  for (const dir of ["clusters", "knowledge", "tasks", "logs"]) {
+    await mkdir(path.join(vaultPath, dir), { recursive: true });
+  }
+}
+
+async function initPersonalVault(vaultPath: string): Promise<void> {
+  await ensureVaultFolders(vaultPath);
+
+  const configPath = path.join(vaultPath, "hivemark.config.yaml");
+  if (!existsSync(configPath)) {
+    await writeFile(
+      configPath,
+      [
+        "vault_name: My HiveMD Vault",
+        "lease_ttl_minutes: 30",
+        "model_tiers:",
+        "  low_max_input_per_m: 1.0",
+        "  medium_max_input_per_m: 5.0",
+        "",
+      ].join("\n"),
+      "utf8"
+    );
+  }
+
+  const welcomePath = path.join(vaultPath, "knowledge", "getting-started.md");
+  if (!existsSync(welcomePath)) {
+    await writeFile(
+      welcomePath,
+      [
+        "---",
+        "id: getting-started",
+        "title: Getting Started with HiveMD",
+        "type: knowledge",
+        "---",
+        "",
+        "# Getting Started with HiveMD",
+        "",
+        "Your local-first Markdown vault is ready. Connect any MCP client (Antigravity, Claude Code, Cursor, or ZCode) via stdio — zero cloud account or API key needed.",
+        "",
+      ].join("\n"),
+      "utf8"
+    );
+  }
+}
+
+function buildMcpClientConfig(opts: {
+  vaultPath: string;
+  remoteUrl?: string;
+  token?: string;
+}) {
+  if (opts.remoteUrl) {
+    const cleanUrl = opts.remoteUrl.replace(/\/+$/, "");
+    const mcpUrl = cleanUrl.endsWith("/mcp") ? cleanUrl : `${cleanUrl}/api/mcp`;
+    return {
+      mcpServers: {
+        hivemd: {
+          url: mcpUrl,
+          headers: {
+            Authorization: `Bearer ${opts.token ?? "<YOUR_HMD_AGENT_TOKEN>"}`,
+          },
+        },
+      },
+    };
+  }
+
+  return {
+    mcpServers: {
+      hivemd: {
+        command: "npx",
+        args: ["-y", "hivemd", "--vault", opts.vaultPath],
+      },
+    },
+  };
+}
+
+async function main(): Promise<void> {
+  const opts = parseCliArgs(process.argv.slice(2));
+
+  if (opts.command === "init") {
+    await initPersonalVault(opts.vaultPath);
+    const configJson = buildMcpClientConfig({ vaultPath: opts.vaultPath });
+    console.log(`Initialized personal HiveMD vault at: ${opts.vaultPath}`);
+    console.log(
+      "\nPaste this into Antigravity, Claude Code (.mcp.json), Cursor (.cursor/mcp.json), or ZCode:\n"
+    );
+    console.log(JSON.stringify(configJson, null, 2));
+    return;
+  }
+
+  if (opts.command === "print-mcp") {
+    const configJson = buildMcpClientConfig({
+      vaultPath: opts.vaultPath,
+      remoteUrl: opts.remoteUrl,
+      token: opts.token,
+    });
+    console.log(JSON.stringify(configJson, null, 2));
+    return;
+  }
+
+  if (opts.command === "open") {
+    const targetUrl =
+      opts.remoteUrl ??
+      `http://hivemd.localhost:${process.env.HIVEMARK_API_PORT ?? "4310"}`;
+    const opener =
+      process.platform === "darwin"
+        ? { cmd: "open", args: [targetUrl] }
+        : process.platform === "win32"
+          ? { cmd: "cmd", args: ["/c", "start", "", targetUrl] }
+          : { cmd: "xdg-open", args: [targetUrl] };
+    try {
+      const child = spawn(opener.cmd, opener.args, {
+        detached: true,
+        stdio: "ignore",
+      });
+      child.unref();
+    } catch {
+      // Ignore if headless environment has no browser opener
+    }
+    console.log(`Opening HiveMD in browser: ${targetUrl}`);
+    return;
+  }
+
+  if (opts.command === "connect" || opts.command === "disconnect") {
+    const isRemove = opts.command === "disconnect";
+    if (!isRemove && !opts.remoteUrl) {
+      await ensureVaultFolders(opts.vaultPath);
+    }
+    const results = await connectIdes({
+      targets: opts.ides,
+      scope: opts.scope,
+      vaultPath: opts.vaultPath,
+      remoteUrl: opts.remoteUrl,
+      token: opts.token,
+      dryRun: opts.dryRun,
+      remove: isRemove,
+      projectRoot: opts.repoRoot,
+    });
+    console.log(JSON.stringify({ results }, null, 2));
+    return;
+  }
+
+  await ensureVaultFolders(opts.vaultPath);
+
+  const service = new HivemarkService({
+    vaultPath: opts.vaultPath,
+    repoRoot: opts.repoRoot,
+    databaseUrl: process.env.DATABASE_URL,
+    defaultAgentId: opts.agentId,
+    onError: (err, relPath) => {
+      console.error(
+        `[hivemd-mcp] sync error${relPath ? ` (${relPath})` : ""}: ${err.message}`
+      );
+    },
+  });
+
+  await service.initialize();
+  if (opts.watch) {
+    await service.startWatching();
+  }
+
+  if (opts.http) {
+    const authToken =
+      process.env.HIVEMARK_MCP_AUTH_TOKEN?.trim() ||
+      process.env.HIVEMARK_AGENT_API_TOKEN?.trim() ||
+      undefined;
+
+    if (!isLoopbackHost(opts.host) && !authToken) {
+      throw new Error(
+        `Refusing to bind MCP HTTP server on non-loopback host "${opts.host}" without HIVEMARK_MCP_AUTH_TOKEN or HIVEMARK_AGENT_API_TOKEN.`
+      );
+    }
+
+    const allowedHosts = isLoopbackHost(opts.host)
+      ? [
+          "127.0.0.1",
+          "localhost",
+          "hivemd.localhost",
+          "[::1]",
+          `127.0.0.1:${opts.port}`,
+          `localhost:${opts.port}`,
+          `hivemd.localhost:${opts.port}`,
+          `[::1]:${opts.port}`,
+        ]
+      : undefined;
+
+    const httpServer = createServer((req, res) => {
+      const urlPath = (req.url ?? "/").split("?")[0];
+      if (urlPath === "/mcp" || urlPath === "/api/mcp") {
+        void handleHivemarkMcpHttpRequest(service, req, res, undefined, {
+          allowedHosts,
+          expectedBearerToken: authToken,
+        }).catch((err) => {
+          console.error("[hivemd-mcp] http error:", err);
+          if (!res.headersSent) {
+            res.statusCode = 500;
+            res.end("Internal MCP Error");
+          }
+        });
+        return;
+      }
+      res.statusCode = 404;
+      res.end("Not Found");
+    });
+
+    await new Promise<void>((resolve) => {
+      httpServer.listen(opts.port, opts.host, () => resolve());
+    });
+    console.error(
+      `[hivemd-mcp] streamable-http ready at http://${opts.host}:${opts.port}/mcp (agent=${opts.agentId}, vault=${opts.vaultPath})`
+    );
+
+    const shutdownHttp = async () => {
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+      await service.close().catch(() => undefined);
+      process.exit(0);
+    };
+    process.once("SIGINT", () => void shutdownHttp());
+    process.once("SIGTERM", () => void shutdownHttp());
+    return;
+  }
+
+  const server = createHivemarkMcpServer(service);
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+
+  console.error(
+    `[hivemd-mcp] ready (agent=${opts.agentId}, vault=${opts.vaultPath}, watch=${opts.watch})`
+  );
+
+  const shutdown = async () => {
+    await server.close().catch(() => undefined);
+    await service.close().catch(() => undefined);
+    process.exit(0);
+  };
+
+  process.once("SIGINT", () => void shutdown());
+  process.once("SIGTERM", () => void shutdown());
+}
+
+main().catch((error) => {
+  console.error("[hivemd-mcp] fatal:", error);
+  process.exit(1);
+});

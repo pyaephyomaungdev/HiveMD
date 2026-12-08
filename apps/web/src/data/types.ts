@@ -1,0 +1,181 @@
+export type TaskStatus =
+  | "backlog"
+  | "ready"
+  | "claimed"
+  | "in_progress"
+  | "review"
+  | "done";
+
+export type TaskComplexity = "low" | "medium" | "high";
+
+export type NodeType = "task" | "knowledge" | "cluster" | "log" | "phantom";
+
+export interface EvidencePayload {
+  git_commit?: {
+    commitSha: string;
+    subject?: string;
+    author?: string;
+    timestamp?: string;
+    filesChanged?: number;
+  };
+  test_output?: {
+    command: string;
+    exitCode: number;
+    summary: string;
+    passedCount?: number;
+  };
+  notes?: string;
+  verifiedAt?: string;
+}
+
+export interface TaskItem {
+  id: string;
+  workspaceId: string;
+  nodeId: string;
+  title: string;
+  status: TaskStatus;
+  complexity: TaskComplexity;
+  preferredModel: string | null;
+  resolvedModel: string | null;
+  clusterSlug: string | null;
+  assignee: string | null;
+  claimedAt: string | null;
+  leaseExpiresAt: string | null;
+  evidenceRequired: ("git_commit" | "test_output")[];
+  evidence: EvidencePayload | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GraphNodeItem {
+  id: string;
+  workspaceId: string;
+  slug: string;
+  relPath: string;
+  nodeType: NodeType;
+  title: string;
+  contentHash: string;
+  wordCount: number;
+}
+
+export interface GraphEdgeItem {
+  id: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  edgeType: "wikilink" | "cluster" | "depends_on" | "related_doc";
+  contextSnippet: string | null;
+}
+
+export interface AgentLogItem {
+  id: string;
+  taskId: string | null;
+  agentId: string;
+  model: string | null;
+  action: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface ModelItem {
+  modelId: string;
+  provider: string;
+  displayName: string;
+  inputPricePerM: number;
+  outputPricePerM: number;
+  tier: TaskComplexity;
+  contextWindow: number;
+}
+
+export type WorkspaceRole = "admin" | "agent" | "viewer";
+
+export interface AuthSessionInfo {
+  authenticated: boolean;
+  authMode: "local" | "token" | "clerk" | "cloudflare_access";
+  role: WorkspaceRole | null;
+  subject: string | null;
+}
+
+export interface WorkspaceTokenItem {
+  id: string;
+  workspaceId: string;
+  name: string;
+  tokenPrefix: string;
+  role: WorkspaceRole;
+  createdBy: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export interface HealthInfo {
+  status: string;
+  dialect: "sqlite" | "postgres" | "d1";
+  authMode: "local" | "token" | "clerk" | "cloudflare_access";
+  workspace?: {
+    id: string;
+    slug: string;
+    name: string;
+  };
+  wsClients?: number;
+}
+
+export interface VaultTreeEntry {
+  name: string;
+  relPath: string;
+  kind: "folder" | "file";
+  nodeType?: string;
+  children?: VaultTreeEntry[];
+}
+
+export interface VaultSearchMatch {
+  line: number;
+  text: string;
+}
+
+export interface VaultSearchResult {
+  relPath: string;
+  slug: string;
+  title: string;
+  nodeType: string;
+  matches: VaultSearchMatch[];
+}
+
+export interface VaultRenameResult {
+  fromRelPath: string;
+  toRelPath: string;
+  oldSlug: string;
+  newSlug: string;
+  updatedFiles: string[];
+}
+
+export interface VaultAssetResult {
+  relPath: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export interface CreateTaskPayload {
+  title: string;
+  objective: string;
+  complexity: TaskComplexity;
+  cluster: string | null;
+  dependsOn: string[];
+  relatedDocs: string[];
+  evidenceRequired: ("git_commit" | "test_output")[];
+}
+
+export interface CompleteTaskPayload {
+  agentId: string;
+  evidence: {
+    git_commit: { commitSha: string };
+    test_output: {
+      command: string;
+      exitCode: number;
+      summary: string;
+      passedCount?: number;
+    };
+  };
+}

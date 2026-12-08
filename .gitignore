@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Testing & coverage
+coverage/
+
+# Hivemark local runtime DB & temp files
+.hivemark/*.db
+.hivemark/*.db-shm
+.hivemark/*.db-wal
+.hivemark/.tmp/
+
+# OS & editor
+.DS_Store
+*.swp
+*.swo

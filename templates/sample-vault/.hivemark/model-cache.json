@@ -1,0 +1,4608 @@
+{
+  "version": 1,
+  "source": "openrouter",
+  "syncedAt": "2026-12-08T04:33:04.359Z",
+  "expiresAt": "2026-12-09T04:33:04.359Z",
+  "models": [
+    {
+      "modelId": "stealth/tinsel-alpha",
+      "provider": "other",
+      "displayName": "Tinsel Alpha",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen4-35b-a3b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen4 35B A3B",
+      "inputPricePerM": 0.06,
+      "outputPricePerM": 0.36,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen4-35b-a3b:tee",
+      "provider": "other",
+      "displayName": "Qwen: Qwen4 35B A3B (TEE)",
+      "inputPricePerM": 0.039,
+      "outputPricePerM": 0.29,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "minimax/minimax-m4",
+      "provider": "other",
+      "displayName": "MiniMax: MiniMax M4",
+      "inputPricePerM": 0.8,
+      "outputPricePerM": 3.1,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~recursive/flint-latest:free",
+      "provider": "other",
+      "displayName": "Recursive: Flint Latest (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "recursive/flint-v1.1:free",
+      "provider": "other",
+      "displayName": "Recursive: Flint 1.1 (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.4",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.4",
+      "inputPricePerM": 1.4,
+      "outputPricePerM": 4.4,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "amazon/ergo-1.0",
+      "provider": "other",
+      "displayName": "Amazon Ergo",
+      "inputPricePerM": 1,
+      "outputPricePerM": 3,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "scaledown/toolcall:free",
+      "provider": "other",
+      "displayName": "ScaleDown: Toolcall (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~google/gemini-hydrogen-latest",
+      "provider": "google",
+      "displayName": "Google: Gemini Hydrogen Latest",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 7.5,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~google/gemini-carbon-latest",
+      "provider": "google",
+      "displayName": "Google: Gemini Carbon Latest",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~google/gemini-neon-latest",
+      "provider": "google",
+      "displayName": "Google: Gemini Neon Latest",
+      "inputPricePerM": 3,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~moonshotai/kimi-pro-latest",
+      "provider": "other",
+      "displayName": "MoonshotAI: Kimi Pro Latest",
+      "inputPricePerM": 0.2403,
+      "outputPricePerM": 8.1523,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "stepfun/step-5",
+      "provider": "other",
+      "displayName": "StepFun: Step 5",
+      "inputPricePerM": 1,
+      "outputPricePerM": 2.7,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "inclusionai/lingsante-3.1-air-vl",
+      "provider": "other",
+      "displayName": "inclusionAI: LingSante 3.1 Air VL",
+      "inputPricePerM": 0.12,
+      "outputPricePerM": 0.36,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "inclusionai/ling-3.2-air",
+      "provider": "other",
+      "displayName": "inclusionAI: Ling 3.2 Air",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "upstage/solar-mini-4-5",
+      "provider": "other",
+      "displayName": "Upstage: Solar Mini 4.5",
+      "inputPricePerM": 0.01,
+      "outputPricePerM": 0.04,
+      "tier": "low",
+      "contextWindow": 524288,
+      "capabilities": {}
+    },
+    {
+      "modelId": "upstage/solar-pro-4-contributor",
+      "provider": "other",
+      "displayName": "Upstage: Solar Pro 4 Contributor",
+      "inputPricePerM": 0.09,
+      "outputPricePerM": 0.36,
+      "tier": "low",
+      "contextWindow": 524288,
+      "capabilities": {}
+    },
+    {
+      "modelId": "xiaomi/mimo-v2.6-flash-mopd",
+      "provider": "other",
+      "displayName": "Xiaomi: MiMo-V2.6-Flash-MOPD",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "thinkingmachines/inkling-2-mini",
+      "provider": "other",
+      "displayName": "Thinking Machines: Inkling 2 Mini",
+      "inputPricePerM": 0.0248,
+      "outputPricePerM": 0.099,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "thinkingmachines/inkling-2-mini:tee",
+      "provider": "other",
+      "displayName": "Thinking Machines: Inkling 2 Mini (TEE)",
+      "inputPricePerM": 0.025,
+      "outputPricePerM": 0.1,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "radixark/daisyrose-27b",
+      "provider": "other",
+      "displayName": "RadixArk: DaisyRose 27B",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 1.875,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/pixtral-large-2502",
+      "provider": "other",
+      "displayName": "Mistral: Pixtral Large 2502",
+      "inputPricePerM": 2,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-4-neon",
+      "provider": "google",
+      "displayName": "Google: Gemini 4 Neon",
+      "inputPricePerM": 3,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-4-neon:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 4 Neon (batch)",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 7.5,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.2-astra-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.2 Astra Pro",
+      "inputPricePerM": 8,
+      "outputPricePerM": 40,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.2-astra-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.2 Astra Pro (batch)",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.2-astra",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.2 Astra",
+      "inputPricePerM": 8,
+      "outputPricePerM": 40,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.2-astra:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.2 Astra (batch)",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.2-sol-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.2 Sol Pro",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.2-sol-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.2 Sol Pro (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.2-sol",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.2 Sol",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.2-sol:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.2 Sol (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "tencent/hy4-flash",
+      "provider": "other",
+      "displayName": "Tencent: Hy4 flash",
+      "inputPricePerM": 0.07,
+      "outputPricePerM": 0.281,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen4-max",
+      "provider": "other",
+      "displayName": "Qwen: Qwen4 Max",
+      "inputPricePerM": 1.425,
+      "outputPricePerM": 4.275,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "inclusionai/ling-3.2-flash",
+      "provider": "other",
+      "displayName": "inclusionAI: Ling 3.2 Flash",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 0.9,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-4-hydrogen",
+      "provider": "google",
+      "displayName": "Google: Gemini 4 Hydrogen",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 7.5,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-4-hydrogen:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 4 Hydrogen (batch)",
+      "inputPricePerM": 0.75,
+      "outputPricePerM": 3.75,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "baidu/ernie-5.5-flash-preview",
+      "provider": "other",
+      "displayName": "Baidu: ERNIE-5.5-Flash-Preview",
+      "inputPricePerM": 0.28,
+      "outputPricePerM": 1.13,
+      "tier": "low",
+      "contextWindow": 1024000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "baidu/ernie-light-dt-1.0-intl",
+      "provider": "other",
+      "displayName": "Baidu: ERNIE-Light-DT-1.0",
+      "inputPricePerM": 1.13,
+      "outputPricePerM": 3.94,
+      "tier": "medium",
+      "contextWindow": 1024000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-4-carbon",
+      "provider": "google",
+      "displayName": "Google: Gemini 4 Carbon",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-4-carbon:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 4 Carbon (batch)",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "thinkingmachines/inkling-2-small",
+      "provider": "other",
+      "displayName": "Thinking Machines: Inkling 2 Small",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-fable-5.2",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Fable 5.2",
+      "inputPricePerM": 8,
+      "outputPricePerM": 40,
+      "tier": "high",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-fable-5.2:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Fable 5.2 (batch)",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-ember",
+      "provider": "other",
+      "displayName": "Meta: Muse Ember",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-mythos-5.2",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Mythos 5.2",
+      "inputPricePerM": 8,
+      "outputPricePerM": 40,
+      "tier": "high",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "liquid/lfm-3-1.7b",
+      "provider": "other",
+      "displayName": "LiquidAI: LFM3-1.7B",
+      "inputPricePerM": 0.08,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "liquid/lfm-3-1.7b:free",
+      "provider": "other",
+      "displayName": "LiquidAI: LFM3-1.7B (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-omni-1.2-flash",
+      "provider": "google",
+      "displayName": "Google: Gemini Omni 1.2 Flash",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 9,
+      "tier": "medium",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "kt/midm-k-3.0-pro",
+      "provider": "other",
+      "displayName": "KT: Mi:dm K 3.0 Pro",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 0.8,
+      "tier": "low",
+      "contextWindow": 261795,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-omni-1.1-flash",
+      "provider": "google",
+      "displayName": "Google: Gemini Omni 1.1 Flash",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 9,
+      "tier": "medium",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "ricursiveai/ripple-65b-preview",
+      "provider": "other",
+      "displayName": "Ricursive: Ripple 65B Preview",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "tencent/hy4",
+      "provider": "other",
+      "displayName": "Tencent: Hy4",
+      "inputPricePerM": 0.834,
+      "outputPricePerM": 2.501,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "motif-technologies/motif-3",
+      "provider": "other",
+      "displayName": "Motif Technologies: Motif 3",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.3-flashx-legal",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.3 FlashX Legal",
+      "inputPricePerM": 0.37,
+      "outputPricePerM": 1.25,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-cyber",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Cyber",
+      "inputPricePerM": 12.5,
+      "outputPricePerM": 75,
+      "tier": "high",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-mythos-5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Mythos 5",
+      "inputPricePerM": 10,
+      "outputPricePerM": 50,
+      "tier": "high",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-mythos-5.1",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Mythos 5.1",
+      "inputPricePerM": 10,
+      "outputPricePerM": 50,
+      "tier": "high",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "particle-ai/particle-1",
+      "provider": "other",
+      "displayName": "Particle AI: Particle-1",
+      "inputPricePerM": 0.07,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "particle-ai/particle-1:free",
+      "provider": "other",
+      "displayName": "Particle AI: Particle-1 (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.1-terra-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.1 Terra Pro",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.1-terra-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.1 Terra Pro (batch)",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 2.5,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.1-terra",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.1 Terra",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.1-terra:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.1 Terra (batch)",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 2.5,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "moonshotai/kimi-k3.1-pro",
+      "provider": "other",
+      "displayName": "MoonshotAI: Kimi K3.1 Pro",
+      "inputPricePerM": 0.253,
+      "outputPricePerM": 8.1,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "moonshotai/kimi-k3.1-pro:batch",
+      "provider": "other",
+      "displayName": "MoonshotAI: Kimi K3.1 Pro (batch)",
+      "inputPricePerM": 0.372,
+      "outputPricePerM": 5.583,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "minimax/minimax-m3.1-flash",
+      "provider": "other",
+      "displayName": "MiniMax: MiniMax M3.1 Flash",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4.1-flash-1017",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4.1 Flash 1017",
+      "inputPricePerM": 0.02,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4.1-flash-1017:batch",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4.1 Flash 1017 (batch)",
+      "inputPricePerM": 0.035,
+      "outputPricePerM": 0.149,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4.1-flash-1017:tee",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4.1 Flash 1017 (TEE)",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "elorian/glimpse",
+      "provider": "other",
+      "displayName": "Elorian: Glimpse",
+      "inputPricePerM": 0.6,
+      "outputPricePerM": 3,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "reflection/beam-1.0-501b-a23b",
+      "provider": "other",
+      "displayName": "Reflection: Beam 1.0 501B A23B",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "prism-ml/ternary-bonsai-2-9b",
+      "provider": "other",
+      "displayName": "PrismML: Ternary Bonsai 2 9B",
+      "inputPricePerM": 0.08,
+      "outputPricePerM": 0.13,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-spark-open",
+      "provider": "other",
+      "displayName": "Meta: Muse Spark Open",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 4.25,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nvidia/nemotron-3.5-super-vl",
+      "provider": "other",
+      "displayName": "NVIDIA: Nemotron 3.5 Super VL",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.47,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "other",
+      "displayName": "NVIDIA: Nemotron 3.5 Super VL (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "liquid/lfm-2.5-24b-a2b",
+      "provider": "other",
+      "displayName": "LiquidAI: LFM2.5-24B-A2B",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.7,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-4-argon",
+      "provider": "google",
+      "displayName": "Google: Gemini 4 Argon",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-4-argon:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 4 Argon (batch)",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "scaledown/summarize",
+      "provider": "other",
+      "displayName": "ScaleDown: Summarize",
+      "inputPricePerM": 0.04,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "scaledown/extract",
+      "provider": "other",
+      "displayName": "ScaleDown: Extract",
+      "inputPricePerM": 0.04,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-wonder",
+      "provider": "other",
+      "displayName": "Meta: Muse Wonder",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-haiku-5.5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Haiku 5.5",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-haiku-5.5:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Haiku 5.5 (batch)",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.25,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-nano-banana-2.1",
+      "provider": "google",
+      "displayName": "Google: Nano Banana 2.1",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 7.5,
+      "tier": "medium",
+      "contextWindow": 65536,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-large-4-0",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Large 4",
+      "inputPricePerM": 0.7,
+      "outputPricePerM": 2.1,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "inclusionai/ling-3.1-flash",
+      "provider": "other",
+      "displayName": "inclusionAI: Ling 3.1 Flash",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 0.9,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.1-sol-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.1 Sol Pro",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.1-sol-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.1 Sol Pro (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.1-sol",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.1 Sol",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6.1-sol:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6.1 Sol (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-sonnet-5.5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Sonnet 5.5",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-sonnet-5.5:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Sonnet 5.5 (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "perceptron/perceptron-mk1.5",
+      "provider": "other",
+      "displayName": "Perceptron: Perceptron Mk1.5",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 1.5,
+      "tier": "low",
+      "contextWindow": 36864,
+      "capabilities": {}
+    },
+    {
+      "modelId": "fireworks/ember-1",
+      "provider": "other",
+      "displayName": "Fireworks: Ember-1",
+      "inputPricePerM": 3,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.3-prime",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.3 Prime",
+      "inputPricePerM": 1.68,
+      "outputPricePerM": 5.28,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.8-max-prime",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.8 Max Prime",
+      "inputPricePerM": 4,
+      "outputPricePerM": 12,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "aion-labs/aion-3.5-mini",
+      "provider": "other",
+      "displayName": "AionLabs: Aion 3.5 Mini",
+      "inputPricePerM": 0.7,
+      "outputPricePerM": 1.4,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "aion-labs/aion-3.5",
+      "provider": "other",
+      "displayName": "AionLabs: Aion 3.5",
+      "inputPricePerM": 3,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "cohere/command-a-plus",
+      "provider": "other",
+      "displayName": "Cohere: Command A+",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1.5,
+      "tier": "low",
+      "contextWindow": 192000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-luna-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Luna Pro",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-luna-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Luna Pro (batch)",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.25,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-luna",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Luna",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-luna:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Luna (batch)",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.25,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-sol-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Sol Pro",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-sol-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Sol Pro (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-sol",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Sol",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-sol:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Sol (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-5.5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 5.5",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-5.5:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 5.5 (batch)",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "xiaomi/mimo-v2.6-pro-ultraspeed",
+      "provider": "other",
+      "displayName": "Xiaomi: MiMo-V2.6-Pro-UltraSpeed",
+      "inputPricePerM": 4.35,
+      "outputPricePerM": 8.7,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "xiaomi/mimo-v2.6-flash",
+      "provider": "other",
+      "displayName": "Xiaomi: MiMo-V2.6-Flash",
+      "inputPricePerM": 0.14,
+      "outputPricePerM": 0.28,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "xiaomi/mimo-v2.6-pro",
+      "provider": "other",
+      "displayName": "Xiaomi: MiMo-V2.6-Pro",
+      "inputPricePerM": 0.435,
+      "outputPricePerM": 0.87,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "x-ai/grok-4.7",
+      "provider": "xai",
+      "displayName": "SpaceXSI: Grok 4.7",
+      "inputPricePerM": 2,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 500000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "x-ai/grok-4.7:batch",
+      "provider": "xai",
+      "displayName": "SpaceXSI: Grok 4.7 (batch)",
+      "inputPricePerM": 1.6,
+      "outputPricePerM": 4.8,
+      "tier": "medium",
+      "contextWindow": 500000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.8-omni-flash",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.8 Omni Flash",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.47,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "prism-ml/ternary-bonsai-2-27b",
+      "provider": "other",
+      "displayName": "PrismML: Ternary Bonsai 2 27B",
+      "inputPricePerM": 0.075,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.3-flashx",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.3 FlashX",
+      "inputPricePerM": 0.37,
+      "outputPricePerM": 1.25,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~deepseek/deepseek-pro-latest",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek Pro Latest",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 4.4,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~deepseek/deepseek-flash-latest",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek Flash Latest",
+      "inputPricePerM": 0.02,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~deepseek/deepseek-flash-latest:tee",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek Flash Latest (TEE)",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "inference-net/schematron-v2-turbo",
+      "provider": "other",
+      "displayName": "Inference.net: Schematron V2 Turbo",
+      "inputPricePerM": 0.03,
+      "outputPricePerM": 0.15,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "inference-net/schematron-v2-small",
+      "provider": "other",
+      "displayName": "Inference.net: Schematron V2 Small",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.23,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~openai/gpt-astra-latest",
+      "provider": "other",
+      "displayName": "OpenAI: GPT Astra Latest",
+      "inputPricePerM": 8,
+      "outputPricePerM": 40,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~openai/gpt-sol-latest",
+      "provider": "other",
+      "displayName": "OpenAI: GPT Sol Latest",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~openai/gpt-terra-latest",
+      "provider": "other",
+      "displayName": "OpenAI: GPT Terra Latest",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~openai/gpt-luna-latest",
+      "provider": "other",
+      "displayName": "OpenAI: GPT Luna Latest",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "sakana/fugu-ultra-v2",
+      "provider": "other",
+      "displayName": "Sakana: Fugu Ultra v2",
+      "inputPricePerM": 5,
+      "outputPricePerM": 30,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "sakana/fugu-max",
+      "provider": "other",
+      "displayName": "Sakana: Fugu Max",
+      "inputPricePerM": 2,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "inclusionai/ling-3.0-flash-vl",
+      "provider": "other",
+      "displayName": "inclusionAI: Ling 3.0 Flash VL",
+      "inputPricePerM": 0.06,
+      "outputPricePerM": 0.18,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4.1-flash",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4.1 Flash",
+      "inputPricePerM": 0.0503,
+      "outputPricePerM": 0.48,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4.1-flash:batch",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4.1 Flash (batch)",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.15,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-astra",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Astra",
+      "inputPricePerM": 10,
+      "outputPricePerM": 50,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-astra:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Astra (batch)",
+      "inputPricePerM": 5,
+      "outputPricePerM": 25,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-astra-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Astra Pro",
+      "inputPricePerM": 10,
+      "outputPricePerM": 50,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-6-astra-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-6 Astra Pro (batch)",
+      "inputPricePerM": 5,
+      "outputPricePerM": 25,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.8-max-0902",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.8 Max (0902)",
+      "inputPricePerM": 2,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.8-max-0902:batch",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.8 Max (0902) (batch)",
+      "inputPricePerM": 1.15,
+      "outputPricePerM": 3.45,
+      "tier": "medium",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-spark-1.3-contributor",
+      "provider": "other",
+      "displayName": "Meta: Muse Spark 1.3 Contributor",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-spark-1.3",
+      "provider": "other",
+      "displayName": "Meta: Muse Spark 1.3",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 4.25,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.8-flash",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.8 Flash",
+      "inputPricePerM": 0.825,
+      "outputPricePerM": 4.125,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.8-flash:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.8 Flash (batch)",
+      "inputPricePerM": 0.375,
+      "outputPricePerM": 1.875,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-fable-5.1",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Fable 5.1",
+      "inputPricePerM": 10,
+      "outputPricePerM": 50,
+      "tier": "high",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-fable-5.1:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Fable 5.1 (batch)",
+      "inputPricePerM": 5,
+      "outputPricePerM": 25,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "ibm-granite/granite-4.2-8b",
+      "provider": "other",
+      "displayName": "IBM: Granite 4.2 8B",
+      "inputPricePerM": 0.06,
+      "outputPricePerM": 0.15,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "tencent/hy4-preview",
+      "provider": "other",
+      "displayName": "Tencent: Hy4 preview",
+      "inputPricePerM": 0.834,
+      "outputPricePerM": 2.501,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~z-ai/glm-flash-latest",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM Flash Latest",
+      "inputPricePerM": 0.0399,
+      "outputPricePerM": 0.0784,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~z-ai/glm-flash-latest:tee",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM Flash Latest (TEE)",
+      "inputPricePerM": 0.08,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.8-flash",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.8 Flash",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.47,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.3-flash",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.3 Flash",
+      "inputPricePerM": 0.0399,
+      "outputPricePerM": 0.0784,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.3-flash:batch",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.3 Flash (batch)",
+      "inputPricePerM": 0.023,
+      "outputPricePerM": 0.068,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.3-flash:tee",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.3 Flash (TEE)",
+      "inputPricePerM": 0.08,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-spark-1.2-contributor",
+      "provider": "other",
+      "displayName": "Meta: Muse Spark 1.2 Contributor",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4-flash-vision-exp",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4 Flash Vision Exp",
+      "inputPricePerM": 0.2156,
+      "outputPricePerM": 0.6468,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "tencent/hy-mt2-1.8b",
+      "provider": "other",
+      "displayName": "Tencent: Hy-MT2-1.8B",
+      "inputPricePerM": 0.044,
+      "outputPricePerM": 0.177,
+      "tier": "low",
+      "contextWindow": 8192,
+      "capabilities": {}
+    },
+    {
+      "modelId": "tencent/hy-mt2-30b-a3b",
+      "provider": "other",
+      "displayName": "Tencent: Hy-MT2-30B-A3B",
+      "inputPricePerM": 0.074,
+      "outputPricePerM": 0.295,
+      "tier": "low",
+      "contextWindow": 8192,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~z-ai/glm-latest",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM Latest",
+      "inputPricePerM": 1.2,
+      "outputPricePerM": 4,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "tencent/hy-mt2-7b",
+      "provider": "other",
+      "displayName": "Tencent: Hy-MT2-7B",
+      "inputPricePerM": 0.074,
+      "outputPricePerM": 0.295,
+      "tier": "low",
+      "contextWindow": 8192,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.3",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.3",
+      "inputPricePerM": 0.0697,
+      "outputPricePerM": 1.4,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.3:batch",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.3 (batch)",
+      "inputPricePerM": 0.28,
+      "outputPricePerM": 1.249,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.8-27b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.8 27B",
+      "inputPricePerM": 0.06,
+      "outputPricePerM": 1.96,
+      "tier": "low",
+      "contextWindow": 1024000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.8-27b:batch",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.8 27B (batch)",
+      "inputPricePerM": 0.16,
+      "outputPricePerM": 2,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.7-flash",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.7 Flash",
+      "inputPricePerM": 0.75,
+      "outputPricePerM": 3.75,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.7-flash:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.7 Flash (batch)",
+      "inputPricePerM": 0.375,
+      "outputPricePerM": 1.875,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "bytedance-seed/seed-2-1-turbo",
+      "provider": "other",
+      "displayName": "ByteDance Seed: Seed 2.1 Turbo",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 2.5,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.8-2.4t-a95b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.8 2.4T A95B",
+      "inputPricePerM": 2,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4-pro-0813",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4 Pro 0813",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 4.4,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "x-ai/grok-4.6",
+      "provider": "xai",
+      "displayName": "SpaceXSI: Grok 4.6",
+      "inputPricePerM": 2,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 500000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "x-ai/grok-4.6:batch",
+      "provider": "xai",
+      "displayName": "SpaceXSI: Grok 4.6 (batch)",
+      "inputPricePerM": 1.6,
+      "outputPricePerM": 4.8,
+      "tier": "medium",
+      "contextWindow": 500000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nvidia/nemotron-3.5-lightning",
+      "provider": "other",
+      "displayName": "NVIDIA: Nemotron 3.5 Lightning",
+      "inputPricePerM": 0.06,
+      "outputPricePerM": 0.16,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nvidia/nemotron-3.5-lightning:free",
+      "provider": "other",
+      "displayName": "NVIDIA: Nemotron 3.5 Lightning (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "sakana/sakana-namazu",
+      "provider": "other",
+      "displayName": "Sakana: Sakana Namazu",
+      "inputPricePerM": 1.9,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "upstage/solar-pro4",
+      "provider": "other",
+      "displayName": "Upstage: Solar Pro 4",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 524288,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-glimmer-30b",
+      "provider": "other",
+      "displayName": "Meta: Muse Glimmer 30B",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-glimmer-30b:batch",
+      "provider": "other",
+      "displayName": "Meta: Muse Glimmer 30B (batch)",
+      "inputPricePerM": 0.24,
+      "outputPricePerM": 0.96,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-spark-1.2",
+      "provider": "other",
+      "displayName": "Meta: Muse Spark 1.2",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 4.25,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~deepseek/deepseek-v4-flash-latest",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4 Flash Latest",
+      "inputPricePerM": 0.0458,
+      "outputPricePerM": 0.27,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4-flash-0731",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4 Flash 0731",
+      "inputPricePerM": 0.06,
+      "outputPricePerM": 0.18,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4-flash-0731:batch",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4 Flash 0731 (batch)",
+      "inputPricePerM": 0.048,
+      "outputPricePerM": 0.144,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "thinkingmachines/inkling-small",
+      "provider": "other",
+      "displayName": "Thinking Machines: Inkling Small",
+      "inputPricePerM": 0.45,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 524288,
+      "capabilities": {}
+    },
+    {
+      "modelId": "thinkingmachines/inkling-small:batch",
+      "provider": "other",
+      "displayName": "Thinking Machines: Inkling Small (batch)",
+      "inputPricePerM": 0.36,
+      "outputPricePerM": 0.96,
+      "tier": "low",
+      "contextWindow": 524288,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.7-flash",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.7 Flash",
+      "inputPricePerM": 0.03,
+      "outputPricePerM": 0.13,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 5",
+      "inputPricePerM": 5,
+      "outputPricePerM": 25,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-5:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 5 (batch)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 12.5,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "inclusionai/ling-3.0-flash",
+      "provider": "other",
+      "displayName": "inclusionAI: Ling 3.0 Flash",
+      "inputPricePerM": 0.021,
+      "outputPricePerM": 0.063,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.6-flash",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.6 Flash",
+      "inputPricePerM": 0.75,
+      "outputPricePerM": 3.75,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.6-flash:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.6 Flash (batch)",
+      "inputPricePerM": 0.375,
+      "outputPricePerM": 1.875,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.5-flash-lite",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.5 Flash Lite",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 2.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.5-flash-lite:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.5 Flash Lite (batch)",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 1.25,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "thinkingmachines/inkling",
+      "provider": "other",
+      "displayName": "Thinking Machines: Inkling",
+      "inputPricePerM": 1,
+      "outputPricePerM": 4.05,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "moonshotai/kimi-k3",
+      "provider": "other",
+      "displayName": "MoonshotAI: Kimi K3",
+      "inputPricePerM": 0.192,
+      "outputPricePerM": 15.9,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "moonshotai/kimi-k3:batch",
+      "provider": "other",
+      "displayName": "MoonshotAI: Kimi K3 (batch)",
+      "inputPricePerM": 2.28,
+      "outputPricePerM": 11.4,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta/muse-spark-1.1",
+      "provider": "other",
+      "displayName": "Meta: Muse Spark 1.1",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 4.25,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-luna-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Luna Pro",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-luna-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Luna Pro (batch)",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-luna",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Luna",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-luna:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Luna (batch)",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-terra-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Terra Pro",
+      "inputPricePerM": 2,
+      "outputPricePerM": 12,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-terra-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Terra Pro (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-terra",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Terra",
+      "inputPricePerM": 2,
+      "outputPricePerM": 12,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-terra:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Terra (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-sol-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Sol Pro",
+      "inputPricePerM": 5,
+      "outputPricePerM": 30,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-sol-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Sol Pro (batch)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-sol",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Sol",
+      "inputPricePerM": 5.5,
+      "outputPricePerM": 33,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.6-sol:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.6 Sol (batch)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "x-ai/grok-4.5",
+      "provider": "xai",
+      "displayName": "SpaceXSI: Grok 4.5",
+      "inputPricePerM": 2,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 500000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~x-ai/grok-latest",
+      "provider": "xai",
+      "displayName": "xAI: Grok Latest",
+      "inputPricePerM": 2,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 500000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "aion-labs/aion-3.0-mini",
+      "provider": "other",
+      "displayName": "AionLabs: Aion-3.0-Mini",
+      "inputPricePerM": 0.7,
+      "outputPricePerM": 1.4,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "aion-labs/aion-3.0",
+      "provider": "other",
+      "displayName": "AionLabs: Aion-3.0",
+      "inputPricePerM": 3,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "tencent/hy3",
+      "provider": "other",
+      "displayName": "Tencent: Hy3",
+      "inputPricePerM": 0.132,
+      "outputPricePerM": 0.528,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-sonnet-5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Sonnet 5",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-sonnet-5:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Sonnet 5 (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.1-flash-lite-image",
+      "provider": "google",
+      "displayName": "Google: Nano Banana 2 Lite (Gemini 3.1 Flash Lite Image)",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 1.5,
+      "tier": "low",
+      "contextWindow": 65536,
+      "capabilities": {}
+    },
+    {
+      "modelId": "sakana/fugu-ultra",
+      "provider": "other",
+      "displayName": "Sakana: Fugu Ultra",
+      "inputPricePerM": 5,
+      "outputPricePerM": 30,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.1-flash-image",
+      "provider": "google",
+      "displayName": "Google: Nano Banana 2 (Gemini 3.1 Flash Image)",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 3,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3-pro-image",
+      "provider": "google",
+      "displayName": "Google: Nano Banana Pro (Gemini 3 Pro Image)",
+      "inputPricePerM": 2,
+      "outputPricePerM": 12,
+      "tier": "medium",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.2",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.2",
+      "inputPricePerM": 0.007,
+      "outputPricePerM": 5.8,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.2:tee",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.2 (TEE)",
+      "inputPricePerM": 0.55,
+      "outputPricePerM": 1.75,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "moonshotai/kimi-k2.7-code",
+      "provider": "other",
+      "displayName": "MoonshotAI: Kimi K2.7 Code",
+      "inputPricePerM": 0.63,
+      "outputPricePerM": 3.5,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~anthropic/claude-fable-latest",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Fable Latest",
+      "inputPricePerM": 8,
+      "outputPricePerM": 40,
+      "tier": "high",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-fable-5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Fable 5",
+      "inputPricePerM": 10,
+      "outputPricePerM": 50,
+      "tier": "high",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-fable-5:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Fable 5 (batch)",
+      "inputPricePerM": 5,
+      "outputPricePerM": 25,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nvidia/nemotron-3-ultra-550b-a55b",
+      "provider": "other",
+      "displayName": "NVIDIA: Nemotron 3 Ultra",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 2,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "provider": "other",
+      "displayName": "NVIDIA: Nemotron 3 Ultra (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.7-plus",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.7 Plus",
+      "inputPricePerM": 0.32,
+      "outputPricePerM": 1.28,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.7-plus:batch",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.7 Plus (batch)",
+      "inputPricePerM": 0.23,
+      "outputPricePerM": 0.92,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "minimax/minimax-m3",
+      "provider": "other",
+      "displayName": "MiniMax: MiniMax M3",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "minimax/minimax-m3:batch",
+      "provider": "other",
+      "displayName": "MiniMax: MiniMax M3 (batch)",
+      "inputPricePerM": 0.224,
+      "outputPricePerM": 0.88,
+      "tier": "low",
+      "contextWindow": 524288,
+      "capabilities": {}
+    },
+    {
+      "modelId": "stepfun/step-3.7-flash",
+      "provider": "other",
+      "displayName": "StepFun: Step 3.7 Flash",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 1.15,
+      "tier": "low",
+      "contextWindow": 256000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.8",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.8",
+      "inputPricePerM": 5,
+      "outputPricePerM": 25,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.8:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.8 (batch)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 12.5,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.7-max",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.7 Max",
+      "inputPricePerM": 1.475,
+      "outputPricePerM": 4.425,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.5-flash",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.5 Flash",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 9,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.5-flash:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.5 Flash (batch)",
+      "inputPricePerM": 0.75,
+      "outputPricePerM": 4.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "perceptron/perceptron-mk1",
+      "provider": "other",
+      "displayName": "Perceptron: Perceptron Mk1",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 1.5,
+      "tier": "low",
+      "contextWindow": 32768,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.1-flash-lite",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.1 Flash Lite",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 1.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.1-flash-lite:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.1 Flash Lite (batch)",
+      "inputPricePerM": 0.125,
+      "outputPricePerM": 0.75,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-chat-latest",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT Chat Latest",
+      "inputPricePerM": 5,
+      "outputPricePerM": 30,
+      "tier": "medium",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "x-ai/grok-4.3",
+      "provider": "xai",
+      "displayName": "SpaceXSI: Grok 4.3",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 2.5,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "x-ai/grok-4.3:batch",
+      "provider": "xai",
+      "displayName": "SpaceXSI: Grok 4.3 (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 2,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-medium-3-5",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Medium 3.5",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 7.5,
+      "tier": "medium",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-medium-3-5:batch",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Medium 3.5 (batch)",
+      "inputPricePerM": 0.75,
+      "outputPricePerM": 3.75,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "provider": "other",
+      "displayName": "NVIDIA: Nemotron 3 Nano Omni (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 256000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~anthropic/claude-haiku-latest",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Haiku Latest",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~openai/gpt-mini-latest",
+      "provider": "other",
+      "displayName": "OpenAI: GPT Mini Latest",
+      "inputPricePerM": 0.75,
+      "outputPricePerM": 4.5,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~google/gemini-pro-latest",
+      "provider": "google",
+      "displayName": "Google: Gemini Pro Latest",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~moonshotai/kimi-latest",
+      "provider": "other",
+      "displayName": "MoonshotAI: Kimi Latest",
+      "inputPricePerM": 0.1453,
+      "outputPricePerM": 12.2894,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~google/gemini-flash-latest",
+      "provider": "google",
+      "displayName": "Google: Gemini Flash Latest",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 7.5,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~anthropic/claude-sonnet-latest",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Sonnet Latest",
+      "inputPricePerM": 2,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.5-plus-20260420",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.5 Plus 2026-04-20",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1.8,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.6-flash",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.6 Flash",
+      "inputPricePerM": 0.1875,
+      "outputPricePerM": 1.125,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.6-35b-a3b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.6 35B A3B",
+      "inputPricePerM": 0.111,
+      "outputPricePerM": 0.835,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.6-27b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.6 27B",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 2.43,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.5-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.5 Pro",
+      "inputPricePerM": 30,
+      "outputPricePerM": 180,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.5-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.5 Pro (batch)",
+      "inputPricePerM": 15,
+      "outputPricePerM": 90,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.5",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.5",
+      "inputPricePerM": 5,
+      "outputPricePerM": 30,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.5:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.5 (batch)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4-pro",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4 Pro 0423",
+      "inputPricePerM": 0.89,
+      "outputPricePerM": 1.5069,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v4-flash",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V4 Flash 0423",
+      "inputPricePerM": 0.09,
+      "outputPricePerM": 0.18,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.4-image-2",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.4 Image 2",
+      "inputPricePerM": 8,
+      "outputPricePerM": 15,
+      "tier": "high",
+      "contextWindow": 272000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "~anthropic/claude-opus-latest",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus Latest",
+      "inputPricePerM": 4,
+      "outputPricePerM": 20,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "moonshotai/kimi-k2.6",
+      "provider": "other",
+      "displayName": "MoonshotAI: Kimi K2.6",
+      "inputPricePerM": 0.95,
+      "outputPricePerM": 4,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.7",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.7",
+      "inputPricePerM": 5,
+      "outputPricePerM": 25,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.7:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.7 (batch)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 12.5,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.1",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.1",
+      "inputPricePerM": 1.4,
+      "outputPricePerM": 4.4,
+      "tier": "medium",
+      "contextWindow": 204800,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5.1:tee",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5.1 (TEE)",
+      "inputPricePerM": 0.85,
+      "outputPricePerM": 2.75,
+      "tier": "low",
+      "contextWindow": 202752,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemma-4-26b-a4b-it",
+      "provider": "google",
+      "displayName": "Google: Gemma 4 26B A4B",
+      "inputPricePerM": 0.0445,
+      "outputPricePerM": 0.1633,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemma-4-26b-a4b-it:free",
+      "provider": "google",
+      "displayName": "Google: Gemma 4 26B A4B  (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemma-4-26b-a4b-it:tee",
+      "provider": "google",
+      "displayName": "Google: Gemma 4 26B A4B  (TEE)",
+      "inputPricePerM": 0.045,
+      "outputPricePerM": 0.165,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemma-4-31b-it",
+      "provider": "google",
+      "displayName": "Google: Gemma 4 31B",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 0.4,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemma-4-31b-it:free",
+      "provider": "google",
+      "displayName": "Google: Gemma 4 31B (free)",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.6-plus",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.6 Plus",
+      "inputPricePerM": 0.325,
+      "outputPricePerM": 1.95,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5v-turbo",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5V Turbo",
+      "inputPricePerM": 1.2,
+      "outputPricePerM": 4,
+      "tier": "medium",
+      "contextWindow": 202752,
+      "capabilities": {}
+    },
+    {
+      "modelId": "x-ai/grok-4.20-multi-agent",
+      "provider": "xai",
+      "displayName": "SpaceXSI: Grok 4.20 Multi-Agent",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 2.5,
+      "tier": "medium",
+      "contextWindow": 2000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "x-ai/grok-4.20",
+      "provider": "xai",
+      "displayName": "SpaceXSI: Grok 4.20",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 2.5,
+      "tier": "medium",
+      "contextWindow": 2000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/lyria-3-pro-preview",
+      "provider": "google",
+      "displayName": "Google: Lyria 3 Pro Preview",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/lyria-3-clip-preview",
+      "provider": "google",
+      "displayName": "Google: Lyria 3 Clip Preview",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "rekaai/reka-edge",
+      "provider": "other",
+      "displayName": "Reka Edge",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.1,
+      "tier": "low",
+      "contextWindow": 16384,
+      "capabilities": {}
+    },
+    {
+      "modelId": "minimax/minimax-m2.7",
+      "provider": "other",
+      "displayName": "MiniMax: MiniMax M2.7",
+      "inputPricePerM": 0.6,
+      "outputPricePerM": 1.8,
+      "tier": "low",
+      "contextWindow": 196608,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.4-nano",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.4 Nano",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 1.25,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.4-nano:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.4 Nano (batch)",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.625,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.4-mini",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.4 Mini",
+      "inputPricePerM": 0.75,
+      "outputPricePerM": 4.5,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.4-mini:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.4 Mini (batch)",
+      "inputPricePerM": 0.375,
+      "outputPricePerM": 2.25,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-small-2603",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Small 4",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-small-2603:batch",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Small 4 (batch)",
+      "inputPricePerM": 0.075,
+      "outputPricePerM": 0.3,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5-turbo",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5 Turbo",
+      "inputPricePerM": 1.2,
+      "outputPricePerM": 4,
+      "tier": "medium",
+      "contextWindow": 202752,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nvidia/nemotron-3-super-120b-a12b",
+      "provider": "other",
+      "displayName": "NVIDIA: Nemotron 3 Super",
+      "inputPricePerM": 0.075,
+      "outputPricePerM": 0.4,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "bytedance-seed/seed-2.0-lite",
+      "provider": "other",
+      "displayName": "ByteDance Seed: Seed-2.0-Lite",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 2,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.5-9b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.5-9B",
+      "inputPricePerM": 0.085,
+      "outputPricePerM": 0.125,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.4-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.4 Pro",
+      "inputPricePerM": 30,
+      "outputPricePerM": 180,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.4-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.4 Pro (batch)",
+      "inputPricePerM": 15,
+      "outputPricePerM": 90,
+      "tier": "high",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.4",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.4",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.4:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.4 (batch)",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 7.5,
+      "tier": "medium",
+      "contextWindow": 1050000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.1-flash-lite-preview",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.1 Flash Lite Preview",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 1.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "bytedance-seed/seed-2.0-mini",
+      "provider": "other",
+      "displayName": "ByteDance Seed: Seed-2.0-Mini",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.4,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.1-flash-image-preview",
+      "provider": "google",
+      "displayName": "Google: Nano Banana 2 (Gemini 3.1 Flash Image Preview)",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 3,
+      "tier": "low",
+      "contextWindow": 65536,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.5-35b-a3b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.5-35B-A3B",
+      "inputPricePerM": 0.14,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.5-27b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.5-27B",
+      "inputPricePerM": 0.26,
+      "outputPricePerM": 2.6,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.5-122b-a10b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.5-122B-A10B",
+      "inputPricePerM": 0.26,
+      "outputPricePerM": 2.08,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.5-flash-02-23",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.5-Flash",
+      "inputPricePerM": 0.065,
+      "outputPricePerM": 0.26,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.1-pro-preview-customtools",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.1 Pro Preview Custom Tools",
+      "inputPricePerM": 2,
+      "outputPricePerM": 12,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.3-codex",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.3-Codex",
+      "inputPricePerM": 1.75,
+      "outputPricePerM": 14,
+      "tier": "medium",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "aion-labs/aion-2.0",
+      "provider": "other",
+      "displayName": "AionLabs: Aion-2.0",
+      "inputPricePerM": 0.8,
+      "outputPricePerM": 1.6,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.1-pro-preview",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.1 Pro Preview",
+      "inputPricePerM": 2,
+      "outputPricePerM": 12,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3.1-pro-preview:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 3.1 Pro Preview (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 6,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-sonnet-4.6",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Sonnet 4.6",
+      "inputPricePerM": 3,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-sonnet-4.6:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Sonnet 4.6 (batch)",
+      "inputPricePerM": 1.5,
+      "outputPricePerM": 7.5,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.5-plus-02-15",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.5 Plus 2026-02-15",
+      "inputPricePerM": 0.26,
+      "outputPricePerM": 1.56,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3.5-397b-a17b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3.5 397B A17B",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 3.6,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "minimax/minimax-m2.5",
+      "provider": "other",
+      "displayName": "MiniMax: MiniMax M2.5",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 65536,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-5",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 5",
+      "inputPricePerM": 1,
+      "outputPricePerM": 3.2,
+      "tier": "medium",
+      "contextWindow": 204800,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.6",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.6",
+      "inputPricePerM": 5,
+      "outputPricePerM": 25,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.6:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.6 (batch)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 12.5,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-coder-next",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 Coder Next",
+      "inputPricePerM": 0.12,
+      "outputPricePerM": 0.8,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "moonshotai/kimi-k2.5",
+      "provider": "other",
+      "displayName": "MoonshotAI: Kimi K2.5",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 2.5,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "writer/palmyra-x5",
+      "provider": "other",
+      "displayName": "Writer: Palmyra X5",
+      "inputPricePerM": 0.6,
+      "outputPricePerM": 6,
+      "tier": "low",
+      "contextWindow": 1040000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-audio",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT Audio",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-audio-mini",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT Audio Mini",
+      "inputPricePerM": 0.6,
+      "outputPricePerM": 2.4,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-4.7-flash",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 4.7 Flash",
+      "inputPricePerM": 0.0605,
+      "outputPricePerM": 0.4,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.2-codex",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.2-Codex",
+      "inputPricePerM": 1.75,
+      "outputPricePerM": 14,
+      "tier": "medium",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-4.7",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 4.7",
+      "inputPricePerM": 0.4,
+      "outputPricePerM": 1.75,
+      "tier": "low",
+      "contextWindow": 202752,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3-flash-preview",
+      "provider": "google",
+      "displayName": "Google: Gemini 3 Flash Preview",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 3,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3-flash-preview:batch",
+      "provider": "google",
+      "displayName": "Google: Gemini 3 Flash Preview (batch)",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 1.5,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nvidia/nemotron-3-nano-30b-a3b",
+      "provider": "other",
+      "displayName": "NVIDIA: Nemotron 3 Nano 30B A3B",
+      "inputPricePerM": 0.06,
+      "outputPricePerM": 0.24,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.2-chat",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.2 Chat",
+      "inputPricePerM": 1.75,
+      "outputPricePerM": 14,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.2-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.2 Pro",
+      "inputPricePerM": 21,
+      "outputPricePerM": 168,
+      "tier": "high",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.2-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.2 Pro (batch)",
+      "inputPricePerM": 10.5,
+      "outputPricePerM": 84,
+      "tier": "high",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.2",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.2",
+      "inputPricePerM": 1.75,
+      "outputPricePerM": 14,
+      "tier": "medium",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.2:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.2 (batch)",
+      "inputPricePerM": 0.875,
+      "outputPricePerM": 7,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "relace/relace-search",
+      "provider": "other",
+      "displayName": "Relace: Relace Search",
+      "inputPricePerM": 1,
+      "outputPricePerM": 3,
+      "tier": "medium",
+      "contextWindow": 256000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-4.6v",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 4.6V",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 0.9,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.1-codex-max",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.1-Codex-Max",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "amazon/nova-2-lite-v1",
+      "provider": "other",
+      "displayName": "Amazon: Nova 2 Lite",
+      "inputPricePerM": 0.33,
+      "outputPricePerM": 2.75,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/ministral-14b-2512",
+      "provider": "other",
+      "displayName": "Mistral: Ministral 3 14B 2512",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/ministral-8b-2512",
+      "provider": "other",
+      "displayName": "Mistral: Ministral 3 8B 2512",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.15,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/ministral-8b-2512:batch",
+      "provider": "other",
+      "displayName": "Mistral: Ministral 3 8B 2512 (batch)",
+      "inputPricePerM": 0.075,
+      "outputPricePerM": 0.075,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/ministral-3b-2512",
+      "provider": "other",
+      "displayName": "Mistral: Ministral 3 3B 2512",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.1,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-large-2512",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Large 3 2512",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 1.5,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-large-2512:batch",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Large 3 2512 (batch)",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 0.75,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v3.2",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V3.2",
+      "inputPricePerM": 0.28,
+      "outputPricePerM": 0.42,
+      "tier": "low",
+      "contextWindow": 163840,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.5",
+      "inputPricePerM": 5,
+      "outputPricePerM": 25,
+      "tier": "medium",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.5:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.5 (batch)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 12.5,
+      "tier": "medium",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-3-pro-image-preview",
+      "provider": "google",
+      "displayName": "Google: Nano Banana Pro (Gemini 3 Pro Image Preview)",
+      "inputPricePerM": 2,
+      "outputPricePerM": 12,
+      "tier": "medium",
+      "contextWindow": 65536,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.1",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.1",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.1:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.1 (batch)",
+      "inputPricePerM": 0.625,
+      "outputPricePerM": 5,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.1-codex",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.1-Codex",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5.1-codex-mini",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5.1-Codex-Mini",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 2,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "perplexity/sonar-pro-search",
+      "provider": "other",
+      "displayName": "Perplexity: Sonar Pro Search",
+      "inputPricePerM": 3,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/voxtral-small-24b-2507",
+      "provider": "other",
+      "displayName": "Mistral: Voxtral Small 24B 2507",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.3,
+      "tier": "low",
+      "contextWindow": 32768,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-oss-safeguard-20b",
+      "provider": "openai",
+      "displayName": "OpenAI: gpt-oss-safeguard-20b",
+      "inputPricePerM": 0.17,
+      "outputPricePerM": 0.36,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-haiku-4.5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Haiku 4.5",
+      "inputPricePerM": 1,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-haiku-4.5:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Haiku 4.5 (batch)",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 2.5,
+      "tier": "low",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-vl-8b-instruct",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 VL 8B Instruct",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 0.75,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5-image",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5 Image",
+      "inputPricePerM": 10,
+      "outputPricePerM": 10,
+      "tier": "high",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-2.5-flash-image",
+      "provider": "google",
+      "displayName": "Google: Nano Banana (Gemini 2.5 Flash Image)",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 2.5,
+      "tier": "low",
+      "contextWindow": 32768,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-vl-30b-a3b-instruct",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 VL 30B A3B Instruct",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5 Pro",
+      "inputPricePerM": 15,
+      "outputPricePerM": 120,
+      "tier": "high",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5-pro:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5 Pro (batch)",
+      "inputPricePerM": 7.5,
+      "outputPricePerM": 60,
+      "tier": "high",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-4.6",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 4.6",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 2,
+      "tier": "low",
+      "contextWindow": 202752,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-sonnet-4.5",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Sonnet 4.5",
+      "inputPricePerM": 3,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v3.2-exp",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V3.2 Exp",
+      "inputPricePerM": 0.27,
+      "outputPricePerM": 0.41,
+      "tier": "low",
+      "contextWindow": 163840,
+      "capabilities": {}
+    },
+    {
+      "modelId": "thedrummer/cydonia-24b-v4.1",
+      "provider": "other",
+      "displayName": "TheDrummer: Cydonia 24B V4.1",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "relace/relace-apply-3",
+      "provider": "other",
+      "displayName": "Relace: Relace Apply 3",
+      "inputPricePerM": 0.85,
+      "outputPricePerM": 1.25,
+      "tier": "low",
+      "contextWindow": 256000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-vl-235b-a22b-instruct",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 VL 235B A22B Instruct",
+      "inputPricePerM": 0.21,
+      "outputPricePerM": 1.9,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-v3.1-terminus",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V3.1 Terminus",
+      "inputPricePerM": 0.27,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 163840,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-coder-flash",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 Coder Flash",
+      "inputPricePerM": 0.195,
+      "outputPricePerM": 0.975,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-next-80b-a3b-instruct",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 Next 80B A3B Instruct",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 1.1,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "nousresearch/hermes-4-405b",
+      "provider": "other",
+      "displayName": "Nous: Hermes 4 405B",
+      "inputPricePerM": 1,
+      "outputPricePerM": 3,
+      "tier": "medium",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-chat-v3.1",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V3.1",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 0.95,
+      "tier": "low",
+      "contextWindow": 163840,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-4.5v",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 4.5V",
+      "inputPricePerM": 0.6,
+      "outputPricePerM": 1.8,
+      "tier": "low",
+      "contextWindow": 65536,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5 (batch)",
+      "inputPricePerM": 0.625,
+      "outputPricePerM": 5,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5-mini",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5 Mini",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 2,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5-mini:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5 Mini (batch)",
+      "inputPricePerM": 0.125,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5-nano",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5 Nano",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.4,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-5-nano:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-5 Nano (batch)",
+      "inputPricePerM": 0.025,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 400000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-oss-120b",
+      "provider": "openai",
+      "displayName": "OpenAI: gpt-oss-120b",
+      "inputPricePerM": 0.09,
+      "outputPricePerM": 0.36,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-oss-120b:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: gpt-oss-120b (batch)",
+      "inputPricePerM": 0.0296,
+      "outputPricePerM": 0.136,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-oss-20b",
+      "provider": "openai",
+      "displayName": "OpenAI: gpt-oss-20b",
+      "inputPricePerM": 0.03,
+      "outputPricePerM": 0.13,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-oss-20b:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: gpt-oss-20b (batch)",
+      "inputPricePerM": 0.024,
+      "outputPricePerM": 0.112,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.1",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.1",
+      "inputPricePerM": 15,
+      "outputPricePerM": 75,
+      "tier": "high",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "anthropic/claude-opus-4.1:batch",
+      "provider": "anthropic",
+      "displayName": "Anthropic: Claude Opus 4.1 (batch)",
+      "inputPricePerM": 7.5,
+      "outputPricePerM": 37.5,
+      "tier": "high",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/codestral-2508",
+      "provider": "other",
+      "displayName": "Mistral: Codestral 2508",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 0.9,
+      "tier": "low",
+      "contextWindow": 256000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/codestral-2508:batch",
+      "provider": "other",
+      "displayName": "Mistral: Codestral 2508 (batch)",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.45,
+      "tier": "low",
+      "contextWindow": 256000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-coder-30b-a3b-instruct",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 Coder 30B A3B Instruct",
+      "inputPricePerM": 0.07,
+      "outputPricePerM": 0.28,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-30b-a3b-instruct-2507",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 30B A3B Instruct 2507",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.3,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-4.5",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 4.5",
+      "inputPricePerM": 0.6,
+      "outputPricePerM": 2.2,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "z-ai/glm-4.5-air",
+      "provider": "zai",
+      "displayName": "Z.ai: GLM 4.5 Air",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 1.1,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-coder",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 Coder 480B A35B",
+      "inputPricePerM": 0.3,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "bytedance/ui-tars-1.5-7b",
+      "provider": "other",
+      "displayName": "ByteDance: UI-TARS 7B",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-2.5-flash-lite",
+      "provider": "google",
+      "displayName": "Google: Gemini 2.5 Flash Lite",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.4,
+      "tier": "low",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-235b-a22b-2507",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 235B A22B Instruct 2507",
+      "inputPricePerM": 0.14,
+      "outputPricePerM": 0.8,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "cognitivecomputations/dolphin-mistral-24b-venice-edition",
+      "provider": "other",
+      "displayName": "Venice: Uncensored",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 0.9,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "tngtech/deepseek-r1t2-chimera",
+      "provider": "deepseek",
+      "displayName": "TNG: DeepSeek R1T2 Chimera",
+      "inputPricePerM": 1,
+      "outputPricePerM": 2.625,
+      "tier": "medium",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "morph/morph-v3-large",
+      "provider": "other",
+      "displayName": "Morph: Morph V3 Large",
+      "inputPricePerM": 0.9,
+      "outputPricePerM": 1.9,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "morph/morph-v3-large:batch",
+      "provider": "other",
+      "displayName": "Morph: Morph V3 Large (batch)",
+      "inputPricePerM": 0.45,
+      "outputPricePerM": 0.95,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "morph/morph-v3-fast",
+      "provider": "other",
+      "displayName": "Morph: Morph V3 Fast",
+      "inputPricePerM": 0.8,
+      "outputPricePerM": 1.2,
+      "tier": "low",
+      "contextWindow": 262144,
+      "capabilities": {}
+    },
+    {
+      "modelId": "morph/morph-v3-fast:batch",
+      "provider": "other",
+      "displayName": "Morph: Morph V3 Fast (batch)",
+      "inputPricePerM": 0.4,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 81920,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-small-3.2-24b-instruct",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Small 3.2 24B",
+      "inputPricePerM": 0.075,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/o3-pro",
+      "provider": "openai",
+      "displayName": "OpenAI: o3 Pro",
+      "inputPricePerM": 20,
+      "outputPricePerM": 80,
+      "tier": "high",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemini-2.5-pro-preview",
+      "provider": "google",
+      "displayName": "Google: Gemini 2.5 Pro Preview 06-05",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 1048576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-r1-0528",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: R1 0528",
+      "inputPricePerM": 0.5,
+      "outputPricePerM": 2.15,
+      "tier": "low",
+      "contextWindow": 163840,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta-llama/llama-guard-4-12b",
+      "provider": "other",
+      "displayName": "Meta: Llama Guard 4 12B",
+      "inputPricePerM": 0.18,
+      "outputPricePerM": 0.18,
+      "tier": "low",
+      "contextWindow": 163840,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-30b-a3b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 30B A3B",
+      "inputPricePerM": 0.12,
+      "outputPricePerM": 0.5,
+      "tier": "low",
+      "contextWindow": 40960,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-14b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 14B",
+      "inputPricePerM": 0.12,
+      "outputPricePerM": 0.24,
+      "tier": "low",
+      "contextWindow": 40960,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen3-32b",
+      "provider": "other",
+      "displayName": "Qwen: Qwen3 32B",
+      "inputPricePerM": 0.08,
+      "outputPricePerM": 0.28,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/o3",
+      "provider": "openai",
+      "displayName": "OpenAI: o3",
+      "inputPricePerM": 2,
+      "outputPricePerM": 8,
+      "tier": "medium",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/o3:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: o3 (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 4,
+      "tier": "medium",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4.1",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4.1",
+      "inputPricePerM": 2,
+      "outputPricePerM": 8,
+      "tier": "medium",
+      "contextWindow": 1047576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4.1:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4.1 (batch)",
+      "inputPricePerM": 1,
+      "outputPricePerM": 4,
+      "tier": "medium",
+      "contextWindow": 1047576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4.1-mini",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4.1 Mini",
+      "inputPricePerM": 0.4,
+      "outputPricePerM": 1.6,
+      "tier": "low",
+      "contextWindow": 1047576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4.1-mini:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4.1 Mini (batch)",
+      "inputPricePerM": 0.2,
+      "outputPricePerM": 0.8,
+      "tier": "low",
+      "contextWindow": 1047576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4.1-nano",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4.1 Nano",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.4,
+      "tier": "low",
+      "contextWindow": 1047576,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta-llama/llama-4-maverick",
+      "provider": "other",
+      "displayName": "Meta: Llama 4 Maverick",
+      "inputPricePerM": 0.35,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 524288,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta-llama/llama-4-scout",
+      "provider": "other",
+      "displayName": "Meta: Llama 4 Scout",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.3,
+      "tier": "low",
+      "contextWindow": 1310720,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-chat-v3-0324",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V3 0324",
+      "inputPricePerM": 0.25,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 163840,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-small-3.1-24b-instruct",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Small 3.1 24B",
+      "inputPricePerM": 0.351,
+      "outputPricePerM": 0.555,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemma-3-4b-it",
+      "provider": "google",
+      "displayName": "Google: Gemma 3 4B",
+      "inputPricePerM": 0.04,
+      "outputPricePerM": 0.05,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemma-3-12b-it",
+      "provider": "google",
+      "displayName": "Google: Gemma 3 12B",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.15,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "cohere/command-a",
+      "provider": "other",
+      "displayName": "Cohere: Command A",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 256000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "rekaai/reka-flash-3",
+      "provider": "other",
+      "displayName": "Reka Flash 3",
+      "inputPricePerM": 0.1,
+      "outputPricePerM": 0.2,
+      "tier": "low",
+      "contextWindow": 65536,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemma-3-27b-it",
+      "provider": "google",
+      "displayName": "Google: Gemma 3 27B",
+      "inputPricePerM": 0.08,
+      "outputPricePerM": 0.16,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "thedrummer/skyfall-36b-v2",
+      "provider": "other",
+      "displayName": "TheDrummer: Skyfall 36B V2",
+      "inputPricePerM": 0.55,
+      "outputPricePerM": 0.8,
+      "tier": "low",
+      "contextWindow": 32768,
+      "capabilities": {}
+    },
+    {
+      "modelId": "perplexity/sonar-reasoning-pro",
+      "provider": "other",
+      "displayName": "Perplexity: Sonar Reasoning Pro",
+      "inputPricePerM": 2,
+      "outputPricePerM": 8,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "perplexity/sonar-pro",
+      "provider": "other",
+      "displayName": "Perplexity: Sonar Pro",
+      "inputPricePerM": 3,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 200000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "perplexity/sonar-deep-research",
+      "provider": "other",
+      "displayName": "Perplexity: Sonar Deep Research",
+      "inputPricePerM": 2,
+      "outputPricePerM": 8,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "aion-labs/aion-rp-llama-3.1-8b",
+      "provider": "other",
+      "displayName": "AionLabs: Aion-RP 1.0 (8B)",
+      "inputPricePerM": 0.8,
+      "outputPricePerM": 1.6,
+      "tier": "low",
+      "contextWindow": 32768,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen2.5-vl-72b-instruct",
+      "provider": "other",
+      "displayName": "Qwen: Qwen2.5 VL 72B Instruct",
+      "inputPricePerM": 0.8,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen-plus",
+      "provider": "other",
+      "displayName": "Qwen: Qwen-Plus",
+      "inputPricePerM": 0.26,
+      "outputPricePerM": 0.78,
+      "tier": "low",
+      "contextWindow": 1000000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-small-24b-instruct-2501",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Small 3",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.08,
+      "tier": "low",
+      "contextWindow": 32768,
+      "capabilities": {}
+    },
+    {
+      "modelId": "perplexity/sonar",
+      "provider": "other",
+      "displayName": "Perplexity: Sonar",
+      "inputPricePerM": 1,
+      "outputPricePerM": 1,
+      "tier": "medium",
+      "contextWindow": 127072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "microsoft/phi-4",
+      "provider": "other",
+      "displayName": "Microsoft: Phi 4",
+      "inputPricePerM": 0.07,
+      "outputPricePerM": 0.14,
+      "tier": "low",
+      "contextWindow": 16384,
+      "capabilities": {}
+    },
+    {
+      "modelId": "deepseek/deepseek-chat",
+      "provider": "deepseek",
+      "displayName": "DeepSeek: DeepSeek V3",
+      "inputPricePerM": 0.32,
+      "outputPricePerM": 0.89,
+      "tier": "low",
+      "contextWindow": 163840,
+      "capabilities": {}
+    },
+    {
+      "modelId": "cohere/command-r7b-12-2024",
+      "provider": "other",
+      "displayName": "Cohere: Command R7B (12-2024)",
+      "inputPricePerM": 0.0375,
+      "outputPricePerM": 0.15,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta-llama/llama-3.3-70b-instruct",
+      "provider": "other",
+      "displayName": "Meta: Llama 3.3 70B Instruct",
+      "inputPricePerM": 0.59,
+      "outputPricePerM": 0.79,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "amazon/nova-lite-v1",
+      "provider": "other",
+      "displayName": "Amazon: Nova Lite 1.0",
+      "inputPricePerM": 0.06,
+      "outputPricePerM": 0.24,
+      "tier": "low",
+      "contextWindow": 300000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "amazon/nova-micro-v1",
+      "provider": "other",
+      "displayName": "Amazon: Nova Micro 1.0",
+      "inputPricePerM": 0.035,
+      "outputPricePerM": 0.14,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "amazon/nova-pro-v1",
+      "provider": "other",
+      "displayName": "Amazon: Nova Pro 1.0",
+      "inputPricePerM": 0.8,
+      "outputPricePerM": 3.2,
+      "tier": "low",
+      "contextWindow": 300000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4o-2024-11-20",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4o (2024-11-20)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen-2.5-coder-32b-instruct",
+      "provider": "other",
+      "displayName": "Qwen2.5 Coder 32B Instruct",
+      "inputPricePerM": 0.66,
+      "outputPricePerM": 1,
+      "tier": "low",
+      "contextWindow": 32768,
+      "capabilities": {}
+    },
+    {
+      "modelId": "thedrummer/unslopnemo-12b",
+      "provider": "other",
+      "displayName": "TheDrummer: UnslopNemo 12B",
+      "inputPricePerM": 0.4,
+      "outputPricePerM": 0.4,
+      "tier": "low",
+      "contextWindow": 1024000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta-llama/llama-3.2-3b-instruct",
+      "provider": "other",
+      "displayName": "Meta: Llama 3.2 3B Instruct",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.33,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "qwen/qwen-2.5-72b-instruct",
+      "provider": "other",
+      "displayName": "Qwen2.5 72B Instruct",
+      "inputPricePerM": 0.36,
+      "outputPricePerM": 0.4,
+      "tier": "low",
+      "contextWindow": 32768,
+      "capabilities": {}
+    },
+    {
+      "modelId": "cohere/command-r-08-2024",
+      "provider": "other",
+      "displayName": "Cohere: Command R (08-2024)",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "cohere/command-r-plus-08-2024",
+      "provider": "other",
+      "displayName": "Cohere: Command R+ (08-2024)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "sao10k/l3-lunaris-8b",
+      "provider": "other",
+      "displayName": "Sao10K: Llama 3 8B Lunaris",
+      "inputPricePerM": 0.04,
+      "outputPricePerM": 0.05,
+      "tier": "low",
+      "contextWindow": 8192,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4o-2024-08-06",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4o (2024-08-06)",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta-llama/llama-3.1-70b-instruct",
+      "provider": "other",
+      "displayName": "Meta: Llama 3.1 70B Instruct",
+      "inputPricePerM": 0.72,
+      "outputPricePerM": 0.72,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "meta-llama/llama-3.1-8b-instruct",
+      "provider": "other",
+      "displayName": "Meta: Llama 3.1 8B Instruct",
+      "inputPricePerM": 0.05,
+      "outputPricePerM": 0.08,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "mistralai/mistral-nemo",
+      "provider": "other",
+      "displayName": "Mistral: Mistral Nemo",
+      "inputPricePerM": 0.029,
+      "outputPricePerM": 0.03,
+      "tier": "low",
+      "contextWindow": 131072,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4o-mini",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4o-mini",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4o-mini-2024-07-18",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4o-mini (2024-07-18)",
+      "inputPricePerM": 0.15,
+      "outputPricePerM": 0.6,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4o-mini:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4o-mini (batch)",
+      "inputPricePerM": 0.075,
+      "outputPricePerM": 0.3,
+      "tier": "low",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "google/gemma-2-27b-it",
+      "provider": "google",
+      "displayName": "Google: Gemma 2 27B",
+      "inputPricePerM": 0.65,
+      "outputPricePerM": 0.65,
+      "tier": "low",
+      "contextWindow": 8192,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4o",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4o",
+      "inputPricePerM": 2.5,
+      "outputPricePerM": 10,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4o-2024-05-13",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4o (2024-05-13)",
+      "inputPricePerM": 5,
+      "outputPricePerM": 15,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openai/gpt-4o:batch",
+      "provider": "openai",
+      "displayName": "OpenAI: GPT-4o (batch)",
+      "inputPricePerM": 1.25,
+      "outputPricePerM": 5,
+      "tier": "medium",
+      "contextWindow": 128000,
+      "capabilities": {}
+    },
+    {
+      "modelId": "gryphe/mythomax-l2-13b",
+      "provider": "other",
+      "displayName": "MythoMax 13B",
+      "inputPricePerM": 0.08,
+      "outputPricePerM": 0.11,
+      "tier": "low",
+      "contextWindow": 4096,
+      "capabilities": {}
+    },
+    {
+      "modelId": "openrouter/free",
+      "provider": "other",
+      "displayName": "Free Models Router",
+      "inputPricePerM": 0,
+      "outputPricePerM": 0,
+      "tier": "low",
+      "contextWindow": 200000,
+      "capabilities": {}
+    }
+  ]
+}

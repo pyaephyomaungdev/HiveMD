@@ -1,0 +1,238 @@
+import { readFile } from "node:fs/promises";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+} from "@nestjs/common";
+import { z } from "zod";
+import {
+  EvidencePayloadSchema,
+  EvidenceRequirementSchema,
+  TaskComplexitySchema,
+  TaskStatusSchema,
+  assertWithinVault,
+  normalizeSlug,
+  parseTaskDocument,
+} from "@hivemark/core";
+import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { EventsGateway } from "../realtime/events.gateway.js";
+
+const CreateTaskBodySchema = z.object({
+  title: z.string().min(1),
+  objective: z.string().min(1),
+  complexity: TaskComplexitySchema.optional(),
+  cluster: z.string().nullable().optional(),
+  dependsOn: z.array(z.string()).optional(),
+  relatedDocs: z.array(z.string()).optional(),
+  evidenceRequired: z.array(EvidenceRequirementSchema).optional(),
+  preferredModel: z.string().nullable().optional(),
+  agentId: z.string().optional(),
+});
+
+const ClaimTaskBodySchema = z.object({
+  agentId: z.string().min(1).optional(),
+  currentModel: z.string().min(1),
+  skills: z.array(z.string()).optional(),
+  cluster: z.string().optional(),
+});
+
+const HandoffTaskBodySchema = z.object({
+  agentId: z.string().min(1).optional(),
+  nextComplexity: TaskComplexitySchema.optional(),
+  notes: z.string().min(1),
+  targetStatus: z.enum(["ready", "review"]).optional(),
+});
+
+const CompleteTaskBodySchema = z.object({
+  agentId: z.string().min(1).optional(),
+  resolvedModel: z.string().nullable().optional(),
+  evidence: EvidencePayloadSchema,
+});
+
+const ReleaseLockBodySchema = z.object({
+  actorId: z.string().min(1).optional(),
+});
+
+@Controller("api/tasks")
+export class TasksController {
+  constructor(
+    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime,
+    @Inject(EventsGateway) private readonly events: EventsGateway
+  ) {}
+
+  @Get()
+  async listTasks(
+    @Query("status") status?: string,
+    @Query("complexity") complexity?: string,
+    @Query("cluster") cluster?: string,
+    @Query("assignee") assignee?: string
+  ) {
+    const repo = this.runtime.service.getRepository();
+    const workspace = this.runtime.service.getWorkspace();
+
+    const parsedStatus = status ? TaskStatusSchema.parse(status) : undefined;
+    const parsedComplexity = complexity
+      ? TaskComplexitySchema.parse(complexity)
+      : undefined;
+
+    const tasks = await repo.listTasks(workspace.id, {
+      status: parsedStatus,
+      complexity: parsedComplexity,
+      clusterSlug: cluster ? normalizeSlug(cluster) : undefined,
+      assignee: assignee || undefined,
+    });
+
+    const countsByStatus: Record<string, number> = {
+      backlog: 0,
+      ready: 0,
+      claimed: 0,
+      in_progress: 0,
+      review: 0,
+      done: 0,
+    };
+    for (const t of tasks) {
+      countsByStatus[t.status] = (countsByStatus[t.status] ?? 0) + 1;
+    }
+
+    return { tasks, countsByStatus };
+  }
+
+  @Get(":id")
+  async getTask(@Param("id") id: string) {
+    const repo = this.runtime.service.getRepository();
+    const workspace = this.runtime.service.getWorkspace();
+    const task = await repo.getTask(workspace.id, id);
+    if (!task) {
+      throw new NotFoundException(`Task not found: ${id.toUpperCase()}`);
+    }
+
+    const dependencies = await repo.getTaskDependencies(workspace.id, task.id);
+    const node = await repo.getNodeBySlug(workspace.id, task.id.toLowerCase());
+    const relPath = node?.relPath ?? `tasks/${task.id}.md`;
+
+    let markdown: string | null = null;
+    let frontmatter: Record<string, unknown> = node?.frontmatter ?? {};
+    try {
+      const absPath = await assertWithinVault(
+        this.runtime.service.vaultPath,
+        relPath
+      );
+      markdown = await readFile(absPath, "utf8");
+      frontmatter = parseTaskDocument(markdown, relPath).frontmatter;
+    } catch {
+      markdown = null;
+    }
+
+    return { task, dependencies, relPath, markdown, frontmatter };
+  }
+
+  @Post()
+  async createTask(@Body() rawBody: unknown) {
+    const body = CreateTaskBodySchema.parse(rawBody);
+    const result = await this.runtime.service.createTask(body);
+    this.events.emitEvent({
+      type: "task.created",
+      taskId: result.task.id,
+      status: result.task.status,
+      title: result.task.title,
+    });
+    return result;
+  }
+
+  @Post("claim")
+  @HttpCode(HttpStatus.OK)
+  async claimNextTask(@Body() rawBody: unknown) {
+    const body = ClaimTaskBodySchema.parse(rawBody);
+    const result = await this.runtime.service.claimNextTask({
+      agentId: body.agentId,
+      currentModel: body.currentModel,
+      skills: body.skills,
+      clusterSlug: body.cluster,
+    });
+
+    if (result.claimed && result.task) {
+      this.events.emitEvent({
+        type: "task.claimed",
+        taskId: result.task.id,
+        agentId: result.task.assignee ?? body.agentId ?? "unknown",
+        model: result.task.resolvedModel,
+      });
+    }
+
+    return result;
+  }
+
+  @Post(":id/handoff")
+  @HttpCode(HttpStatus.OK)
+  async handoffTask(@Param("id") id: string, @Body() rawBody: unknown) {
+    const body = HandoffTaskBodySchema.parse(rawBody);
+    const result = await this.runtime.service.handoffTask({
+      taskId: id,
+      agentId: body.agentId,
+      nextComplexity: body.nextComplexity,
+      notes: body.notes,
+      targetStatus: body.targetStatus,
+    });
+
+    this.events.emitEvent({
+      type: "task.handed_off",
+      taskId: result.task.id,
+      agentId: body.agentId ?? "dashboard",
+      status: result.task.status,
+    });
+
+    return result;
+  }
+
+  @Post(":id/complete")
+  @HttpCode(HttpStatus.OK)
+  async completeTask(@Param("id") id: string, @Body() rawBody: unknown) {
+    const body = CompleteTaskBodySchema.parse(rawBody);
+    const result = await this.runtime.service.completeTask({
+      taskId: id,
+      agentId: body.agentId,
+      resolvedModel: body.resolvedModel,
+      evidence: body.evidence,
+    });
+
+    this.events.emitEvent({
+      type: "task.completed",
+      taskId: result.task.id,
+      agentId: body.agentId ?? result.task.assignee ?? "dashboard",
+      unlockedTaskIds: result.unlockedTaskIds,
+    });
+
+    for (const unlockedId of result.unlockedTaskIds) {
+      this.events.emitEvent({
+        type: "task.unlocked",
+        taskId: unlockedId,
+        unlockedBy: result.task.id,
+      });
+    }
+
+    return result;
+  }
+
+  @Post(":id/release-lock")
+  @HttpCode(HttpStatus.OK)
+  async releaseLock(@Param("id") id: string, @Body() rawBody: unknown) {
+    const body = ReleaseLockBodySchema.parse(rawBody ?? {});
+    const actorId = body.actorId ?? "dashboard";
+    const task = await this.runtime.releaseTaskLock(id, actorId);
+
+    this.events.emitEvent({
+      type: "lock.released",
+      taskId: task.id,
+      actorId,
+    });
+
+    return { task };
+  }
+}

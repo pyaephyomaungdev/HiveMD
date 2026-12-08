@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hivemd
+      POSTGRES_DB: hivemd
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run pnpm run setup -- --mode=postgres first}
+    volumes:
+      - hivemd_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hivemd -d hivemd"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  hivemd:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "4310:4310"
+    environment:
+      HIVEMARK_API_HOST: "0.0.0.0"
+      HIVEMARK_API_PORT: "4310"
+      AUTH_MODE: "token"
+      HIVEMARK_ADMIN_TOKEN: ${HIVEMARK_ADMIN_TOKEN:?Set a >=32 char HIVEMARK_ADMIN_TOKEN}
+      DATABASE_URL: "postgres://hivemd:${POSTGRES_PASSWORD}@postgres:5432/hivemd"
+      HIVEMARK_VAULT_PATH: "/data/vault"
+      HIVEMARK_CORS_ORIGINS: ${HIVEMARK_CORS_ORIGINS:-http://localhost:4310}
+    volumes:
+      - hivemd_vault_data:/data/vault
+
+volumes:
+  hivemd_pg_data:
+  hivemd_vault_data:

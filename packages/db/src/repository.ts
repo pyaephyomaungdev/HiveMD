@@ -1,0 +1,272 @@
+import type {
+  EdgeType,
+  EvidencePayload,
+  EvidenceRequirement,
+  NodeType,
+  SubgraphResult,
+  TaskComplexity,
+  TaskStatus,
+} from "@hivemark/core";
+
+export interface WorkspaceRecord {
+  id: string;
+  slug: string;
+  name: string;
+  vaultPath: string;
+  clerkOrgId: string | null;
+  createdAt: Date;
+}
+
+export interface NodeRecord {
+  id: string;
+  workspaceId: string;
+  slug: string;
+  relPath: string;
+  nodeType: NodeType;
+  title: string;
+  contentHash: string;
+  frontmatter: Record<string, unknown>;
+  wordCount: number;
+  mtimeMs: number;
+  updatedAt: Date;
+}
+
+export interface EdgeRecord {
+  id: string;
+  workspaceId: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  edgeType: EdgeType;
+  contextSnippet: string | null;
+}
+
+export interface TaskRecord {
+  id: string;
+  workspaceId: string;
+  nodeId: string;
+  title: string;
+  status: TaskStatus;
+  complexity: TaskComplexity;
+  preferredModel: string | null;
+  resolvedModel: string | null;
+  clusterSlug: string | null;
+  assignee: string | null;
+  claimedAt: Date | null;
+  leaseExpiresAt: Date | null;
+  evidenceRequired: EvidenceRequirement[];
+  evidence: EvidencePayload | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AgentLogRecord {
+  id: string;
+  workspaceId: string;
+  taskId: string | null;
+  agentId: string;
+  model: string | null;
+  action: string;
+  payload: Record<string, unknown>;
+  createdAt: Date;
+}
+
+export interface ModelCatalogRecord {
+  modelId: string;
+  provider: string;
+  displayName: string;
+  inputPricePerM: number;
+  outputPricePerM: number;
+  tier: TaskComplexity;
+  contextWindow: number;
+  capabilities: Record<string, unknown>;
+  syncedAt: Date;
+}
+
+export interface UpsertNodeInput {
+  workspaceId: string;
+  slug: string;
+  relPath: string;
+  nodeType: NodeType;
+  title: string;
+  contentHash: string;
+  frontmatter: Record<string, unknown>;
+  wordCount: number;
+  mtimeMs: number;
+}
+
+export interface SyncNodeEdgesInput {
+  workspaceId: string;
+  sourceNodeId: string;
+  edges: Array<{
+    targetSlug: string;
+    edgeType: EdgeType;
+    contextSnippet?: string | null;
+  }>;
+}
+
+export interface CreateTaskInput {
+  workspaceId: string;
+  id?: string;
+  nodeId: string;
+  title: string;
+  complexity: TaskComplexity;
+  preferredModel?: string | null;
+  clusterSlug?: string | null;
+  dependsOnTaskIds?: string[];
+  evidenceRequired?: EvidenceRequirement[];
+  status?: TaskStatus;
+}
+
+export interface UpsertTaskFromMarkdownInput {
+  workspaceId: string;
+  id: string;
+  nodeId: string;
+  title: string;
+  status: TaskStatus;
+  complexity: TaskComplexity;
+  preferredModel: string | null;
+  resolvedModel: string | null;
+  clusterSlug: string | null;
+  assignee: string | null;
+  dependsOnTaskIds: string[];
+  evidenceRequired: EvidenceRequirement[];
+}
+
+export interface ClaimNextTaskInput {
+  workspaceId: string;
+  agentId: string;
+  resolvedModel?: string | null;
+  allowedComplexities?: TaskComplexity[];
+  leaseTtlMinutes?: number;
+  clusterSlug?: string;
+}
+
+export interface HandoffTaskInput {
+  workspaceId: string;
+  taskId: string;
+  agentId: string;
+  nextComplexity?: TaskComplexity;
+  notes: string;
+  targetStatus?: Extract<TaskStatus, "ready" | "review">;
+}
+
+export interface CompleteTaskInput {
+  workspaceId: string;
+  taskId: string;
+  agentId: string;
+  resolvedModel?: string | null;
+  evidence: EvidencePayload;
+}
+
+export interface CompleteTaskResult {
+  task: TaskRecord;
+  unlockedTaskIds: string[];
+}
+
+export interface ListTasksFilter {
+  status?: TaskStatus;
+  complexity?: TaskComplexity;
+  clusterSlug?: string;
+  assignee?: string;
+}
+
+export type WorkspaceRole = "admin" | "agent" | "viewer";
+
+export interface WorkspaceTokenRecord {
+  id: string;
+  workspaceId: string;
+  name: string;
+  tokenPrefix: string;
+  role: WorkspaceRole;
+  createdBy: string;
+  expiresAt: Date | null;
+  revokedAt: Date | null;
+  lastUsedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface CreateWorkspaceTokenInput {
+  workspaceId: string;
+  name: string;
+  tokenPrefix: string;
+  tokenHash: string;
+  role: WorkspaceRole;
+  createdBy: string;
+  expiresAt?: Date | null;
+}
+
+export interface HivemarkRepository {
+  readonly dialect: "sqlite" | "postgres" | "d1";
+
+  close(): Promise<void>;
+
+  ensureWorkspace(input: {
+    slug: string;
+    name: string;
+    vaultPath: string;
+    clerkOrgId?: string | null;
+  }): Promise<WorkspaceRecord>;
+
+  getWorkspaceBySlug(slug: string): Promise<WorkspaceRecord | null>;
+
+  upsertNode(input: UpsertNodeInput): Promise<NodeRecord>;
+  getNodeBySlug(workspaceId: string, slug: string): Promise<NodeRecord | null>;
+  getNodeByRelPath(workspaceId: string, relPath: string): Promise<NodeRecord | null>;
+  listNodes(workspaceId: string): Promise<NodeRecord[]>;
+  deleteNodeByRelPath(workspaceId: string, relPath: string): Promise<void>;
+
+  replaceNodeEdges(input: SyncNodeEdgesInput): Promise<EdgeRecord[]>;
+  listEdges(workspaceId: string): Promise<EdgeRecord[]>;
+  getSubgraph(
+    workspaceId: string,
+    rootSlug: string,
+    depth?: 1 | 2,
+    maxNodes?: number
+  ): Promise<SubgraphResult>;
+
+  nextTaskId(workspaceId: string): Promise<string>;
+  createTask(input: CreateTaskInput): Promise<TaskRecord>;
+  upsertTaskFromMarkdown(input: UpsertTaskFromMarkdownInput): Promise<TaskRecord>;
+  getTask(workspaceId: string, taskId: string): Promise<TaskRecord | null>;
+  listTasks(workspaceId: string, filter?: ListTasksFilter): Promise<TaskRecord[]>;
+  getTaskDependencies(workspaceId: string, taskId: string): Promise<string[]>;
+
+  claimNextTask(input: ClaimNextTaskInput): Promise<TaskRecord | null>;
+  updateTaskResolvedModel(
+    workspaceId: string,
+    taskId: string,
+    resolvedModel: string | null
+  ): Promise<void>;
+  handoffTask(input: HandoffTaskInput): Promise<TaskRecord>;
+  completeTask(input: CompleteTaskInput): Promise<CompleteTaskResult>;
+  releaseLock(workspaceId: string, taskId: string, actorId: string): Promise<TaskRecord>;
+  reapExpiredLocks(workspaceId: string, now?: Date): Promise<string[]>;
+
+  appendLog(input: {
+    workspaceId: string;
+    taskId?: string | null;
+    agentId: string;
+    model?: string | null;
+    action: string;
+    payload?: Record<string, unknown>;
+  }): Promise<AgentLogRecord>;
+
+  listLogs(
+    workspaceId: string,
+    options?: { taskId?: string; agentId?: string; limit?: number }
+  ): Promise<AgentLogRecord[]>;
+
+  upsertModelCatalog(models: Omit<ModelCatalogRecord, "syncedAt">[]): Promise<void>;
+  listModelCatalog(): Promise<ModelCatalogRecord[]>;
+
+  createWorkspaceToken(
+    input: CreateWorkspaceTokenInput
+  ): Promise<WorkspaceTokenRecord>;
+  verifyWorkspaceTokenHash(
+    tokenHash: string,
+    now?: Date
+  ): Promise<{ token: WorkspaceTokenRecord; workspaceId: string } | null>;
+  listWorkspaceTokens(workspaceId: string): Promise<WorkspaceTokenRecord[]>;
+  revokeWorkspaceToken(workspaceId: string, tokenId: string): Promise<boolean>;
+}

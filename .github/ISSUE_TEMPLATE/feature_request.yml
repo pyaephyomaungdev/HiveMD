@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest an improvement for HiveMD
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: What capability would you like to add to HiveMD?
+    validations:
+      required: true
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Use Case
+      description: How does this help multi-agent teams or the built-in Markdown vault?

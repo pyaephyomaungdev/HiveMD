@@ -1,0 +1,8 @@
+version: 1
+lease_ttl_minutes: 30
+default_evidence:
+  - git_commit
+  - test_output
+model_tiers:
+  low_max_input_per_m: 1.0
+  medium_max_input_per_m: 5.0

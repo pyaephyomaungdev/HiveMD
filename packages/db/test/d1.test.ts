@@ -1,0 +1,196 @@
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it, vi } from "vitest";
+import {
+  D1HivemarkRepository,
+  HttpD1RestExecutor,
+  WorkerD1BindingExecutor,
+  parseD1ConnectionConfig,
+  sanitizeLogPayload,
+  validateCloudflareResourceId,
+  type D1DatabaseLike,
+  type D1PreparedStatementLike,
+} from "../src/index.js";
+
+function createSqliteBackedD1Mock(): D1DatabaseLike {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON;");
+
+  const wrap = (sql: string, params: unknown[] = []): D1PreparedStatementLike => ({
+    bind: (...values: unknown[]) => wrap(sql, values),
+    all: async <T = Record<string, unknown>>() => {
+      const normalized = sql.trim();
+      const stmt = db.prepare(normalized);
+      if (
+        /^SELECT\b/i.test(normalized) ||
+        /\bRETURNING\b/i.test(normalized)
+      ) {
+        return { results: stmt.all(...(params as [])) as T[], meta: { changes: 0 } };
+      }
+      const res = stmt.run(...(params as []));
+      return { results: [] as T[], meta: { changes: Number(res.changes) } };
+    },
+    first: async <T = Record<string, unknown>>() => {
+      const row = db.prepare(sql).get(...(params as [])) as T | undefined;
+      return row ?? null;
+    },
+    run: async () => {
+      const res = db.prepare(sql).run(...(params as []));
+      return { success: true, meta: { changes: Number(res.changes) } };
+    },
+  });
+
+  return {
+    prepare: (query: string) => wrap(query),
+    batch: async <T = unknown>(statements: D1PreparedStatementLike[]) => {
+      const results: Array<{ results?: T[]; meta?: { changes?: number } }> = [];
+      for (const s of statements) {
+        results.push(await s.all<T>());
+      }
+      return results;
+    },
+  };
+}
+
+describe("Cloudflare D1 adapter & security", () => {
+  it("supports atomic claimNextTask, dependency unlock, and token lifecycle", async () => {
+    const mockD1 = createSqliteBackedD1Mock();
+    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(mockD1));
+    await repo.initialize();
+
+    const ws = await repo.ensureWorkspace({
+      slug: "team",
+      name: "Team Vault",
+      vaultPath: "cloudflare-d1://vault",
+    });
+
+    const node1 = await repo.upsertNode({
+      workspaceId: ws.id,
+      slug: "task-001",
+      relPath: "tasks/TASK-001.md",
+      nodeType: "task",
+      title: "First Task",
+      contentHash: "h1",
+      frontmatter: {},
+      wordCount: 10,
+      mtimeMs: Date.now(),
+    });
+    const node2 = await repo.upsertNode({
+      workspaceId: ws.id,
+      slug: "task-002",
+      relPath: "tasks/TASK-002.md",
+      nodeType: "task",
+      title: "Dependent Task",
+      contentHash: "h2",
+      frontmatter: {},
+      wordCount: 10,
+      mtimeMs: Date.now(),
+    });
+
+    await repo.createTask({
+      workspaceId: ws.id,
+      id: "TASK-001",
+      nodeId: node1.id,
+      title: "First Task",
+      complexity: "low",
+    });
+    const t2 = await repo.createTask({
+      workspaceId: ws.id,
+      id: "TASK-002",
+      nodeId: node2.id,
+      title: "Dependent Task",
+      complexity: "low",
+      dependsOnTaskIds: ["TASK-001"],
+    });
+    expect(t2.status).toBe("backlog");
+
+    // Concurrent claims: only 1st succeeds for TASK-001
+    const [claim1, claim2] = await Promise.all([
+      repo.claimNextTask({
+        workspaceId: ws.id,
+        agentId: "agent-a",
+        allowedComplexities: ["low"],
+      }),
+      repo.claimNextTask({
+        workspaceId: ws.id,
+        agentId: "agent-b",
+        allowedComplexities: ["low"],
+      }),
+    ]);
+    const successfulClaims = [claim1, claim2].filter(Boolean);
+    expect(successfulClaims).toHaveLength(1);
+    expect(successfulClaims[0]!.id).toBe("TASK-001");
+
+    const completed = await repo.completeTask({
+      workspaceId: ws.id,
+      taskId: "TASK-001",
+      agentId: "agent-a",
+      evidence: {
+        git_commit: { commitSha: "abcdef1" },
+        test_output: { command: "pnpm test", exitCode: 0, summary: "all pass" },
+      },
+    });
+    expect(completed.unlockedTaskIds).toEqual(["TASK-002"]);
+
+    // Token creation, verification, revocation, and expiry
+    const token = await repo.createWorkspaceToken({
+      workspaceId: ws.id,
+      name: "ci-agent",
+      tokenPrefix: "hmd_agent_abc",
+      tokenHash: "hash_123",
+      role: "agent",
+      createdBy: "admin",
+    });
+    expect((await repo.verifyWorkspaceTokenHash("hash_123"))?.token.id).toBe(
+      token.id
+    );
+    expect(await repo.revokeWorkspaceToken(ws.id, token.id)).toBe(true);
+    expect(await repo.verifyWorkspaceTokenHash("hash_123")).toBeNull();
+  });
+
+  it("validates Cloudflare resource IDs against SSRF path injection", () => {
+    expect(() =>
+      validateCloudflareResourceId("../evil/path", "accountId")
+    ).toThrow();
+    expect(() =>
+      validateCloudflareResourceId("0123456789abcdef0123456789abcdef", "databaseId")
+    ).not.toThrow();
+
+    const parsed = parseD1ConnectionConfig(
+      "d1://0123456789abcdef0123456789abcdef:secret-token@fedcba9876543210fedcba9876543210"
+    );
+    expect(parsed?.accountId).toBe("0123456789abcdef0123456789abcdef");
+    expect(parsed?.apiToken).toBe("secret-token");
+  });
+
+  it("retries transient 503 on HttpD1RestExecutor SELECT queries and scrubs logs", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            result: [{ success: true, results: [{ ok: 1 }], meta: { changes: 0 } }],
+          }),
+          { status: 200 }
+        )
+      );
+
+    const exec = new HttpD1RestExecutor({
+      accountId: "0123456789abcdef0123456789abcdef",
+      databaseId: "fedcba9876543210fedcba9876543210",
+      apiToken: "cf_token",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    const rows = await exec.query<{ ok: number }>("SELECT 1 AS ok");
+    expect(rows).toEqual([{ ok: 1 }]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const scrubbed = sanitizeLogPayload({
+      authorization: "Bearer super_secret_token_12345",
+      nested: { note: "used hmd_agent_abcdefghijklmnop" },
+    });
+    expect(scrubbed.authorization).toBe("[REDACTED]");
+    expect((scrubbed.nested as { note: string }).note).toContain("[REDACTED]");
+  });
+});

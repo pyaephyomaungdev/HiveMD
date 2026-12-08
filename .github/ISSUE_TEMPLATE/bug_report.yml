@@ -1,0 +1,24 @@
+name: Bug Report
+description: Report a bug in HiveMD (Web Dashboard, Vault, API, or MCP Server)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Commands, MCP tool call, or UI steps to reproduce.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "macOS / Node v22.5+ / SQLite WAL or PostgreSQL"

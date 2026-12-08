@@ -1,0 +1,443 @@
+@import "tailwindcss";
+
+@theme {
+  --color-hm-canvas: #F8F7F4;
+  --color-hm-surface: #FFFFFF;
+  --color-hm-subtle: #F1EFEA;
+  --color-hm-subtle-hover: #E7E3DB;
+  --color-hm-border: #E4E1DA;
+  --color-hm-border-strong: #CCC7BC;
+  --color-hm-ink: #171614;
+  --color-hm-ink-muted: #5A5751;
+  --color-hm-accent: #0F6B54;
+  --color-hm-accent-hover: #0B5542;
+  --color-hm-accent-tint: #E9F5F1;
+  --color-hm-accent-border: #BCE3D7;
+  --color-hm-amber: #B45309;
+  --color-hm-amber-tint: #FEF3C7;
+  --color-hm-amber-ink: #92400E;
+  --color-hm-amber-border: #FCD34D;
+  --color-hm-crimson: #B91C1C;
+  --color-hm-crimson-hover: #991B1B;
+  --color-hm-crimson-tint: #FEE2E2;
+  --color-hm-crimson-ink: #991B1B;
+  --color-hm-crimson-border: #FECACA;
+  --color-hm-cobalt: #1D4ED8;
+  --color-hm-cobalt-tint: #EFF6FF;
+  --color-hm-cobalt-ink: #1E40AF;
+  --color-hm-cobalt-border: #BFDBFE;
+
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Myanmar", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --hm-canvas: #F8F7F4;
+  --hm-surface: #FFFFFF;
+  --hm-subtle: #F1EFEA;
+  --hm-border: #E4E1DA;
+  --hm-border-strong: #CCC7BC;
+  --hm-ink: #171614;
+  --hm-ink-muted: #5A5751;
+  --hm-accent: #0F6B54;
+  --hm-accent-tint: #E9F5F1;
+  --hm-amber: #B45309;
+  --hm-amber-tint: #FEF3C7;
+  --hm-crimson: #B91C1C;
+  --hm-crimson-tint: #FEE2E2;
+  --hm-cobalt: #1D4ED8;
+  --hm-cobalt-tint: #EFF6FF;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  background-color: var(--hm-canvas);
+  color: var(--hm-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: var(--hm-accent-tint);
+  color: var(--hm-ink);
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--hm-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--hm-accent);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars matching Warm Paper Blackboard palette */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--hm-border-strong);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--hm-ink-muted);
+}
+
+@keyframes hm-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hm-menu-surface {
+  animation: hm-menu-in 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Native <dialog> scroll containment & backdrop rules (modern-web-guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  border: 1px solid var(--hm-border);
+  border-radius: 10px;
+  background-color: var(--hm-surface);
+  color: var(--hm-ink);
+  box-shadow: 0 18px 40px -16px rgba(23, 22, 20, 0.16);
+  padding: 0;
+  max-width: min(92vw, 560px);
+  max-height: min(85dvh, 680px);
+  width: 100%;
+  overflow: hidden;
+}
+
+dialog::backdrop {
+  background-color: rgba(23, 22, 20, 0.32);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Container queries for task cards and inspector */
+.hm-task-card-wrap {
+  container-type: inline-size;
+}
+
+.hm-inspector-wrap {
+  container-type: inline-size;
+}
+
+/* Markdown prose inside inspector & reader */
+.hm-markdown {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--hm-ink);
+  word-break: break-word;
+}
+
+.hm-markdown h1,
+.hm-markdown h2,
+.hm-markdown h3 {
+  font-weight: 600;
+  color: var(--hm-ink);
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  line-height: 1.3;
+}
+
+.hm-markdown h2 {
+  font-size: 14px;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--hm-border);
+}
+
+.hm-markdown p {
+  margin-bottom: 0.65rem;
+}
+
+.hm-markdown ul,
+.hm-markdown ol {
+  padding-left: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.hm-markdown ul {
+  list-style-type: disc;
+}
+
+.hm-markdown code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background-color: var(--hm-subtle);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+
+.hm-markdown pre {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background-color: var(--hm-subtle);
+  border: 1px solid var(--hm-border);
+  padding: 0.75rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin-bottom: 0.75rem;
+}
+
+.hm-markdown pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.hm-markdown a.hm-wikilink {
+  color: var(--hm-cobalt);
+  background-color: var(--hm-cobalt-tint);
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.hm-markdown a.hm-wikilink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hm-markdown blockquote {
+  border-left: 3px solid var(--hm-border-strong);
+  padding: 0.25rem 0 0.25rem 0.85rem;
+  color: var(--hm-ink-muted);
+  margin: 0.75rem 0;
+}
+
+.hm-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85rem 0;
+  font-size: 13px;
+}
+
+.hm-markdown th,
+.hm-markdown td {
+  border: 1px solid var(--hm-border);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+
+.hm-markdown th {
+  background-color: var(--hm-subtle);
+  font-weight: 600;
+}
+
+.hm-markdown .hm-callout {
+  margin: 0.85rem 0;
+  border: 1px solid var(--hm-cobalt-border);
+  border-radius: 6px;
+  background-color: var(--hm-cobalt-tint);
+  padding: 0.65rem 0.85rem;
+}
+
+.hm-markdown .hm-callout-tip {
+  border-color: var(--hm-accent-border);
+  background-color: var(--hm-accent-tint);
+}
+
+.hm-markdown .hm-callout-warning,
+.hm-markdown .hm-callout-important {
+  border-color: var(--hm-amber-border);
+  background-color: var(--hm-amber-tint);
+}
+
+.hm-markdown .hm-callout-caution {
+  border-color: var(--hm-crimson-border);
+  background-color: var(--hm-crimson-tint);
+}
+
+.hm-markdown .hm-callout-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.25rem;
+  color: var(--hm-ink);
+}
+
+.hm-markdown input.hm-task-checkbox {
+  margin-right: 0.45rem;
+  accent-color: var(--hm-accent);
+  cursor: pointer;
+}
+
+.hm-markdown img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  border: 1px solid var(--hm-border);
+  margin: 0.75rem 0;
+}
+
+/* Syntax-highlighted Markdown editor overlay */
+.hm-md-layer {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  tab-size: 2;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.hm-hl-fm {
+  color: var(--hm-ink-muted);
+}
+
+.hm-hl-h {
+  color: var(--hm-ink);
+  font-weight: 700;
+}
+
+.hm-hl-wikilink {
+  color: var(--hm-cobalt);
+}
+
+.hm-hl-img {
+  color: var(--hm-accent);
+}
+
+.hm-hl-code {
+  color: var(--hm-accent);
+  background-color: var(--hm-subtle);
+  border-radius: 3px;
+}
+
+.hm-hl-bold {
+  font-weight: 700;
+  color: var(--hm-ink);
+}
+
+.hm-hl-italic {
+  font-style: italic;
+}
+
+.hm-hl-check {
+  color: var(--hm-accent);
+  font-weight: 600;
+}
+
+.hm-hl-callout {
+  color: var(--hm-amber);
+  font-weight: 600;
+}
+
+/* Subtle landing animations */
+@keyframes hm-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hm-hero-enter {
+  animation: hm-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hm-pulse-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.hm-pulse-line {
+  stroke-dasharray: 4 4;
+  animation: hm-pulse-dash 2.8s linear infinite;
+}
+
+/* Wikilink threading transition (DESIGN.md Originality Signature) */
+.hm-card-recede {
+  transition:
+    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Native <details> FAQ disclosure (modern-web-guidance accordion + motion) */
+.hm-faq-details summary {
+  list-style: none;
+}
+
+.hm-faq-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.hm-faq-details .hm-faq-chevron {
+  transform: rotate(-90deg);
+}
+
+.hm-faq-details[open] .hm-faq-chevron {
+  transform: rotate(0deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hm-faq-details .hm-faq-chevron {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .hm-faq-details::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+    transition:
+      block-size 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      content-visibility 220ms allow-discrete;
+  }
+
+  .hm-faq-details:not([open])::details-content {
+    block-size: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .hm-hero-enter,
+  .hm-pulse-line,
+  .hm-menu-surface,
+  .hm-card-recede,
+  .hm-faq-details .hm-faq-chevron {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
