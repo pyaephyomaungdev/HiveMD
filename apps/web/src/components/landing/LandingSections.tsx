@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  Coffee,
   Copy,
   HardDrive,
   Heart,
@@ -631,7 +632,8 @@ export function LandingFooter({
             </div>
             <p className="mt-3 text-[13px] leading-[1.6] text-hm-ink-muted">
               Built-in Markdown vault and multi-agent MCP coordinator for
-              Antigravity, Claude Code, Cursor, and ZCode.
+              Antigravity, Claude Code, Cursor, ZCode, Codex, Gemini CLI, and
+              OpenCode.
             </p>
           </div>
 
@@ -712,35 +714,38 @@ export function LandingFooter({
               GitHub
             </a>
             <a
+              href="https://pyaephyomaung.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`block ${linkClass}`}
+            >
+              pyaephyomaung.dev
+            </a>
+          </nav>
+        </div>
+
+        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-hm-border pt-6 text-[12.5px] text-hm-ink-muted sm:flex-row sm:items-center">
+          <span>MIT License · © 2026 Pyae Phyo Maung</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
               href="https://github.com/sponsors/pyaephyomaungdev"
               target="_blank"
               rel="noopener noreferrer"
-              className={`inline-flex items-center gap-1.5 ${linkClass}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-hm-border bg-hm-surface px-3 py-1 text-[12px] font-medium text-hm-ink transition-colors hover:border-hm-border-strong hover:bg-hm-subtle"
             >
-              <Heart className="h-3.5 w-3.5" />
+              <Heart className="h-3.5 w-3.5 text-rose-500" />
               Sponsor
             </a>
             <a
               href="https://www.buymeacoffee.com/pyaephyomaa"
               target="_blank"
               rel="noopener noreferrer"
-              className={`block ${linkClass}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-hm-border bg-hm-surface px-3 py-1 text-[12px] font-medium text-hm-ink transition-colors hover:border-hm-border-strong hover:bg-hm-subtle"
             >
+              <Coffee className="h-3.5 w-3.5 text-amber-600" />
               Buy Me a Coffee
             </a>
-          </nav>
-        </div>
-
-        <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-hm-border pt-6 text-[12.5px] text-hm-ink-muted sm:flex-row sm:items-center">
-          <span>MIT License · © 2026 Pyae Phyo Maung</span>
-          <a
-            href="https://pyaephyomaung.dev"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={linkClass}
-          >
-            pyaephyomaung.dev
-          </a>
+          </div>
         </div>
       </div>
     </footer>
