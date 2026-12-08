@@ -4,8 +4,10 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -89,6 +91,17 @@ async function main() {
     const src = path.join(repoRoot, docFile);
     if (existsSync(src)) {
       copyFileSync(src, path.join(distDir, docFile));
+    }
+  }
+
+  const rootPkgPath = path.join(repoRoot, "package.json");
+  const distPkgPath = path.join(distDir, "package.json");
+  if (existsSync(rootPkgPath) && existsSync(distPkgPath)) {
+    const rootPkg = JSON.parse(readFileSync(rootPkgPath, "utf8"));
+    const distPkg = JSON.parse(readFileSync(distPkgPath, "utf8"));
+    if (typeof rootPkg.version === "string" && rootPkg.version.trim()) {
+      distPkg.version = rootPkg.version.trim();
+      writeFileSync(distPkgPath, `${JSON.stringify(distPkg, null, 2)}\n`, "utf8");
     }
   }
 

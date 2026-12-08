@@ -205,9 +205,10 @@ export function KanbanView({
                         }
                       >
                         <div
+                          onClick={() => onSelectTask(task)}
                           onMouseEnter={() => setHoveredCluster(task.clusterSlug)}
                           onMouseLeave={() => setHoveredCluster(null)}
-                          className={`group relative rounded-[8px] border bg-hm-surface p-3 transition-[border-color,opacity,transform] duration-150 overflow-hidden ${
+                          className={`group relative cursor-pointer rounded-[8px] border bg-hm-surface p-3 transition-[border-color,opacity,transform] duration-150 overflow-hidden ${
                             isSelected
                               ? "border-hm-accent ring-1 ring-inset ring-hm-accent"
                               : "border-hm-border hover:border-hm-border-strong"
@@ -216,7 +217,10 @@ export function KanbanView({
                           <div className="flex items-center justify-between gap-2 min-w-0">
                             <button
                               type="button"
-                              onClick={() => onSelectTask(task)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectTask(task);
+                              }}
                               className="min-w-0 truncate font-mono text-[11.5px] font-semibold text-hm-ink hover:text-hm-accent cursor-pointer"
                             >
                               {task.id}
@@ -243,18 +247,12 @@ export function KanbanView({
                             </div>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => onSelectTask(task)}
-                            className="mt-1.5 block w-full text-left cursor-pointer"
+                          <p
+                            className="mt-1.5 break-words line-clamp-3 text-[13px] font-medium leading-[1.4] text-hm-ink"
+                            title={task.title}
                           >
-                            <p
-                              className="break-words line-clamp-3 text-[13px] font-medium leading-[1.4] text-hm-ink"
-                              title={task.title}
-                            >
-                              {task.title}
-                            </p>
-                          </button>
+                            {task.title}
+                          </p>
 
                           <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
                             {task.clusterSlug && (

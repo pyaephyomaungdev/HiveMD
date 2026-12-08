@@ -217,4 +217,29 @@ describe("Hivemark Web App", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Tier 1 · Low")).toBeInTheDocument();
   });
+
+  it("opens the task inspector when clicking anywhere on a Kanban card", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    window.history.pushState({}, "", "/app");
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("TASK-042")).toBeInTheDocument();
+    });
+
+    const cardWrap = screen
+      .getByRole("button", { name: "TASK-042" })
+      .closest(".hm-task-card-wrap");
+    const clickableCard = cardWrap?.firstElementChild as HTMLElement | null;
+    expect(clickableCard).not.toBeNull();
+    fireEvent.click(clickableCard!);
+
+    await waitFor(() => {
+      expect(screen.getByText("Markdown Source")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Close task inspector" })
+      ).toBeInTheDocument();
+    });
+  });
 });

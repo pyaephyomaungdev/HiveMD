@@ -14,6 +14,7 @@ import {
 } from "./init-wizard.js";
 import { createHivemarkMcpServer } from "./mcp.js";
 import { HivemarkService } from "./service.js";
+import { resolveCurrentVersion } from "./version.js";
 import { startLocalWebServer } from "./web-server.js";
 
 type CliCommand =
@@ -269,7 +270,7 @@ async function main(): Promise<void> {
   }
 
   if (opts.command === "update") {
-    const currentVersion = process.env.npm_package_version ?? "0.1.0";
+    const currentVersion = resolveCurrentVersion();
     const info = await checkForUpdates({
       currentVersion,
       packageName: process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd",

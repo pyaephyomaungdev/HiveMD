@@ -28,6 +28,7 @@ import {
   type IdeTargetId,
 } from "./ide-connect.js";
 import type { HivemarkService } from "./service.js";
+import { resolveCurrentVersion } from "./version.js";
 
 const CreateTaskBodySchema = z.object({
   title: z.string().min(1),
@@ -217,7 +218,7 @@ export async function startLocalWebServer(
 ): Promise<{ server: Server; port: number; webDistDir: string | null }> {
   const { service, host, repoRoot } = options;
   const webDistDir = resolveWebDistDir();
-  const currentVersion = process.env.npm_package_version ?? "0.1.5";
+  const currentVersion = resolveCurrentVersion();
 
   const handler = async (
     req: IncomingMessage,
