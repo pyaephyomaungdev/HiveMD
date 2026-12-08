@@ -1,7 +1,6 @@
-import { ArrowRight, CheckCircle2, FileCode2, GitCommitHorizontal, Lock } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { AgentLogoInlineSvg, type AgentBrandId } from "@/components/ui/agent-logos";
-import { Badge } from "@/components/ui/badge";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
 import {
@@ -75,18 +74,9 @@ export function LandingPage({
   onOpenDocs,
   onOpenLegal,
 }: LandingPageProps) {
-  const [selectedHeroTask, setSelectedHeroTask] = useState<"TASK-040" | "TASK-042" | "TASK-043">("TASK-042");
-  const [hoveredHeroTask, setHoveredHeroTask] = useState<"TASK-040" | "TASK-042" | "TASK-043" | null>(null);
   const [activeTab, setActiveTab] = useState<EngineTab>("subgraph");
 
   const currentEngine = ENGINE_TABS[activeTab];
-  const focusedTask = hoveredHeroTask ?? selectedHeroTask;
-  const isLinkedPair = (taskId: "TASK-040" | "TASK-042" | "TASK-043") => {
-    if (focusedTask === "TASK-042" || focusedTask === "TASK-043") {
-      return taskId === "TASK-042" || taskId === "TASK-043";
-    }
-    return taskId === focusedTask;
-  };
 
   return (
     <div className="min-h-screen bg-hm-canvas pt-16 text-hm-ink">
@@ -130,164 +120,31 @@ export function LandingPage({
         </div>
       </header>
 
-      {/* Screen 1: Hero + Live HTML App Frame */}
-      <section className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-[1160px] items-center px-6 py-12 lg:py-16">
-        <div className="grid w-full items-center gap-12 lg:grid-cols-[1fr_1.22fr]">
-          <div className="hm-hero-enter min-w-0 space-y-6">
-            <h1 className="text-[clamp(2.25rem,4.1vw,3.35rem)] font-bold leading-[1.08] tracking-[-0.03em] text-hm-ink">
-              Built-in Markdown vault for every coding agent.
-            </h1>
-            <p className="max-w-[52ch] text-[16px] leading-[1.6] text-hm-ink-muted">
-              HiveMD gives Antigravity, Claude Code, Cursor, and ZCode a
-              self-contained local Markdown vault with split editor/preview,
-              backlinks, atomic task locks, and verified completion gates.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Button variant="primary" size="md" onClick={onOpenDashboard}>
-                Open Dashboard
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-              <a
-                href="#architecture"
-                className="inline-flex h-9 items-center rounded-[6px] border border-hm-border bg-hm-surface px-4 text-[13px] font-medium text-hm-ink hover:border-hm-border-strong hover:bg-hm-subtle"
-              >
-                View Architecture
-              </a>
-            </div>
-            <HeroExtras />
+      {/* Screen 1: Centered Hero */}
+      <section className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-[820px] flex-col items-center justify-center px-6 py-16 text-center">
+        <div className="hm-hero-enter w-full space-y-6">
+          <h1 className="text-balance text-[clamp(2.4rem,4.6vw,3.6rem)] font-bold leading-[1.08] tracking-[-0.03em] text-hm-ink">
+            Built-in Markdown vault for every coding agent.
+          </h1>
+          <p className="mx-auto max-w-[60ch] text-[16.5px] leading-[1.6] text-hm-ink-muted">
+            HiveMD gives Antigravity, Claude Code, Cursor, ZCode, Codex, Gemini
+            CLI, and OpenCode a self-contained local Markdown vault with split
+            editor/preview, backlinks, atomic task locks, and verified
+            completion gates.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <Button variant="primary" size="md" onClick={onOpenDashboard}>
+              Open Dashboard
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+            <a
+              href="#architecture"
+              className="inline-flex h-9 items-center rounded-[6px] border border-hm-border bg-hm-surface px-4 text-[13px] font-medium text-hm-ink hover:border-hm-border-strong hover:bg-hm-subtle"
+            >
+              View Architecture
+            </a>
           </div>
-
-          {/* Real Live HTML app-frame */}
-          <div
-            className="hm-hero-enter min-w-0 rounded-[10px] border border-hm-border bg-hm-surface overflow-hidden"
-            aria-label="Interactive HiveMD board preview"
-          >
-            <div className="flex items-center justify-between border-b border-hm-border bg-hm-subtle px-4 py-2.5">
-              <div className="flex items-center gap-2 text-[12px] font-medium text-hm-ink-muted">
-                <FileCode2 className="h-3.5 w-3.5 text-hm-accent" />
-                <span className="font-mono text-hm-ink">/my-project-vault</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] tabular-nums text-hm-amber-ink">
-                  lease 28m
-                </span>
-                <Badge tone="accent">SQLite WAL</Badge>
-              </div>
-            </div>
-
-            <div className="grid gap-3 p-4 sm:grid-cols-3">
-              {/* Ready */}
-              <div className="min-w-0 rounded-[8px] border border-hm-border bg-hm-canvas p-2.5">
-                <div className="mb-2 flex items-center justify-between text-[11.5px] font-semibold text-hm-ink-muted">
-                  <span>READY</span>
-                  <span className="font-mono tabular-nums">1</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedHeroTask("TASK-042")}
-                  onMouseEnter={() => setHoveredHeroTask("TASK-042")}
-                  onMouseLeave={() => setHoveredHeroTask(null)}
-                  className={`hm-card-recede w-full min-w-0 overflow-hidden rounded-[6px] border p-2.5 text-left cursor-pointer ${
-                    selectedHeroTask === "TASK-042"
-                      ? "border-hm-accent bg-hm-surface"
-                      : "border-hm-border bg-hm-surface hover:border-hm-border-strong"
-                  } ${isLinkedPair("TASK-042") ? "opacity-100" : "opacity-45"}`}
-                >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="font-mono text-[11px] font-semibold text-hm-ink">
-                      TASK-042
-                    </span>
-                    <Badge tone="accent">T1 Low</Badge>
-                  </div>
-                  <p className="mt-1.5 break-words text-[12.5px] font-medium leading-snug text-hm-ink">
-                    Move login validation messages to i18n JSON
-                  </p>
-                  <span className="mt-2 block max-w-full truncate rounded bg-hm-cobalt-tint px-1.5 py-0.5 font-mono text-[10.5px] text-hm-cobalt">
-                    [[module-auth]]
-                  </span>
-                </button>
-              </div>
-
-              {/* Backlog */}
-              <div className="min-w-0 rounded-[8px] border border-hm-border bg-hm-canvas p-2.5">
-                <div className="mb-2 flex items-center justify-between text-[11.5px] font-semibold text-hm-ink-muted">
-                  <span>BACKLOG</span>
-                  <span className="font-mono tabular-nums">1</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedHeroTask("TASK-043")}
-                  onMouseEnter={() => setHoveredHeroTask("TASK-043")}
-                  onMouseLeave={() => setHoveredHeroTask(null)}
-                  className={`hm-card-recede w-full min-w-0 overflow-hidden rounded-[6px] border p-2.5 text-left cursor-pointer ${
-                    selectedHeroTask === "TASK-043"
-                      ? "border-hm-accent bg-hm-surface"
-                      : "border-hm-border bg-hm-surface hover:border-hm-border-strong"
-                  } ${isLinkedPair("TASK-043") ? "opacity-100" : "opacity-45"}`}
-                >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="font-mono text-[11px] font-semibold text-hm-ink">
-                      TASK-043
-                    </span>
-                    <Lock className="h-3.5 w-3.5 shrink-0 text-hm-ink-muted" />
-                  </div>
-                  <p className="mt-1.5 break-words text-[12.5px] font-medium leading-snug text-hm-ink">
-                    Add E2E locale switch test for login
-                  </p>
-                  <span className="mt-2 block truncate font-mono text-[10.5px] text-hm-ink-muted">
-                    waits: [[TASK-042]]
-                  </span>
-                </button>
-              </div>
-
-              {/* Done */}
-              <div className="min-w-0 rounded-[8px] border border-hm-border bg-hm-canvas p-2.5">
-                <div className="mb-2 flex items-center justify-between text-[11.5px] font-semibold text-hm-ink-muted">
-                  <span>DONE</span>
-                  <span className="font-mono tabular-nums">1</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedHeroTask("TASK-040")}
-                  onMouseEnter={() => setHoveredHeroTask("TASK-040")}
-                  onMouseLeave={() => setHoveredHeroTask(null)}
-                  className={`hm-card-recede w-full min-w-0 overflow-hidden rounded-[6px] border p-2.5 text-left cursor-pointer ${
-                    selectedHeroTask === "TASK-040"
-                      ? "border-hm-accent bg-hm-surface"
-                      : "border-hm-border bg-hm-surface hover:border-hm-border-strong"
-                  } ${isLinkedPair("TASK-040") ? "opacity-100" : "opacity-45"}`}
-                >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="font-mono text-[11px] font-semibold text-hm-ink">
-                      TASK-040
-                    </span>
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-hm-accent" />
-                  </div>
-                  <p className="mt-1.5 break-words text-[12.5px] font-medium leading-snug text-hm-ink">
-                    Define canonical auth error keys
-                  </p>
-                  <div className="mt-2 flex min-w-0 items-center gap-1 font-mono text-[10px] text-hm-accent">
-                    <GitCommitHorizontal className="h-3 w-3 shrink-0" />
-                    <span className="truncate">a1b2c3d · 12 pass</span>
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            <div className="border-t border-hm-border bg-hm-subtle/60 px-4 py-2.5 text-[12px] text-hm-ink-muted flex items-center justify-between">
-              <span>
-                Thread:{" "}
-                <strong className="font-mono text-hm-ink">
-                  {focusedTask === "TASK-042" || focusedTask === "TASK-043"
-                    ? "[[TASK-042]] → [[TASK-043]]"
-                    : "[[TASK-040]]"}
-                </strong>
-              </span>
-              <span className="font-mono text-[11px]">
-                tasks/{selectedHeroTask}.md
-              </span>
-            </div>
-          </div>
+          <HeroExtras centered />
         </div>
       </section>
 

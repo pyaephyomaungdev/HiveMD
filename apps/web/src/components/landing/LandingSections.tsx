@@ -48,7 +48,7 @@ function SectionHeading({
 }
 
 /** Install command pill + "Works with" logo row shown under the hero CTA. */
-export function HeroExtras() {
+export function HeroExtras({ centered = false }: { centered?: boolean }) {
   const [copied, setCopied] = useState(false);
   const command = "npx -y hivemd@latest init";
 
@@ -59,7 +59,7 @@ export function HeroExtras() {
   };
 
   return (
-    <div className="space-y-5 pt-2">
+    <div className={`space-y-5 pt-2 ${centered ? "flex flex-col items-center" : ""}`}>
       <div className="inline-flex max-w-full items-center gap-3 rounded-[6px] border border-hm-border bg-hm-surface py-1.5 pl-3.5 pr-1.5">
         <span className="font-mono text-[12.5px] text-hm-ink-muted">$</span>
         <code className="truncate font-mono text-[12.5px] text-hm-ink">
@@ -80,7 +80,11 @@ export function HeroExtras() {
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+      <div
+        className={`flex flex-wrap items-center gap-x-5 gap-y-2.5 ${
+          centered ? "justify-center" : ""
+        }`}
+      >
         <span className="text-[12px] font-medium text-hm-ink-muted">
           Works with
         </span>

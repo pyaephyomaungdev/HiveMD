@@ -33,9 +33,9 @@ describe("Hivemark Web App", () => {
         name: /Built-in Markdown vault for every coding agent/i,
       })
     ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("Interactive HiveMD board preview")
-    ).toBeInTheDocument();
+    expect(screen.getByText("Codex")).toBeInTheDocument();
+    expect(screen.getByText("Gemini CLI")).toBeInTheDocument();
+    expect(screen.getByText("OpenCode")).toBeInTheDocument();
     expect(
       screen.getByLabelText("HiveMD multi-agent blackboard architecture diagram")
     ).toBeInTheDocument();
