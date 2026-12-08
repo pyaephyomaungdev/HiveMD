@@ -1,0 +1,290 @@
+<div align="center">
+  <img src="apps/web/public/favicon.svg" width="84" height="84" alt="HiveMD Logo" />
+  <h1>HiveMD</h1>
+  <p><strong>Built-in Markdown vault &amp; multi-agent MCP coordinator for coding teams.</strong></p>
+  <p>Coordinate <strong>Antigravity</strong>, <strong>Claude Code</strong>, <strong>Cursor</strong>, and <strong>ZCode</strong> inside a single local-first Markdown workspace — featuring an Obsidian-grade Vault, Kanban Board, <code>[[wikilink]]</code> Graph, Atomic Task Locking, Model Auto-Tiering, and an Evidence Gate.</p>
+
+  <p>
+    <a href="#quickstart">Quickstart</a>
+    ·
+    <a href="#why-hivemd">Why HiveMD?</a>
+    ·
+    <a href="#architecture">Architecture</a>
+    ·
+    <a href="#mcp-server">MCP Server</a>
+    ·
+    <a href="#updates">Updates (OTA)</a>
+    ·
+    <a href="#security">Security</a>
+    ·
+    <a href="#support">Support</a>
+  </p>
+
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0F6B54?style=for-the-badge" alt="License: MIT" /></a>
+    <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D22.5.0-171614?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js >= 22.5.0" /></a>
+    <a href="https://pnpm.io/"><img src="https://img.shields.io/badge/pnpm-10.12-F69220?style=for-the-badge&logo=pnpm&logoColor=white" alt="pnpm 10" /></a>
+    <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.9-1D4ED8?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" /></a>
+    <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Stdio%20%2B%20Streamable%20HTTP-0F6B54?style=for-the-badge" alt="MCP Stdio + Streamable HTTP" /></a>
+  </p>
+
+  <p>
+    <a href="https://github.com/sponsors/pyaephyomaungdev" target="_blank" rel="noopener noreferrer">
+      <img src="https://img.shields.io/badge/Sponsor_on_GitHub-ea4aaa?style=for-the-badge&logo=github-sponsors&logoColor=white" alt="GitHub Sponsors" />
+    </a>
+    &nbsp;
+    <a href="https://www.buymeacoffee.com/pyaephyomaa" target="_blank" rel="noopener noreferrer">
+      <img src="https://img.shields.io/badge/Buy_Me_A_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me A Coffee" />
+    </a>
+  </p>
+</div>
+
+<p align="center">
+  <img src="apps/web/public/og-image.svg" alt="HiveMD built-in Markdown vault and multi-agent MCP coordinator" width="100%" />
+</p>
+
+---
+
+## <a id="quickstart"></a>Quickstart
+
+### 1. Personal Use (Default — Zero Config, Offline SQLite WAL)
+
+**No Cloudflare account, no Postgres, no `.env`, and no login required.** Install and connect MCP in 30 seconds:
+
+```bash
+git clone https://github.com/pyaephyomaungdev/HiveMD.git
+cd HiveMD
+pnpm install && pnpm build
+
+# Option A: Interactive Setup Wizard (Personal / Team Lane + IDE Multi-Select)
+pnpm run setup
+
+# Option B: Initialize a personal vault & auto-connect detected IDEs directly
+pnpm run connect -- --vault ./my-vault
+
+# Option C: Launch the full Local Web Dashboard + API + /api/mcp
+pnpm run dev
+pnpm run open   # opens http://hivemd.localhost:4310 in your browser
+```
+
+- **Clean Default Vault (0 Sample Tasks):** Fresh setups start clean at `./.hivemd/vault` (no pre-filled demo tasks). `hivemd init` also generates `.hivemark/config.yaml` and `.hivemark/.gitignore` so local SQLite WAL files stay out of Git.
+- **Local Web Dashboard, Docs & Trust Pages:** `http://hivemd.localhost:5173` (or `http://localhost:5173`) — `/` Overview, `/app` Workspace, `/docs` Interactive Docs, `/security`, `/privacy`, `/terms`
+- **Local SQLite WAL Database:** Automatically created at `<vault>/.hivemark/hivemark.db` (`BEGIN IMMEDIATE` atomic task locking)
+- **1-Click IDE Auto-Connect (`hivemd connect`):** Detects **Antigravity**, **Claude Code**, **Cursor**, and **ZCode**, backs up existing MCP configs (`.bak`), and merges `mcpServers.hivemd` safely (also available inside **Dashboard → MCP & Keys**). Or paste manually:
+
+```json
+{
+  "mcpServers": {
+    "hivemd": {
+      "command": "npx",
+      "args": ["-y", "hivemd", "--vault", "/path/to/your-vault"]
+    }
+  }
+}
+```
+
+Or connect via local Streamable HTTP (`http://127.0.0.1:4310/api/mcp` when running `pnpm run dev`, or standalone `node packages/mcp-server/dist/cli.js --http --port 4315 --vault ./my-vault`).
+
+---
+
+### 2. Team Mode (Opt-In — Free Cloudflare D1 or Self-Hosted Postgres)
+
+Only needed when sharing a workspace across multiple teammates or remote machines. Pick any option below (or run `pnpm run setup` for the interactive wizard):
+
+<p>
+  <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/pyaephyomaungdev/HiveMD" target="_blank" rel="noopener noreferrer">
+    <img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" />
+  </a>
+</p>
+
+| Mode | Cost | Vault `.md` Storage | Database & Atomic Locks | Setup Command |
+| :--- | :--- | :--- | :--- | :--- |
+| **Personal Local** *(Default)* | **\$0** | Local filesystem | Built-in `node:sqlite` WAL | `pnpm run setup:personal` |
+| **Cloudflare Free Stack** | **\$0/mo** | Cloudflare D1 + R2 *(or D1 fallback)* | Cloudflare D1 (`UPDATE ... RETURNING`) | `pnpm run setup:cloudflare` |
+| **Git Vault + Remote D1** | **\$0/mo** | Git-synced local folders | Remote Cloudflare D1 (`d1://...`) | `pnpm run setup -- --mode=d1-local` |
+| **Self-Hosted Docker** | Server | Docker volume | PostgreSQL 16 (`FOR UPDATE SKIP LOCKED`) | `pnpm run setup -- --mode=postgres && docker compose up -d` |
+
+See **[`docs/TEAM-SETUP.md`](docs/TEAM-SETUP.md)** for step-by-step Cloudflare D1, scoped token (`admin` / `agent` / `viewer`), Docker, and remote IDE `/api/mcp` instructions.
+
+---
+
+## <a id="why-hivemd"></a>Why HiveMD?
+
+| Capability | Ad-hoc Agent Prompts | External Obsidian + Manual Sync | HiveMD (Open Source) |
+| :--- | :--- | :--- | :--- |
+| **Markdown Vault UX** | Plain files, no graph or preview | Requires external desktop app | **Built-in multi-tab Vault, split preview, YAML properties, `⌘K`, Outline, Local Graph** |
+| **Multi-Agent Concurrency** | Agents overwrite the same task | No atomic lock coordination | **SQLite WAL `BEGIN IMMEDIATE` & Postgres `FOR UPDATE SKIP LOCKED`** |
+| **Context Efficiency** | Full-repo scans burn tokens | Manual copy-paste of notes | **1-hop / 2-hop `[[wikilink]]` subgraph context (`get_graph_context`)** |
+| **Model Cost Routing** | Hardcoded expensive models | Manual switching per IDE | **Zero-config 24h catalog sync across Tier 1 / 2 / 3 & 4 providers** |
+| **Completion Integrity** | Agents self-report "done" | Trust-based checklists | **Evidence Gate verifies real `git` SHA & passing test summaries** |
+
+---
+
+## Core Features
+
+- **Built-In Obsidian-Grade Markdown Vault:** Multi-tab editor with preserved unsaved drafts, syntax-highlighted editor + line numbers, live split preview, collapsible YAML Properties card, Obsidian callouts (`> [!NOTE]`, `[!TIP]`, `[!WARNING]`, `[!CAUTION]`), interactive `- [ ]` checklists, `[[wikilink]]` autocomplete, `⌘K` Quick Switcher, full-text content search, drag-and-drop folder moves, rename with automatic `[[wikilink]]` refactoring, image paste/upload (`assets/`), debounced auto-save, resizable panes, Outline TOC, and 1-hop Local Graph.
+- **Zero-Config Local Database (`node:sqlite` WAL):** Uses Node's built-in `node:sqlite` (`DatabaseSync`) stored at `<vault>/.hivemark/hivemark.db`. Zero Docker or native C++ compilation needed.
+- **Opt-In Team Sync (Cloudflare D1 / PostgreSQL + Scoped Tokens):** Deploy 100% free on **Cloudflare Workers + D1** (`apps/worker`), connect Git-backed local vaults to remote D1 (`DATABASE_URL=d1://...`), or self-host with PostgreSQL + Docker (`docker-compose.yml`), protected by SHA-256 hashed scoped tokens (`admin` / `agent` / `viewer`), `HttpOnly; SameSite=Strict` session cookies, or optional Clerk / Cloudflare Access JWTs.
+- **Hardened Security Boundaries:** Verified against [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) — DNS-rebinding `Host` guards, fail-closed remote startup checks, binary image magic-byte verification, RBAC evidence-gate protection, sliding-window rate limiting, and audit log secret redaction.
+- **Zero-Config Model Auto-Tiering:** Syncs OpenRouter / LiteLLM pricing (with bundled offline fallback) into **Tier 1 Low** (`<$1/1M`), **Tier 2 Medium** (`$1–$5/1M`), and **Tier 3 High** (`>$5/1M`) across Google, Anthropic, xAI, and Z.AI.
+- **Evidence Gate + Auto-Unlock:** `complete_task` verifies Git commit SHAs via `git rev-parse --verify` and blocks placeholder test summaries before writing `## Evidence` and promoting dependent `backlog` tasks to `ready`.
+- **Safe Task Deletion & OTA Updates:** Delete tasks directly from the Dashboard Task Inspector (with active-claim warnings and soft-delete backup to `.hivemark/trash/`), and stay current with built-in `/api/system/version` update notifications and `hivemd update`.
+
+---
+
+## <a id="architecture"></a>Architecture
+
+```mermaid
+flowchart LR
+  A1["Antigravity (google/gemini)"] -->|MCP| M["HiveMD MCP + Service"]
+  A2["Claude Code (anthropic/claude)"] -->|MCP| M
+  A3["Cursor (xai/grok)"] -->|MCP| M
+  A4["ZCode (zai/glm)"] -->|MCP| M
+
+  M -->|Read & Write| V["Built-in Vault (.md)"]
+  M -->|Atomic Lock + Graph| DB["SQLite WAL / Cloudflare D1 / PostgreSQL"]
+  M -->|WebSocket + REST| UI["Web Dashboard (Vault · Board · Graph)"]
+```
+
+### Monorepo Layout
+
+```text
+HiveMD/
+├── apps/
+│   ├── web/                  # React 19 + Vite 8.4 + Tailwind v4 + shadcn/ui ScrollArea
+│   ├── api/                  # NestJS REST + Socket.IO + /api/mcp Streamable HTTP + RBAC
+│   └── worker/               # Cloudflare Worker (D1 + R2 + Static Assets + Remote /api/mcp)
+├── packages/
+│   ├── core/                 # Wikilink parser, YAML codec, Auto-Tiering & Evidence Gate
+│   ├── db/                   # Hybrid SQLite WAL + Cloudflare D1 + PostgreSQL repositories
+│   └── mcp-server/           # 11-tool MCP Server (hivemd CLI, stdio + HTTP) & chokidar sync
+├── migrations/               # Cloudflare D1 SQL migrations
+├── docs/                     # TEAM-SETUP.md & SECURITY-AUDIT.md
+├── scripts/
+│   ├── setup.mjs             # Interactive Triple One-Click Setup Wizard
+│   └── hivemark-loop.sh      # Unattended CLI batch worker loop
+├── .github/                  # Funding, PR template, and issue templates
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+└── LICENSE
+```
+
+---
+
+## <a id="mcp-server"></a>MCP Server Reference
+
+HiveMD exposes **11 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over both **Stdio** and **Streamable HTTP**.
+
+| Kind | Name | Purpose |
+| :--- | :--- | :--- |
+| Tool | `claim_next_task` | Atomically claim the highest-priority `ready` task matching model tier & optional cluster |
+| Tool | `list_tasks` | List tasks (after reaping expired 30-min leases) filtered by status, tier, cluster, or assignee |
+| Tool | `get_graph_context` | Fetch 1-hop or 2-hop `[[wikilink]]` cluster, dependencies, and architecture notes |
+| Tool | `create_task` | Create a new `tasks/TASK-xxx.md` card and sync graph edges |
+| Tool | `handoff_task` | Release lock, append handoff notes, and optionally adjust complexity tier |
+| Tool | `release_task_lock` | Release an active lock back to `ready` and clear Markdown assignee |
+| Tool | `complete_task` | Verify Git commit + test output via Evidence Gate, fill `## Evidence`, and unlock dependents |
+| Tool | `list_vault_tree` | List folders and `.md` notes inside the built-in vault |
+| Tool | `search_vault_notes` | Full-text search across all Markdown note contents, titles, and paths |
+| Tool | `read_vault_note` | Read any note by relative path or slug |
+| Tool | `write_vault_note` | Write docs under `knowledge/` or `clusters/` (direct writes to `tasks/` are blocked) |
+| Resource | `hivemark://board/summary` | Live task counts and board snapshot |
+| Resource | `hivemark://models/catalog` | Synced model pricing and Tier 1/2/3 classifications |
+| Resource | `hivemark://vault/note/{slug}` | Dynamic resource template to read any vault note by slug |
+| Prompt | `next-task` | Guided `/next` workflow prompt for IDE agents |
+
+### Environment Variables
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `HIVEMARK_VAULT_PATH` | `./.hivemd/vault` | Root directory of the Markdown vault |
+| `HIVEMARK_REPO_ROOT` | `HIVEMARK_VAULT_PATH` | Git repository root used by the Evidence Gate |
+| `HIVEMARK_API_PORT` | `4310` | NestJS API / WebSocket / `/api/mcp` port (also accepts `PORT` or `HIVEMARK_PORT`) |
+| `HIVEMARK_API_HOST` | `127.0.0.1` | API bind host (also accepts `HIVEMARK_HOST`) |
+| `DATABASE_URL` | *(unset -> SQLite WAL)* | PostgreSQL (`postgres://...`) or Cloudflare D1 (`d1://...`) URL for team mode |
+| `AUTH_MODE` | `local` | `local`, `token`, `clerk`, or `cloudflare_access` |
+| `HIVEMARK_ADMIN_TOKEN` | *(unset)* | Admin Bearer token (>=32 chars) required for `AUTH_MODE=token` |
+| `CLERK_SECRET_KEY` | *(unset)* | Clerk backend secret key when `AUTH_MODE=clerk` |
+| `HIVEMARK_AGENT_API_TOKEN` | *(unset)* | Static Bearer token for headless agents & `/api/mcp` |
+| `HIVEMARK_CORS_ORIGINS` | `http://localhost:5173,...` | Allowed browser origins for REST & WebSockets |
+| `HIVEMARK_UPDATE_REPO` | *(unset)* | Optional `owner/repo` fallback for GitHub Releases OTA update checks |
+
+---
+
+## <a id="updates"></a>Updating HiveMD (OTA & Self-Update)
+
+You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markdown files and SQLite/Postgres/D1 data are always preserved.
+
+- **In-App Update Notification:** The Web Dashboard checks `GET /api/system/version` (cached 24h, offline-safe) and displays an **`Update vX.Y.Z`** pill in the sidebar footer whenever a newer release is available.
+
+| Install Method | How to Update |
+| :--- | :--- |
+| **npm / `npx` CLI** | Run `hivemd update` (or `npm install -g hivemd@latest`), then restart the server |
+| **Local Git Clone** | Run `hivemd update` inside your clone — automatically runs `git pull --ff-only && pnpm install && pnpm build` |
+| **Docker (Team Mode)** | Run `docker compose pull && docker compose up -d` |
+| **Cloudflare Worker (Team)** | **Automatic OTA** — pushing a `v*.*.*` tag triggers `.github/workflows/release.yml` to deploy Workers, GHCR Docker, and npm; just refresh the browser |
+
+---
+
+## Changelog
+
+<details>
+<summary><strong>[0.1.0] - 2026-12-08 — Initial Open-Source Release</strong> (Click to expand)</summary>
+
+* Built-in standalone Obsidian-grade Markdown Vault (`VaultView` + `VaultMarkdownEditor`) with multi-tab drafts, syntax highlighting, YAML Properties, callouts, interactive checklists, `⌘K` Quick Switcher, full-text search, drag-and-drop moves, rename with `[[wikilink]]` auto-update, image paste/upload (`assets/`), debounced auto-save, Outline TOC, and 1-hop Local Graph.
+* Full shadcn/ui `ScrollArea` migration (`@radix-ui/react-scroll-area`) and Header / Scrollable Body / Footer modals across the dashboard.
+* 11-tool MCP server (`stdio` + Streamable HTTP `/api/mcp`), `hivemark://vault/note/{slug}` resource template, and `next-task` prompt.
+* Hybrid SQLite WAL (`node:sqlite`) + PostgreSQL (`FOR UPDATE SKIP LOCKED`) repository layer and Evidence Gate.
+
+</details>
+
+---
+
+## Community & Contributing
+
+We welcome community contributions, bug reports, MCP tool ideas, and documentation improvements!
+
+- **[Contributing Guidelines](CONTRIBUTING.md)**: Development setup, workspace commands, and PR lifecycle.
+- **[Code of Conduct](CODE_OF_CONDUCT.md)**: Contributor Covenant v2.1 standards.
+- **[Issue Templates](.github/ISSUE_TEMPLATE/)**: Structured forms for [Bug Reports](.github/ISSUE_TEMPLATE/bug_report.yml) and [Feature Requests](.github/ISSUE_TEMPLATE/feature_request.yml).
+- **[Pull Request Template](.github/PULL_REQUEST_TEMPLATE.md)**: Standard verification checklist for all pull requests.
+
+### Verification Commands
+
+```bash
+pnpm build
+pnpm typecheck
+pnpm lint
+pnpm test
+```
+
+---
+
+## <a id="security"></a>Security Policy
+
+HiveMD enforces vault path-traversal guards (`realpathSync`), `tasks/` MCP write protection, `execFile` Git verification, strict image MIME whitelisting, CSWSH Origin checks, and HTML sanitization (`safeSetHTML`). To report security vulnerabilities privately, please review our **[Security Policy](SECURITY.md)** or email **[contact@pyaephyomaung.dev](mailto:contact@pyaephyomaung.dev)**.
+
+---
+
+## <a id="support"></a>Support the Project
+
+HiveMD is free and open-source, built in spare time for multi-agent engineering teams. If HiveMD saves you hours of context-wrangling, duplicate agent edits, or manual task handoffs, consider supporting the project:
+
+<p align="center">
+  <a href="https://github.com/sponsors/pyaephyomaungdev" target="_blank" rel="noopener noreferrer">
+    <img src="https://img.shields.io/badge/Sponsor_on_GitHub-ea4aaa?style=for-the-badge&logo=github-sponsors&logoColor=white" alt="GitHub Sponsors" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://www.buymeacoffee.com/pyaephyomaa" target="_blank" rel="noopener noreferrer">
+    <img src="https://img.shields.io/badge/Buy_Me_A_Coffee-Support_HiveMD-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=black" alt="Buy Me A Coffee" />
+  </a>
+</p>
+
+Every sponsor and coffee helps keep HiveMD fast, local-first, and vendor-independent. 🙏
+
+---
+
+## License
+
+MIT © [Pyae Phyo Maung](https://pyaephyomaung.dev) — Free and open-source for developers and teams worldwide.

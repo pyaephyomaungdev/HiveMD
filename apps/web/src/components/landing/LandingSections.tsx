@@ -47,7 +47,7 @@ function SectionHeading({
 /** Install command pill + "Works with" logo row shown under the hero CTA. */
 export function HeroExtras() {
   const [copied, setCopied] = useState(false);
-  const command = "pnpm run setup";
+  const command = "npx -y hivemd init";
 
   const handleCopy = () => {
     void navigator.clipboard?.writeText(command).catch(() => undefined);

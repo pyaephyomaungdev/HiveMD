@@ -1,0 +1,83 @@
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const cliDir = import.meta.dirname;
+const repoRoot = path.resolve(cliDir, "../..");
+
+async function loadEsbuild() {
+  try {
+    return await import("esbuild");
+  } catch {
+    const pnpmStore = path.join(repoRoot, "node_modules", ".pnpm");
+    const match = readdirSync(pnpmStore)
+      .filter((entry) => entry.startsWith("esbuild@"))
+      .sort()
+      .reverse()[0];
+    if (!match) {
+      throw new Error(
+        "esbuild not found in node_modules. Run `pnpm install` at the repository root first."
+      );
+    }
+    const esbuildEntry = path.join(
+      pnpmStore,
+      match,
+      "node_modules",
+      "esbuild",
+      "lib",
+      "main.js"
+    );
+    return import(pathToFileURL(esbuildEntry).href);
+  }
+}
+
+async function main() {
+  const esbuild = await loadEsbuild();
+  const distDir = path.join(cliDir, "dist");
+  mkdirSync(distDir, { recursive: true });
+
+  const outFile = path.join(distDir, "cli.js");
+
+  await esbuild.build({
+    entryPoints: [path.join(repoRoot, "packages/mcp-server/src/cli.ts")],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    outfile: outFile,
+    external: [
+      "node:*",
+      "@modelcontextprotocol/sdk",
+      "@modelcontextprotocol/sdk/*",
+      "chokidar",
+      "drizzle-orm",
+      "drizzle-orm/*",
+      "js-yaml",
+      "pg",
+      "zod",
+    ],
+    alias: {
+      "@hivemark/core": path.join(repoRoot, "packages/core/src/index.ts"),
+      "@hivemark/db": path.join(repoRoot, "packages/db/src/index.ts"),
+    },
+    sourcemap: false,
+    minify: false,
+    logLevel: "info",
+  });
+
+  chmodSync(outFile, 0o755);
+
+  for (const docFile of ["README.md", "LICENSE"]) {
+    const src = path.join(repoRoot, docFile);
+    if (existsSync(src)) {
+      copyFileSync(src, path.join(cliDir, docFile));
+    }
+  }
+
+  console.log(`Built standalone npm package: ${outFile}`);
+}
+
+main().catch((err) => {
+  console.error("Failed to build hivemd CLI bundle:", err);
+  process.exit(1);
+});

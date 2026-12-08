@@ -21,6 +21,7 @@
     "open": "node packages/mcp-server/dist/cli.js open",
     "update": "node packages/mcp-server/dist/cli.js update",
     "link:cli": "pnpm --dir packages/mcp-server link --global",
+    "build:npm": "node packages/cli/build.mjs",
     "prepare": "husky"
   },
   "devDependencies": {
