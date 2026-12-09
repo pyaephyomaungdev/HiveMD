@@ -35,17 +35,35 @@ export function AgentsLogsView({
       (t.status === "claimed" || t.status === "in_progress" || t.status === "review")
   );
 
-  const filteredLogs =
-    agentFilter === "all"
-      ? logs
-      : logs.filter((l) => l.agentId === agentFilter);
+  const extraAgents = Array.from(
+    new Set(
+      logs
+        .map((l) => l.agentId)
+        .filter(
+          (id) =>
+            Boolean(id) &&
+            id !== "system" &&
+            !KNOWN_AGENTS.some((k) => id === k || id.startsWith(`${k}-`))
+        )
+    )
+  );
+  const filterOptions = ["all", ...KNOWN_AGENTS, ...extraAgents, "system"];
+
+  const matchesAgentFilter = (agentId: string, filter: string): boolean => {
+    if (filter === "all") return true;
+    return agentId === filter || (filter !== "system" && agentId.startsWith(`${filter}-`));
+  };
+
+  const filteredLogs = logs.filter((l) => matchesAgentFilter(l.agentId, agentFilter));
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
-      {/* 4-Agent Status Strip */}
+      {/* Agent Status Strip */}
       <div className="grid shrink-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {KNOWN_AGENTS.map((agent) => {
-          const activeTask = activeLeases.find((t) => t.assignee === agent);
+          const activeTask = activeLeases.find(
+            (t) => t.assignee && matchesAgentFilter(t.assignee, agent)
+          );
           return (
             <div
               key={agent}
@@ -106,17 +124,25 @@ export function AgentsLogsView({
             <Activity className="h-4 w-4 text-hm-accent" />
             <span>Execution Audit Log</span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {["all", ...KNOWN_AGENTS, "system"].map((id) => (
-              <Button
-                key={id}
-                variant={agentFilter === id ? "secondary" : "ghost"}
-                size="sm"
-                onClick={() => setAgentFilter(id)}
-              >
-                {id}
-              </Button>
-            ))}
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter audit logs by agent">
+            {filterOptions.map((id) => {
+              const active = agentFilter === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setAgentFilter(id)}
+                  className={`inline-flex h-7 items-center rounded-[6px] border px-2.5 font-mono text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? "border-hm-accent bg-hm-accent text-white"
+                      : "border-hm-border bg-hm-surface text-hm-ink-muted hover:border-hm-border-strong hover:text-hm-ink"
+                  }`}
+                >
+                  {id}
+                </button>
+              );
+            })}
           </div>
         </div>
 
