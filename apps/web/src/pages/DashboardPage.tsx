@@ -72,12 +72,9 @@ export function DashboardPage({
   const [search, setSearch] = useState("");
   const [clusterFilter, setClusterFilter] = useState("all");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [selectedVaultPath, setSelectedVaultPath] = useState<string | null>(
-    "knowledge/auth-schema.md"
-  );
-  const [selectedGraphSlug, setSelectedGraphSlug] = useState<string | null>(
-    "task-042"
-  );
+  const [selectedVaultPath, setSelectedVaultPath] = useState<string | null>(null);
+  const [selectedGraphSlug, setSelectedGraphSlug] = useState<string | null>(null);
+  const [demoCliCopied, setDemoCliCopied] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [completeTarget, setCompleteTarget] = useState<TaskItem | null>(null);
   const [tokensOpen, setTokensOpen] = useState(false);
@@ -209,6 +206,43 @@ export function DashboardPage({
     () => store.tasks.find((t) => t.id === selectedTaskId) ?? null,
     [selectedTaskId, store.tasks]
   );
+
+  const effectiveVaultPath = useMemo(() => {
+    const realFiles = store.nodes.filter((n) => n.nodeType !== "phantom");
+    if (
+      selectedVaultPath &&
+      realFiles.some((n) => n.relPath === selectedVaultPath)
+    ) {
+      return selectedVaultPath;
+    }
+    return (
+      realFiles.find((n) => n.relPath === "knowledge/getting-started.md")
+        ?.relPath ??
+      realFiles.find((n) => n.nodeType === "knowledge")?.relPath ??
+      realFiles.find((n) => n.nodeType === "cluster")?.relPath ??
+      realFiles.find((n) => n.nodeType === "task")?.relPath ??
+      realFiles[0]?.relPath ??
+      null
+    );
+  }, [selectedVaultPath, store.nodes]);
+
+  const effectiveGraphSlug = useMemo(() => {
+    if (
+      selectedGraphSlug &&
+      store.nodes.some((n) => n.slug === selectedGraphSlug)
+    ) {
+      return selectedGraphSlug;
+    }
+    return (
+      store.nodes.find((n) => n.nodeType !== "phantom")?.slug ??
+      store.nodes[0]?.slug ??
+      null
+    );
+  }, [selectedGraphSlug, store.nodes]);
+
+  const isExampleDemo =
+    !store.loading &&
+    (store.mode === "demo" || import.meta.env.VITE_DEMO_SITE === "true");
 
   const switchTab = (tab: DashboardTab) => {
     runViewTransition(() => {
@@ -447,11 +481,11 @@ export function DashboardPage({
               )}
               <div className="flex items-center justify-between gap-2">
                 <Badge tone={store.mode === "live" ? "accent" : "neutral"} className="truncate">
-                  {store.mode === "live"
+                  {store.mode === "live" && import.meta.env.VITE_DEMO_SITE !== "true"
                     ? `Live · ${store.health?.dialect ?? "sqlite"}`
                     : store.loading
                       ? "Connecting..."
-                      : "Preview Vault"}
+                      : "Example Demo"}
                 </Badge>
                 <div className="flex items-center gap-1">
                   <ThemeToggle className="h-7 w-7 border-transparent bg-transparent" />
@@ -564,6 +598,31 @@ export function DashboardPage({
           </div>
         </header>
 
+        {isExampleDemo && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hm-amber-border bg-hm-amber-tint px-5 py-2 text-[12px] text-hm-amber-ink">
+            <span>
+              <strong>Example Demo:</strong> In-browser preview only. Run{" "}
+              <code className="rounded bg-hm-surface/70 px-1.5 py-0.5 font-mono text-[11.5px] text-hm-ink">
+                npx -y hivemd@latest init
+              </code>{" "}
+              in your project terminal to launch your real local vault.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText("npx -y hivemd@latest init")
+                  .catch(() => undefined);
+                setDemoCliCopied(true);
+                window.setTimeout(() => setDemoCliCopied(false), 1800);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-[5px] border border-hm-amber-border bg-hm-surface px-2 py-0.5 text-[11px] font-medium text-hm-ink hover:bg-hm-subtle cursor-pointer"
+            >
+              {demoCliCopied ? "Copied CLI" : "Copy CLI"}
+            </button>
+          </div>
+        )}
+
         <main className="flex min-h-0 flex-1 overflow-hidden">
           {activeTab === "board" && (
             <>
@@ -614,7 +673,7 @@ export function DashboardPage({
                 tree={store.vaultTree}
                 nodes={store.nodes}
                 edges={store.edges}
-                selectedPath={selectedVaultPath}
+                selectedPath={effectiveVaultPath}
                 onSelectPath={(p) => setSelectedVaultPath(p || null)}
                 readVaultFile={store.readVaultFile}
                 saveVaultFile={store.saveVaultFile}
@@ -639,7 +698,7 @@ export function DashboardPage({
                 nodes={store.nodes}
                 edges={store.edges}
                 tasks={store.tasks}
-                selectedSlug={selectedGraphSlug}
+                selectedSlug={effectiveGraphSlug}
                 onSelectSlug={setSelectedGraphSlug}
                 fetchNodeMarkdown={store.fetchNodeMarkdown}
                 onEditInVault={handleOpenInVault}

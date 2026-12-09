@@ -117,7 +117,9 @@ export function LandingPage({
           <div className="flex items-center gap-2.5">
             <ThemeToggle />
             <Button variant="primary" size="md" onClick={onOpenDashboard}>
-              Open Dashboard
+              {import.meta.env.VITE_DEMO_SITE === "true"
+                ? "Try Live Example"
+                : "Open Dashboard"}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
@@ -152,7 +154,9 @@ export function LandingPage({
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Button variant="primary" size="md" onClick={onOpenDashboard}>
-                Open Dashboard
+                {import.meta.env.VITE_DEMO_SITE === "true"
+                  ? "Try Live Example"
+                  : "Open Dashboard"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
               <a
