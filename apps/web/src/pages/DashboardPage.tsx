@@ -657,7 +657,7 @@ export function DashboardPage({
                 />
               </ScrollArea>
               {selectedTask && (
-                <div className="fixed inset-y-0 right-0 z-20 w-full max-w-[380px] border-l border-hm-border bg-hm-surface shadow-[-12px_0_30px_-16px_rgba(23,22,20,0.18)] lg:static lg:z-auto lg:w-[380px] lg:shrink-0 lg:shadow-none h-full overflow-hidden">
+                <div className="fixed inset-y-0 right-0 z-20 w-full max-w-[480px] border-l border-hm-border bg-hm-surface shadow-[-12px_0_30px_-16px_rgba(23,22,20,0.18)] lg:static lg:z-auto lg:w-[460px] xl:w-[480px] lg:shrink-0 lg:shadow-none h-full overflow-hidden">
                   <TaskDrawer
                     task={selectedTask}
                     fetchTaskDetails={store.fetchTaskDetails}
