@@ -197,18 +197,17 @@ export function LandingPage({
               {/* Left Agent Nodes */}
               {(
                 [
-                  { y: 16, brand: "antigravity", label: "Antigravity", sub: "google / gemini" },
-                  { y: 62, brand: "claude-code", label: "Claude Code", sub: "anthropic / claude" },
-                  { y: 108, brand: "cursor", label: "Cursor", sub: "xai / grok" },
-                  { y: 154, brand: "zcode", label: "ZCode", sub: "zai / glm" },
-                  { y: 200, brand: "codex", label: "Codex", sub: "openai / codex" },
-                  { y: 246, brand: "gemini-cli", label: "Gemini CLI", sub: "google / gemini" },
-                  { y: 292, brand: "opencode", label: "OpenCode", sub: "opencode / multi" },
+                  { y: 16, brand: "antigravity", label: "Antigravity" },
+                  { y: 62, brand: "claude-code", label: "Claude Code" },
+                  { y: 108, brand: "cursor", label: "Cursor" },
+                  { y: 154, brand: "zcode", label: "ZCode" },
+                  { y: 200, brand: "codex", label: "Codex" },
+                  { y: 246, brand: "gemini-cli", label: "Gemini CLI" },
+                  { y: 292, brand: "opencode", label: "OpenCode" },
                 ] satisfies Array<{
                   y: number;
                   brand: AgentBrandId;
                   label: string;
-                  sub: string;
                 }>
               ).map((agent) => (
                 <g key={agent.label}>
@@ -232,22 +231,14 @@ export function LandingPage({
                   <AgentLogoInlineSvg brand={agent.brand} x={26} y={agent.y + 10} size={18} />
                   <text
                     x="52"
-                    y={agent.y + 16}
+                    y={agent.y + 19}
+                    dominantBaseline="central"
                     fill="var(--hm-ink)"
-                    fontSize="12.5"
+                    fontSize="13"
                     fontWeight="600"
                     fontFamily="Plus Jakarta Sans, sans-serif"
                   >
                     {agent.label}
-                  </text>
-                  <text
-                    x="52"
-                    y={agent.y + 30}
-                    fill="var(--hm-ink-muted)"
-                    fontSize="10"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    {agent.sub}
                   </text>
                 </g>
               ))}
