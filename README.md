@@ -52,7 +52,7 @@
 **No Cloudflare account, no Postgres, no `.env`, and no `git clone` required.** Initialize a clean local vault and connect your IDEs in 10 seconds via npm:
 
 ```bash
-# 1. Install or update HiveMD (interactive wizard + clean ./.hivemd/vault + IDE MCP + /next workflow)
+# 1. Install or update HiveMD (interactive wizard + clean ./.hivemd/vault + IDE MCP + /next-hivemd workflow)
 npx -y hivemd@latest init
 
 # 2. Launch the built-in Local Web Dashboard (Vault · Kanban · Graph) at http://localhost:4310/app
@@ -200,7 +200,7 @@ HiveMD exposes **11 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over
 | Resource | `hivemark://board/summary` | Live task counts and board snapshot |
 | Resource | `hivemark://models/catalog` | Synced model pricing and Tier 1/2/3 classifications |
 | Resource | `hivemark://vault/note/{slug}` | Dynamic resource template to read any vault note by slug |
-| Prompt | `next-task` | Guided `/next` workflow prompt for IDE agents |
+| Prompt | `next-task` | Guided `/next-hivemd` workflow prompt for IDE agents |
 
 ### Environment Variables
 
@@ -229,7 +229,7 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 | Install Method | How to Update |
 | :--- | :--- |
 | **Global npm CLI** | Run `npm install -g hivemd@latest` or `hivemd update` (`hivemd --version` to verify) |
-| **npx (No Global Install)** | Run `npx -y hivemd@latest init` (refreshes IDE MCP & `/next` workflows, preserves your vault) |
+| **npx (No Global Install)** | Run `npx -y hivemd@latest init` (refreshes IDE MCP & `/next-hivemd` workflows, preserves your vault) |
 | **Local Git Clone** | Run `hivemd update` (pulls, builds, and syncs the global `hivemd` binary) or `pnpm install:global` to build & install local edits globally |
 | **Docker (Team Mode)** | Run `docker compose pull && docker compose up -d` |
 | **Cloudflare Worker (Team)** | **Automatic OTA** — pushing a `v*.*.*` tag triggers `.github/workflows/release.yml` to deploy Workers, GHCR Docker, and npm; just refresh the browser |

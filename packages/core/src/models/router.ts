@@ -39,6 +39,9 @@ export function resolveAllowedComplexitiesForModel(
   currentModel: string,
   catalog: readonly CatalogModelEntry[] = BUNDLED_MODEL_CATALOG
 ): TaskComplexity[] {
+  if (currentModel.trim().toLowerCase() === "auto") {
+    return ["high", "medium", "low"];
+  }
   const entry = findModelInCatalog(currentModel, catalog);
   const tier: TaskComplexity = entry?.tier ?? "medium";
   if (tier === "high") return ["high", "medium", "low"];
@@ -63,6 +66,7 @@ export interface ResolveModelForTaskResult {
     | "exact_preferred"
     | "cross_provider_equivalent"
     | "current_model"
+    | "auto_selected"
     | "upgrade_required";
   reason: string;
 }
@@ -92,13 +96,56 @@ export function resolveModelForTask(
   input: ResolveModelForTaskInput
 ): ResolveModelForTaskResult {
   const catalog = input.catalog ?? BUNDLED_MODEL_CATALOG;
+  const preferredRaw = input.preferredModel?.trim();
+
+  if (input.currentModel.trim().toLowerCase() === "auto") {
+    if (preferredRaw) {
+      const preferredEntry = findModelInCatalog(preferredRaw, catalog);
+      const resolvedModel = preferredEntry?.modelId ?? preferredRaw;
+      const provider =
+        input.agentProvider ??
+        preferredEntry?.provider ??
+        inferModelProvider(resolvedModel);
+      return {
+        resolvedModel,
+        provider,
+        tier: preferredEntry?.tier ?? input.taskComplexity,
+        compatible: true,
+        matchType: "exact_preferred",
+        reason: `Auto-selected preferred model "${resolvedModel}" for "${input.taskComplexity}" task.`,
+      };
+    }
+
+    const bestForTier =
+      (input.agentProvider
+        ? pickBestModelForProviderTier(
+            input.agentProvider,
+            input.taskComplexity,
+            catalog
+          )
+        : null) ??
+      [...catalog]
+        .filter((m) => m.tier === input.taskComplexity)
+        .sort((a, b) => a.inputPricePerM - b.inputPricePerM)[0] ??
+      catalog[0];
+
+    const resolvedModel = bestForTier?.modelId ?? "google/gemini-2.5-flash";
+    return {
+      resolvedModel,
+      provider: input.agentProvider ?? bestForTier?.provider ?? "google",
+      tier: bestForTier?.tier ?? input.taskComplexity,
+      compatible: true,
+      matchType: "auto_selected",
+      reason: `Auto-selected "${resolvedModel}" (${input.taskComplexity} tier) for task complexity "${input.taskComplexity}".`,
+    };
+  }
+
   const currentEntry = findModelInCatalog(input.currentModel, catalog);
   const provider =
     input.agentProvider ??
     currentEntry?.provider ??
     inferModelProvider(input.currentModel);
 
-  const preferredRaw = input.preferredModel?.trim();
   if (preferredRaw) {
     const preferredEntry = findModelInCatalog(preferredRaw, catalog);
     const preferredProvider =

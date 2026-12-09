@@ -82,6 +82,14 @@ export function DashboardPage({
     "idle" | "updating" | "restarting" | "copied"
   >("idle");
 
+  const resolveDashboardClaimModel = (task: TaskItem): string => {
+    if (task.preferredModel?.trim()) return task.preferredModel.trim();
+    const tierMatches = [...store.models]
+      .filter((m) => m.tier === task.complexity)
+      .sort((a, b) => a.inputPricePerM - b.inputPricePerM);
+    return tierMatches[0]?.modelId ?? "google/gemini-2.5-flash";
+  };
+
   const handleSelfUpdate = async () => {
     if (updateState === "updating" || updateState === "restarting") return;
     setUpdateState("updating");
@@ -636,7 +644,10 @@ export function DashboardPage({
                   selectedTaskId={selectedTaskId}
                   onSelectTask={(t) => setSelectedTaskId(t.id)}
                   onClaimTask={async (task) => {
-                    await store.claimTask("dashboard", "google/gemini-2.5-flash");
+                    await store.claimTask(
+                      "dashboard",
+                      resolveDashboardClaimModel(task)
+                    );
                     setSelectedTaskId(task.id);
                   }}
                   onOpenComplete={(task) => setCompleteTarget(task)}
@@ -652,7 +663,10 @@ export function DashboardPage({
                     fetchTaskDetails={store.fetchTaskDetails}
                     onClose={() => setSelectedTaskId(null)}
                     onClaim={async (task) => {
-                      await store.claimTask("dashboard", "google/gemini-2.5-flash");
+                      await store.claimTask(
+                        "dashboard",
+                        resolveDashboardClaimModel(task)
+                      );
                       setSelectedTaskId(task.id);
                     }}
                     onHandoff={store.handoffTask}

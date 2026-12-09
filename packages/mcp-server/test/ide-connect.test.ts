@@ -99,19 +99,19 @@ describe("IDE Auto-Detection & Safe Registration", () => {
     expect(updatedCursor.mcpServers.otherTool?.command).toBe("echo");
     expect(updatedCursor.mcpServers.hivemd?.command).toBe("npx");
 
-    // /next workflows are auto-installed for connected IDEs
+    // /next-hivemd workflows are auto-installed for connected IDEs
     const antigravityWorkflowPath = path.join(
       homeDir,
       ".gemini",
       "antigravity",
       "global_workflows",
-      "next.md"
+      "next-hivemd.md"
     );
     const cursorWorkflowPath = path.join(
       homeDir,
       ".cursor",
       "commands",
-      "next.md"
+      "next-hivemd.md"
     );
     expect(existsSync(antigravityWorkflowPath)).toBe(true);
     expect(existsSync(cursorWorkflowPath)).toBe(true);
@@ -119,7 +119,7 @@ describe("IDE Auto-Detection & Safe Registration", () => {
     expect(agWorkflowContent).toContain("description:");
     expect(agWorkflowContent).toContain("claim_next_task");
 
-    // Disconnect removes only hivemd and its /next workflow, keeping otherTool
+    // Disconnect removes only hivemd and its /next-hivemd workflow, keeping otherTool
     await connectIdes({
       homeDir,
       projectRoot,
@@ -135,7 +135,7 @@ describe("IDE Auto-Detection & Safe Registration", () => {
     expect(existsSync(cursorWorkflowPath)).toBe(false);
   });
 
-  it("installs Antigravity 2.x skill at ~/.gemini/config/skills/next/SKILL.md and mcp_config.json", async () => {
+  it("installs Antigravity 2.x skill at ~/.gemini/config/skills/next-hivemd/SKILL.md and mcp_config.json", async () => {
     tempRoot = await mkdtemp(path.join(os.tmpdir(), "hivemd-ag2-connect-"));
     const homeDir = path.join(tempRoot, "home");
     const projectRoot = path.join(tempRoot, "project");
@@ -166,7 +166,7 @@ describe("IDE Auto-Detection & Safe Registration", () => {
       ".gemini",
       "config",
       "skills",
-      "next",
+      "next-hivemd",
       "SKILL.md"
     );
 
@@ -177,7 +177,7 @@ describe("IDE Auto-Detection & Safe Registration", () => {
     expect(existsSync(expectedSkill)).toBe(true);
 
     const skillContent = await readFile(expectedSkill, "utf8");
-    expect(skillContent).toContain("name: next");
+    expect(skillContent).toContain("name: next-hivemd");
     expect(skillContent).toContain("description:");
     expect(skillContent).toContain("claim_next_task");
   });

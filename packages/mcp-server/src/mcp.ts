@@ -91,10 +91,10 @@ export function createHivemarkMcpServer(
     "claim_next_task",
     {
       description:
-        "Atomically claim the highest-priority ready task matching the agent's model tier and optional cluster filter.",
+        "Atomically claim the highest-priority ready task matching the agent's model tier (or pass current_model=\"auto\" to auto-select the best tier model) and optional cluster filter.",
       inputSchema: {
         agent_id: z.string().min(1).optional(),
-        current_model: z.string().min(1),
+        current_model: z.string().min(1).optional(),
         skills: z.array(z.string()).optional(),
         cluster: z.string().optional(),
       },
@@ -104,7 +104,7 @@ export function createHivemarkMcpServer(
         assertWritable();
         const result = await service.claimNextTask({
           agentId: args.agent_id,
-          currentModel: args.current_model,
+          currentModel: args.current_model ?? "auto",
           skills: args.skills,
           clusterSlug: args.cluster,
         });
@@ -496,11 +496,11 @@ export function createHivemarkMcpServer(
   server.registerPrompt(
     "next-task",
     {
-      title: "HiveMD /next Task Workflow",
+      title: "HiveMD /next-hivemd Task Workflow",
       description:
         "Claim the next matching ready task, load its 1-hop graph context, verify tests, commit, and complete with evidence.",
       argsSchema: {
-        current_model: z.string().min(1),
+        current_model: z.string().min(1).optional(),
         cluster: z.string().optional(),
       },
     },
@@ -511,11 +511,12 @@ export function createHivemarkMcpServer(
           content: {
             type: "text" as const,
             text: [
-              `Run the HiveMD /next protocol using model "${args.current_model}"${args.cluster ? ` in cluster "${args.cluster}"` : ""}:`,
+              `Run the HiveMD /next-hivemd protocol using model "${args.current_model ?? "auto"}"${args.cluster ? ` in cluster "${args.cluster}"` : ""}:`,
               "1. Call claim_next_task(current_model, cluster?). If claimed=false, stop and report.",
-              "2. Call get_graph_context(task_id, depth=1) and search_vault_notes/read_vault_note if additional context is needed.",
-              "3. Implement the task, run the real test/typecheck/lint suite, and git commit your changes.",
-              "4. Call complete_task(task_id, evidence={ git_commit, test_output }) or handoff_task if blocked.",
+              "2. If your host supports subagent model selection, execute using modelRouting.resolvedModel (or handoff_task if modelRouting.compatible=false).",
+              "3. Call get_graph_context(task_id, depth=1) and search_vault_notes/read_vault_note if additional context is needed.",
+              "4. Implement the task, run the real test/typecheck/lint suite, and git commit your changes.",
+              "5. Call complete_task(task_id, evidence={ git_commit, test_output }) or handoff_task if blocked.",
             ].join("\n"),
           },
         },

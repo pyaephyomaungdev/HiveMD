@@ -71,7 +71,7 @@ const DOC_SECTIONS: DocSectionMeta[] = [
   {
     id: "mcp-reference",
     title: "MCP Server Reference",
-    subtitle: "11 tools, resources, prompt & /next execution loop",
+    subtitle: "11 tools, resources, prompt & /next-hivemd execution loop",
     icon: Terminal,
     keywords: "mcp tools claim_next_task complete_task evidence gate next",
   },
@@ -365,7 +365,7 @@ export function DocsPage({
                 label="Zero-Clone npm Quickstart — Install, Update & Local Web"
                 copiedKey={copiedKey}
                 onCopy={handleCopy}
-                code={`# 1. Install or update HiveMD (interactive wizard + clean ./.hivemd/vault + IDE MCP + /next workflow)
+                code={`# 1. Install or update HiveMD (interactive wizard + clean ./.hivemd/vault + IDE MCP + /next-hivemd workflow)
 npx -y hivemd@latest init
 
 # 2. Launch the built-in Local Web Dashboard (Vault · Kanban · Graph) at http://localhost:4310/app
@@ -511,7 +511,7 @@ pnpm run disconnect`}
 
             <SectionCard
               id="mcp-reference"
-              title="4. MCP Server Reference (11 Tools + /next)"
+              title="4. MCP Server Reference (11 Tools + /next-hivemd)"
               badge="Stdio & Streamable HTTP"
             >
               <p>

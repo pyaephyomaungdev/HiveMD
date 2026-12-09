@@ -52,21 +52,24 @@ interface IdeCandidate {
   workflowFormat: "markdown" | "cursor-mdc" | "antigravity-skill";
 }
 
-const HIVEMD_WORKFLOW_MARKER = "# HiveMD `/next` Agent Workflow Rule";
+const HIVEMD_WORKFLOW_MARKER = "# HiveMD `/next-hivemd` Agent Workflow Rule";
 
 const HIVEMD_NEXT_WORKFLOW_BODY = `${HIVEMD_WORKFLOW_MARKER}
 
-When the user invokes \`/next\` (or asks you to pick up the next HiveMD task), follow this exact protocol:
+When the user invokes \`/next-hivemd\` (or asks you to pick up the next HiveMD task), follow this exact protocol:
 
-1. **Claim a task:** Call \`claim_next_task\` with your \`current_model\` (and optional \`cluster\`).
+1. **Claim a task:** Call \`claim_next_task\` with your \`current_model\` (or \`"auto"\` to let HiveMD pick the best tier model) and optional \`cluster\`.
    - Use \`list_tasks\` if you need to inspect backlog/claimed tasks first.
    - If \`claimed: false\`, report that no matching ready tasks remain and stop.
-2. **Load Graph-Aware Context:** Call \`get_graph_context\` with \`task_id\` and \`depth: 1\` (use \`depth: 2\` only if you need broader architecture context). Use \`search_vault_notes\`, \`read_vault_note\`, or \`list_vault_tree\` if you need additional docs, and \`write_vault_note\` to document architecture notes under \`knowledge/\` or \`clusters/\`. Do NOT scan unrelated files.
-3. **Execute & Verify:**
+2. **Auto-Route Model (if supported):** Check \`modelRouting.resolvedModel\` and \`modelRouting.compatible\` in the response.
+   - If your host supports spawning a subagent with a specific model (\`flash\`/\`haiku\` for \`low\`, \`sonnet\` for \`medium\`, \`pro\`/\`opus\` for \`high\`), delegate execution using \`modelRouting.resolvedModel\`.
+   - If \`modelRouting.compatible === false\` and your host cannot switch models, call \`handoff_task\` with \`next_complexity\` and clear \`notes\`.
+3. **Load Graph-Aware Context:** Call \`get_graph_context\` with \`task_id\` and \`depth: 1\` (use \`depth: 2\` only if you need broader architecture context). Use \`search_vault_notes\`, \`read_vault_note\`, or \`list_vault_tree\` if you need additional docs, and \`write_vault_note\` to document architecture notes under \`knowledge/\` or \`clusters/\`. Do NOT scan unrelated files.
+4. **Execute & Verify:**
    - Implement the task objective cleanly.
    - Run the project's real test/typecheck/lint suite and record the exact passing summary.
    - Commit your changes cleanly in git (\`git commit\`).
-4. **Complete or Handoff:**
+5. **Complete or Handoff:**
    - If all requirements and tests pass: call \`complete_task\` with \`task_id\` and \`evidence: { git_commit: { commitSha }, test_output: { command, exitCode: 0, summary, passedCount } }\`.
    - Never mark a task done without real evidence. If blocked or needing a higher-tier model, call \`handoff_task\` with \`task_id\`, \`next_complexity\`, and clear \`notes\`. If you need to abandon a task without handoff notes, call \`release_task_lock\`.
 `;
@@ -85,7 +88,7 @@ function renderWorkflowFile(
       : format === "antigravity-skill"
         ? [
             "---",
-            "name: next",
+            "name: next-hivemd",
             "description: Claim and execute the next ready HiveMD task with graph-aware context and verified completion gates",
             "---",
           ]
@@ -119,8 +122,8 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(antigravityLegacyDir, "mcp_config.json"),
       ],
       workflowPath: useModernAntigravity
-        ? path.join(antigravityConfigDir, "skills", "next", "SKILL.md")
-        : path.join(antigravityLegacyDir, "global_workflows", "next.md"),
+        ? path.join(antigravityConfigDir, "skills", "next-hivemd", "SKILL.md")
+        : path.join(antigravityLegacyDir, "global_workflows", "next-hivemd.md"),
       workflowFormat: useModernAntigravity ? "antigravity-skill" : "markdown",
     },
     {
@@ -130,7 +133,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       configFormat: "mcpServers-json",
       configPath: path.join(homeDir, ".claude.json"),
       markerPaths: [path.join(homeDir, ".claude"), path.join(homeDir, ".claude.json")],
-      workflowPath: path.join(homeDir, ".claude", "commands", "next.md"),
+      workflowPath: path.join(homeDir, ".claude", "commands", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -140,7 +143,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       configFormat: "mcpServers-json",
       configPath: path.join(projectRoot, ".mcp.json"),
       markerPaths: [path.join(projectRoot, ".mcp.json")],
-      workflowPath: path.join(projectRoot, ".claude", "commands", "next.md"),
+      workflowPath: path.join(projectRoot, ".claude", "commands", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -153,7 +156,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(homeDir, ".cursor"),
         path.join(homeDir, ".cursor", "mcp.json"),
       ],
-      workflowPath: path.join(homeDir, ".cursor", "commands", "next.md"),
+      workflowPath: path.join(homeDir, ".cursor", "commands", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -170,7 +173,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         projectRoot,
         ".cursor",
         "rules",
-        "hivemd-next.mdc"
+        "hivemd-next-hivemd.mdc"
       ),
       workflowFormat: "cursor-mdc",
     },
@@ -184,7 +187,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(homeDir, ".zcode"),
         path.join(homeDir, ".zcode", "mcp.json"),
       ],
-      workflowPath: path.join(homeDir, ".zcode", "workflows", "next.md"),
+      workflowPath: path.join(homeDir, ".zcode", "workflows", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -197,7 +200,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(projectRoot, ".zcode"),
         path.join(projectRoot, ".zcode", "mcp.json"),
       ],
-      workflowPath: path.join(projectRoot, ".zcode", "workflows", "next.md"),
+      workflowPath: path.join(projectRoot, ".zcode", "workflows", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -210,7 +213,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(homeDir, ".codex"),
         path.join(homeDir, ".codex", "config.toml"),
       ],
-      workflowPath: path.join(homeDir, ".codex", "prompts", "next.md"),
+      workflowPath: path.join(homeDir, ".codex", "prompts", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -223,7 +226,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(projectRoot, ".codex"),
         path.join(projectRoot, ".codex", "config.toml"),
       ],
-      workflowPath: path.join(projectRoot, ".codex", "prompts", "next.md"),
+      workflowPath: path.join(projectRoot, ".codex", "prompts", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -236,7 +239,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(homeDir, ".gemini", "settings.json"),
         path.join(homeDir, ".gemini", "commands"),
       ],
-      workflowPath: path.join(homeDir, ".gemini", "commands", "next.md"),
+      workflowPath: path.join(homeDir, ".gemini", "commands", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -249,7 +252,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(projectRoot, ".gemini", "settings.json"),
         path.join(projectRoot, ".gemini", "commands"),
       ],
-      workflowPath: path.join(projectRoot, ".gemini", "commands", "next.md"),
+      workflowPath: path.join(projectRoot, ".gemini", "commands", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -262,7 +265,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
         path.join(homeDir, ".config", "opencode"),
         path.join(homeDir, ".config", "opencode", "opencode.json"),
       ],
-      workflowPath: path.join(homeDir, ".config", "opencode", "commands", "next.md"),
+      workflowPath: path.join(homeDir, ".config", "opencode", "commands", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
     {
@@ -272,7 +275,7 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       configFormat: "opencode-json",
       configPath: path.join(projectRoot, "opencode.json"),
       markerPaths: [path.join(projectRoot, "opencode.json")],
-      workflowPath: path.join(projectRoot, ".opencode", "commands", "next.md"),
+      workflowPath: path.join(projectRoot, ".opencode", "commands", "next-hivemd.md"),
       workflowFormat: "markdown",
     },
   ];

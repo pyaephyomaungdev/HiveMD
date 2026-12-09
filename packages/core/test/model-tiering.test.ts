@@ -202,5 +202,18 @@ describe("model-tiering", () => {
       "medium",
       "low",
     ]);
+    expect(resolveAllowedComplexitiesForModel("auto")).toEqual([
+      "high",
+      "medium",
+      "low",
+    ]);
+
+    const autoLow = resolveModelForTask({
+      currentModel: "auto",
+      taskComplexity: "low",
+    });
+    expect(autoLow.compatible).toBe(true);
+    expect(autoLow.matchType).toBe("auto_selected");
+    expect(autoLow.tier).toBe("low");
   });
 });

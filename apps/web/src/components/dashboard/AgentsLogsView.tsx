@@ -91,7 +91,7 @@ export function AgentsLogsView({
                 </div>
               ) : (
                 <p className="mt-2.5 text-[12px] text-hm-ink-muted">
-                  Ready for `/next` task claim.
+                  Ready for `/next-hivemd` task claim.
                 </p>
               )}
             </div>

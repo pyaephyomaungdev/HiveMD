@@ -198,7 +198,7 @@ async function promptConnectIdes(opts: {
     for (const r of connected) {
       console.log(`  ✓ ${r.label} -> ${r.configPath}`);
       if (r.workflowPath) {
-        console.log(`    └─ /next workflow -> ${r.workflowPath}`);
+        console.log(`    └─ /next-hivemd workflow -> ${r.workflowPath}`);
       }
     }
   }
@@ -309,13 +309,13 @@ export async function runInteractiveInitWizard(opts: {
 
     console.log(`\nNext steps:`);
     console.log(
-      `  1. Restart your connected IDE(s) to load the HiveMD MCP tools & /next`
+      `  1. Restart your connected IDE(s) to load the HiveMD MCP tools & /next-hivemd`
     );
     console.log(
       `  2. Open Local Web Dashboard anytime: hivemd run web (or npx -y hivemd@latest run web)`
     );
     console.log(
-      `  3. Type /next in chat to claim tasks, or ask your agent directly (e.g. "list my HiveMD tasks")`
+      `  3. Type /next-hivemd in chat to claim tasks, or ask your agent directly (e.g. "list my HiveMD tasks")`
     );
     console.log(
       `  4. Update anytime with: npx -y hivemd@latest init (or hivemd upgrade)\n`
