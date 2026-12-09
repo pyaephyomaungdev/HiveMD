@@ -384,11 +384,10 @@ export function LandingPage({
                   key={key}
                   type="button"
                   onClick={() => setActiveTab(key)}
-                  className={`px-4 py-3 text-[13px] font-medium transition-colors cursor-pointer ${
-                    activeTab === key
+                  className={`px-4 py-3 text-[13px] font-medium transition-colors cursor-pointer ${activeTab === key
                       ? "bg-hm-surface text-hm-ink border-b-2 border-hm-accent"
                       : "text-hm-ink-muted hover:text-hm-ink"
-                  }`}
+                    }`}
                 >
                   {ENGINE_TABS[key].label}
                 </button>
