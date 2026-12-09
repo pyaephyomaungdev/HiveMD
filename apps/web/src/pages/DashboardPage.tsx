@@ -81,7 +81,60 @@ export function DashboardPage({
   const [createOpen, setCreateOpen] = useState(false);
   const [completeTarget, setCompleteTarget] = useState<TaskItem | null>(null);
   const [tokensOpen, setTokensOpen] = useState(false);
-  const [updateCopied, setUpdateCopied] = useState(false);
+  const [updateState, setUpdateState] = useState<
+    "idle" | "updating" | "restarting" | "copied"
+  >("idle");
+
+  const handleSelfUpdate = async () => {
+    if (updateState === "updating" || updateState === "restarting") return;
+    setUpdateState("updating");
+    try {
+      const res = await fetch("/api/system/update", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          updated?: boolean;
+          restarting?: boolean;
+        };
+        if (data.restarting) {
+          setUpdateState("restarting");
+          const deadline = Date.now() + 15_000;
+          const poll = async () => {
+            while (Date.now() < deadline) {
+              await new Promise((r) => window.setTimeout(r, 800));
+              try {
+                const h = await fetch("/api/health", {
+                  credentials: "same-origin",
+                });
+                if (h.ok) {
+                  window.location.reload();
+                  return;
+                }
+              } catch {
+                // Server is still restarting
+              }
+            }
+            setUpdateState("idle");
+          };
+          void poll();
+          return;
+        }
+        await store.refresh();
+        setUpdateState("idle");
+        return;
+      }
+    } catch {
+      // Fall back to copying the CLI update command
+    }
+
+    const cmd =
+      store.updateInfo?.updateCommand ?? "npm install -g hivemd@latest";
+    void navigator.clipboard?.writeText(cmd).catch(() => undefined);
+    setUpdateState("copied");
+    window.setTimeout(() => setUpdateState("idle"), 2000);
+  };
 
   useEffect(() => {
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -367,26 +420,27 @@ export function DashboardPage({
               {store.updateInfo?.updateAvailable && store.updateInfo.latestVersion && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const cmd = store.updateInfo?.updateCommand ?? "npm install -g hivemd@latest";
-                    void navigator.clipboard?.writeText(cmd).then(() => {
-                      setUpdateCopied(true);
-                      window.setTimeout(() => setUpdateCopied(false), 2000);
-                    });
-                  }}
-                  title={`Click to copy: ${store.updateInfo.updateCommand}`}
-                  className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-hm-accent/30 bg-hm-accent/10 px-2.5 py-1.5 text-[11.5px] font-medium text-hm-accent hover:bg-hm-accent/15 cursor-pointer"
+                  disabled={updateState === "updating" || updateState === "restarting"}
+                  onClick={() => void handleSelfUpdate()}
+                  title={`Click to update to v${store.updateInfo.latestVersion} (${store.updateInfo.updateCommand})`}
+                  className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-hm-accent/30 bg-hm-accent/10 px-2.5 py-1.5 text-[11.5px] font-medium text-hm-accent hover:bg-hm-accent/15 disabled:opacity-70 cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-1.5 truncate">
-                    {updateCopied ? (
+                    {updateState === "copied" ? (
                       <Check className="h-3.5 w-3.5 shrink-0" />
+                    ) : updateState === "updating" || updateState === "restarting" ? (
+                      <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
                     ) : (
                       <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />
                     )}
                     <span className="truncate">
-                      {updateCopied
+                      {updateState === "copied"
                         ? "Copied update cmd"
-                        : `Update v${store.updateInfo.latestVersion}`}
+                        : updateState === "updating"
+                          ? "Updating..."
+                          : updateState === "restarting"
+                            ? "Restarting..."
+                            : `Update v${store.updateInfo.latestVersion}`}
                     </span>
                   </span>
                 </button>

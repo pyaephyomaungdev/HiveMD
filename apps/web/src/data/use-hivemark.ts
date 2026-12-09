@@ -210,35 +210,64 @@ export function useHivemark(): HivemarkStore {
   }, [loadLiveState]);
 
   useEffect(() => {
-    let socket: Socket | null = null;
-    let active = true;
+    void refresh();
+  }, [refresh]);
 
-    void refresh().then(() => {
-      if (!active) return;
-      if (
-        typeof window !== "undefined" &&
-        health?.dialect !== "d1" &&
-        !authRequired
-      ) {
-        socket = io("/events", {
-          transports: ["websocket"],
-          reconnectionAttempts: 2,
-          autoConnect: true,
-        });
-        socket.on("hivemark:event", () => {
-          void loadLiveState();
-        });
-        socket.on("connect_error", () => {
-          socket?.disconnect();
-        });
-      }
-    });
+  useEffect(() => {
+    if (
+      mode !== "live" ||
+      authRequired ||
+      health?.dialect === "d1" ||
+      typeof window === "undefined"
+    ) {
+      return;
+    }
+
+    let socket: Socket | null = null;
+    let eventSource: EventSource | null = null;
+    let disposed = false;
+
+    const connectSocketIo = () => {
+      if (disposed || socket) return;
+      socket = io("/events", {
+        transports: ["websocket"],
+        reconnectionAttempts: 2,
+        autoConnect: true,
+      });
+      socket.on("hivemark:event", () => {
+        void loadLiveState();
+      });
+      socket.on("connect_error", () => {
+        socket?.disconnect();
+      });
+    };
+
+    if (typeof EventSource !== "undefined") {
+      eventSource = new EventSource("/api/events");
+      eventSource.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data) as { type?: string };
+          if (data.type === "connected") return;
+        } catch {
+          // Non-JSON payload still triggers a refresh
+        }
+        void loadLiveState();
+      };
+      eventSource.onerror = () => {
+        eventSource?.close();
+        eventSource = null;
+        connectSocketIo();
+      };
+    } else {
+      connectSocketIo();
+    }
 
     return () => {
-      active = false;
+      disposed = true;
+      eventSource?.close();
       socket?.disconnect();
     };
-  }, [authRequired, health?.dialect, loadLiveState, refresh]);
+  }, [authRequired, health?.dialect, loadLiveState, mode]);
 
   useEffect(() => {
     if (mode !== "live") return;

@@ -171,6 +171,28 @@ export class HivemarkService {
   private syncService!: VaultSyncService;
   private catalog: CatalogModelEntry[] = [...BUNDLED_MODEL_CATALOG];
   private initialized = false;
+  private readonly changeListeners = new Set<
+    (event: { type: string; relPath?: string }) => void
+  >();
+
+  subscribe(
+    listener: (event: { type: string; relPath?: string }) => void
+  ): () => void {
+    this.changeListeners.add(listener);
+    return () => {
+      this.changeListeners.delete(listener);
+    };
+  }
+
+  private emitChange(type: string, relPath?: string): void {
+    for (const listener of this.changeListeners) {
+      try {
+        listener({ type, relPath });
+      } catch {
+        // Ignore subscriber errors
+      }
+    }
+  }
 
   constructor(options: HivemarkServiceOptions) {
     this.options = options;
@@ -231,8 +253,14 @@ export class HivemarkService {
       vaultPath: canonicalVault,
       workspaceId: this.workspace.id,
       repo: this.repo,
-      onSynced: this.options.onSynced,
-      onDeleted: this.options.onDeleted,
+      onSynced: (relPath) => {
+        this.options.onSynced?.(relPath);
+        this.emitChange("sync", relPath);
+      },
+      onDeleted: (relPath) => {
+        this.options.onDeleted?.(relPath);
+        this.emitChange("delete", relPath);
+      },
       onError: this.options.onError,
     });
 

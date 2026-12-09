@@ -1,3 +1,4 @@
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { access, readFile, stat } from "node:fs/promises";
 import {
@@ -17,6 +18,7 @@ import {
   assertWithinVault,
   checkForUpdates,
   classifyModelTier,
+  clearUpdateCheckCache,
   normalizeSlug,
   parseTaskDocument,
   syncModelCatalog,
@@ -229,6 +231,34 @@ export async function startLocalWebServer(
   const { service, host, repoRoot } = options;
   const webDistDir = resolveWebDistDir();
   const currentVersion = resolveCurrentVersion();
+  const sseClients = new Set<ServerResponse>();
+
+  const broadcastEvent = (type: string, relPath?: string): void => {
+    if (sseClients.size === 0) return;
+    const payload = `data: ${JSON.stringify({ type, relPath, ts: Date.now() })}\n\n`;
+    for (const client of sseClients) {
+      try {
+        client.write(payload);
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  };
+
+  const unsubscribeService = service.subscribe((ev) => {
+    broadcastEvent(ev.type, ev.relPath);
+  });
+
+  const keepaliveTimer = setInterval(() => {
+    for (const client of sseClients) {
+      try {
+        client.write(": keepalive\n\n");
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  }, 20_000);
+  keepaliveTimer.unref?.();
 
   const handler = async (
     req: IncomingMessage,
@@ -267,6 +297,21 @@ export async function startLocalWebServer(
       const repo = service.getRepository();
       const workspace = service.getWorkspace();
 
+      if (method === "GET" && pathname === "/api/events") {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache, no-transform");
+        res.setHeader("Connection", "keep-alive");
+        res.setHeader("X-Accel-Buffering", "no");
+        res.flushHeaders?.();
+        res.write(`data: ${JSON.stringify({ type: "connected", ts: Date.now() })}\n\n`);
+        sseClients.add(res);
+        req.on("close", () => {
+          sseClients.delete(res);
+        });
+        return;
+      }
+
       if (method === "GET" && pathname === "/api/health") {
         sendJson(res, 200, {
           status: "ok",
@@ -277,7 +322,7 @@ export async function startLocalWebServer(
             slug: workspace.slug,
             name: workspace.name,
           },
-          wsClients: 0,
+          wsClients: sseClients.size,
         });
         return;
       }
@@ -300,6 +345,138 @@ export async function startLocalWebServer(
           githubRepo: process.env.HIVEMARK_UPDATE_REPO,
         });
         sendJson(res, 200, info);
+        return;
+      }
+
+      if (method === "POST" && pathname === "/api/system/update") {
+        const origin = req.headers.origin;
+        if (origin) {
+          try {
+            const originHost = new URL(origin).hostname.toLowerCase();
+            if (
+              originHost !== "localhost" &&
+              originHost !== "127.0.0.1" &&
+              originHost !== "::1" &&
+              !originHost.endsWith(".localhost")
+            ) {
+              sendJson(res, 403, { error: "Forbidden origin" });
+              return;
+            }
+          } catch {
+            sendJson(res, 403, { error: "Invalid origin" });
+            return;
+          }
+        }
+
+        const info = await checkForUpdates({
+          currentVersion,
+          packageName: process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd",
+          githubRepo: process.env.HIVEMARK_UPDATE_REPO,
+          forceRefresh: true,
+        });
+
+        if (info.source === "offline") {
+          sendJson(res, 503, {
+            ok: false,
+            error: "Unable to reach update registry (offline).",
+          });
+          return;
+        }
+
+        if (!info.updateAvailable) {
+          sendJson(res, 200, {
+            ok: true,
+            updated: false,
+            currentVersion: info.currentVersion,
+            latestVersion: info.latestVersion,
+            restarting: false,
+          });
+          return;
+        }
+
+        const isGitRepo = existsSync(path.join(repoRoot, ".git"));
+        const installScript = path.join(repoRoot, "scripts", "install-global.mjs");
+        if (isGitRepo && existsSync(installScript)) {
+          for (const [cmd, args] of [
+            ["git", ["pull", "--ff-only"]],
+            ["pnpm", ["install"]],
+            ["pnpm", ["build"]],
+            ["node", [installScript, "--skip-web-build"]],
+          ] as Array<[string, string[]]>) {
+            const step = spawnSync(cmd, args, {
+              cwd: repoRoot,
+              encoding: "utf8",
+              shell: process.platform === "win32",
+            });
+            if (step.status !== 0) {
+              sendJson(res, 500, {
+                ok: false,
+                error:
+                  step.stderr?.trim() ||
+                  step.stdout?.trim() ||
+                  `Update step failed: ${cmd} ${args.join(" ")}`,
+              });
+              return;
+            }
+          }
+        } else {
+          const pkgName = process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd";
+          const resNpm = spawnSync("npm", ["install", "-g", `${pkgName}@latest`], {
+            encoding: "utf8",
+            shell: process.platform === "win32",
+          });
+          if (resNpm.status !== 0) {
+            sendJson(res, 500, {
+              ok: false,
+              error:
+                resNpm.stderr?.trim() ||
+                resNpm.stdout?.trim() ||
+                "Failed to install latest hivemd package.",
+            });
+            return;
+          }
+        }
+
+        clearUpdateCheckCache();
+        sendJson(res, 200, {
+          ok: true,
+          updated: true,
+          currentVersion: info.currentVersion,
+          latestVersion: info.latestVersion,
+          restarting: true,
+        });
+
+        // Gracefully respawn the updated CLI web server on the same port
+        setTimeout(() => {
+          server.close(() => {
+            const entry = process.argv[1];
+            if (entry) {
+              const child = spawn(
+                process.execPath,
+                [
+                  entry,
+                  "run",
+                  "web",
+                  "--vault",
+                  service.vaultPath,
+                  "--repo",
+                  repoRoot,
+                  "--port",
+                  String(boundPort),
+                  "--host",
+                  host,
+                ],
+                {
+                  cwd: repoRoot,
+                  detached: true,
+                  stdio: "ignore",
+                }
+              );
+              child.unref();
+            }
+            process.exit(0);
+          });
+        }, 250);
         return;
       }
 
@@ -699,6 +876,19 @@ export async function startLocalWebServer(
         sendJson(res, 500, { error: "Internal Server Error" });
       }
     });
+  });
+
+  server.on("close", () => {
+    clearInterval(keepaliveTimer);
+    unsubscribeService();
+    for (const client of sseClients) {
+      try {
+        client.end();
+      } catch {
+        // Ignore close errors
+      }
+    }
+    sseClients.clear();
   });
 
   const boundPort = await new Promise<number>((resolve, reject) => {
