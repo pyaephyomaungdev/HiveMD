@@ -6,6 +6,7 @@ import { resolveCurrentVersion } from "../src/version.js";
 
 describe("resolveCurrentVersion", () => {
   const originalEnv = process.env.npm_package_version;
+  const originalName = process.env.npm_package_name;
   let tempDir: string | null = null;
 
   afterEach(() => {
@@ -14,15 +15,27 @@ describe("resolveCurrentVersion", () => {
     } else {
       process.env.npm_package_version = originalEnv;
     }
+    if (originalName === undefined) {
+      delete process.env.npm_package_name;
+    } else {
+      process.env.npm_package_name = originalName;
+    }
     if (tempDir) {
       rmSync(tempDir, { recursive: true, force: true });
       tempDir = null;
     }
   });
 
-  it("prefers npm_package_version when set", () => {
+  it("prefers npm_package_version when set by an external package", () => {
+    process.env.npm_package_name = "hivemd";
     process.env.npm_package_version = "0.2.0";
-    expect(resolveCurrentVersion()).toBe("0.2.0");
+    expect(resolveCurrentVersion(path.join(os.tmpdir(), "hivemd-no-pkg"))).toBe("0.2.0");
+  });
+
+  it("ignores npm_package_version injected by @hivemark/mcp-server itself", () => {
+    process.env.npm_package_name = "@hivemark/mcp-server";
+    process.env.npm_package_version = "0.0.1";
+    expect(resolveCurrentVersion()).not.toBe("0.0.1");
   });
 
   it("reads version from adjacent package.json when npm_package_version is unset", () => {
