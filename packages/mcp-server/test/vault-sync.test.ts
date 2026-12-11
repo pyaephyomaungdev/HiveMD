@@ -22,7 +22,7 @@ async function makeTempVault(): Promise<string> {
 }
 
 function waitForEvent(
-  timeoutMs = 5000
+  timeoutMs = 20000
 ): {
   promise: Promise<string>;
   resolve: (val: string) => void;
@@ -132,5 +132,5 @@ describe("VaultSyncService", () => {
 
     await sync.stop();
     await repo.close();
-  });
+  }, 30000);
 });

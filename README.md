@@ -182,7 +182,7 @@ scripts/
 
 ## <a id="mcp-server"></a>MCP Server Reference
 
-HiveMD exposes **11 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over both **Stdio** and **Streamable HTTP**.
+HiveMD exposes **14 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over both **Stdio** and **Streamable HTTP**.
 
 | Kind | Name | Purpose |
 | :--- | :--- | :--- |
@@ -191,6 +191,9 @@ HiveMD exposes **11 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over
 | Tool | `get_graph_context` | Fetch 1-hop or 2-hop `[[wikilink]]` cluster, dependencies, and architecture notes |
 | Tool | `create_task` | Create a new `tasks/TASK-xxx.md` card and sync graph edges |
 | Tool | `handoff_task` | Release lock, append handoff notes, and optionally adjust complexity tier |
+| Tool | `get_task` | Read one task by id: structured fields (status, assignee, lease, model) plus its Markdown source |
+| Tool | `renew_lease` | Heartbeat: extend the lease on a task you hold so it is not reaped mid-work |
+| Tool | `recommend_model` | Recommend the model for a task or complexity and whether your current model may claim it (read-only) |
 | Tool | `release_task_lock` | Release an active lock back to `ready` and clear Markdown assignee |
 | Tool | `complete_task` | Verify Git commit + test output via Evidence Gate, fill `## Evidence`, and unlock dependents |
 | Tool | `list_vault_tree` | List folders and `.md` notes inside the built-in vault |

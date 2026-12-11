@@ -328,6 +328,75 @@ export function createHivemarkMcpServer(
   );
 
   server.registerTool(
+    "get_task",
+    {
+      description:
+        "Read a single task by id (e.g. TASK-001): structured fields (status, assignee, lease, complexity, resolved model) plus its Markdown source.",
+      inputSchema: {
+        task_id: z.string().min(1),
+      },
+    },
+    async (args) => {
+      try {
+        return toJsonText(await service.getTask(args.task_id));
+      } catch (error) {
+        return toErrorResult(error);
+      }
+    }
+  );
+
+  server.registerTool(
+    "renew_lease",
+    {
+      description:
+        "Heartbeat: extend the lease on a claimed/in-progress task you hold so it is not reaped and handed to another agent. Fails if the task is not held by agent_id or the lease already expired.",
+      inputSchema: {
+        task_id: z.string().min(1),
+        agent_id: z.string().min(1).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        assertWritable();
+        return toJsonText(
+          await service.renewTaskLease({
+            taskId: args.task_id,
+            agentId: args.agent_id,
+          })
+        );
+      } catch (error) {
+        return toErrorResult(error);
+      }
+    }
+  );
+
+  server.registerTool(
+    "recommend_model",
+    {
+      description:
+        "Recommend the model tier/model for a task (by task_id) or a given complexity, and whether current_model is allowed to claim it. Read-only.",
+      inputSchema: {
+        task_id: z.string().min(1).optional(),
+        complexity: TaskComplexitySchema.optional(),
+        current_model: z.string().min(1).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        return toJsonText(
+          await service.recommendModel({
+            taskId: args.task_id,
+            complexity: args.complexity,
+            currentModel: args.current_model,
+          })
+        );
+      } catch (error) {
+        return toErrorResult(error);
+      }
+    }
+  );
+
+  server.registerTool(
     "list_vault_tree",
     {
       description:

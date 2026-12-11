@@ -38,6 +38,7 @@ import type {
   WorkspaceRole,
   WorkspaceTokenRecord,
 } from "../repository.js";
+import { assertRenewableLease } from "../repository.js";
 import { sanitizeLogPayload } from "../sanitize.js";
 import { ensureSqliteSchema } from "./bootstrap.js";
 
@@ -1176,6 +1177,47 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
       const updated = this.db
         .prepare("SELECT * FROM tasks WHERE workspace_id = ? AND id = ?")
         .get(workspaceId, normalizedId) as SqliteRow;
+      return mapTask(updated);
+    });
+  }
+
+  async renewLease(input: {
+    workspaceId: string;
+    taskId: string;
+    agentId: string;
+    leaseTtlMinutes: number;
+  }): Promise<TaskRecord> {
+    return this.withImmediateTransaction(() => {
+      const nowMs = Date.now();
+      const normalizedId = input.taskId.toUpperCase();
+      const existing = this.db
+        .prepare("SELECT * FROM tasks WHERE workspace_id = ? AND id = ?")
+        .get(input.workspaceId, normalizedId) as SqliteRow | undefined;
+      if (!existing) throw new Error(`Task not found: ${normalizedId}`);
+      assertRenewableLease(
+        mapTask(existing),
+        input.agentId,
+        nowMs
+      );
+      const leaseExpiresMs = nowMs + input.leaseTtlMinutes * 60_000;
+      this.db
+        .prepare(
+          `UPDATE tasks
+           SET lease_expires_at = ?, version = version + 1, updated_at = ?
+           WHERE workspace_id = ? AND id = ?`
+        )
+        .run(leaseExpiresMs, nowMs, input.workspaceId, normalizedId);
+      this.insertLogSync({
+        workspaceId: input.workspaceId,
+        taskId: normalizedId,
+        agentId: input.agentId,
+        action: "lease.renewed",
+        payload: { leaseExpiresAt: new Date(leaseExpiresMs).toISOString() },
+        nowMs,
+      });
+      const updated = this.db
+        .prepare("SELECT * FROM tasks WHERE workspace_id = ? AND id = ?")
+        .get(input.workspaceId, normalizedId) as SqliteRow;
       return mapTask(updated);
     });
   }

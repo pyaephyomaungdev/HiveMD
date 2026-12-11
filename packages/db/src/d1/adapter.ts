@@ -34,6 +34,7 @@ import type {
   WorkspaceRole,
   WorkspaceTokenRecord,
 } from "../repository.js";
+import { assertRenewableLease } from "../repository.js";
 import { sanitizeLogPayload } from "../sanitize.js";
 import type { D1Executor } from "./client.js";
 
@@ -975,6 +976,36 @@ export class D1HivemarkRepository implements HivemarkRepository {
       agentId: actorId,
       action: "lock.released",
       payload: { previousAssignee: existing.assignee },
+    });
+    return mapTask(rows[0]!);
+  }
+
+  async renewLease(input: {
+    workspaceId: string;
+    taskId: string;
+    agentId: string;
+    leaseTtlMinutes: number;
+  }): Promise<TaskRecord> {
+    await this.ensureReady();
+    const id = input.taskId.toUpperCase();
+    const existing = await this.getTask(input.workspaceId, id);
+    if (!existing) throw new Error(`Task not found: ${id}`);
+    const nowMs = Date.now();
+    assertRenewableLease(existing, input.agentId, nowMs);
+    const leaseExpiresMs = nowMs + input.leaseTtlMinutes * 60_000;
+    const rows = await this.executor.query<D1Row>(
+      `UPDATE tasks
+       SET lease_expires_at = ?, version = version + 1, updated_at = ?
+       WHERE workspace_id = ? AND id = ?
+       RETURNING *`,
+      [leaseExpiresMs, nowMs, input.workspaceId, id]
+    );
+    await this.appendLog({
+      workspaceId: input.workspaceId,
+      taskId: id,
+      agentId: input.agentId,
+      action: "lease.renewed",
+      payload: { leaseExpiresAt: new Date(leaseExpiresMs).toISOString() },
     });
     return mapTask(rows[0]!);
   }

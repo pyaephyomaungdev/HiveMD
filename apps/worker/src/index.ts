@@ -483,6 +483,73 @@ function createWorkerMcpServer(
   );
 
   server.registerTool(
+    "get_task",
+    {
+      description:
+        "Read a single task by id (e.g. TASK-001): structured fields plus its Markdown source.",
+      inputSchema: { task_id: z.string().min(1) },
+    },
+    async (args) => {
+      try {
+        return ok(await service.getTask(args.task_id));
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "renew_lease",
+    {
+      description:
+        "Heartbeat: extend the lease on a claimed/in-progress task you hold. Fails if not held by agent_id or already expired.",
+      inputSchema: {
+        task_id: z.string().min(1),
+        agent_id: z.string().min(1).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok(
+          await service.renewTaskLease({
+            taskId: args.task_id,
+            agentId: args.agent_id,
+          })
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "recommend_model",
+    {
+      description:
+        "Recommend the model for a task (by task_id) or complexity, and whether current_model may claim it. Read-only.",
+      inputSchema: {
+        task_id: z.string().min(1).optional(),
+        complexity: z.enum(["low", "medium", "high"]).optional(),
+        current_model: z.string().min(1).optional(),
+      },
+    },
+    async (args) => {
+      try {
+        return ok(
+          await service.recommendModel({
+            taskId: args.task_id,
+            complexity: args.complexity,
+            currentModel: args.current_model,
+          })
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
     "release_task_lock",
     {
       description: "Release a claimed task lock back to ready.",

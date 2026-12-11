@@ -754,6 +754,91 @@ export class HivemarkService {
     return this.repo.listTasks(this.workspace.id, filter);
   }
 
+  async getTask(taskId: string): Promise<{
+    task: TaskRecord;
+    relPath: string | null;
+    markdown: string | null;
+  }> {
+    this.ensureInitialized();
+    await this.reapAndSyncExpiredLocks();
+    const task = await this.repo.getTask(this.workspace.id, taskId);
+    if (!task) {
+      throw new Error(`Task not found: ${taskId.toUpperCase()}`);
+    }
+    try {
+      const note = await this.readVaultNoteByPathOrSlug(task.id.toLowerCase());
+      return { task, relPath: note.relPath, markdown: note.content };
+    } catch {
+      return { task, relPath: null, markdown: null };
+    }
+  }
+
+  async renewTaskLease(input: {
+    taskId: string;
+    agentId?: string;
+  }): Promise<{ task: TaskRecord; leaseExpiresAt: string | null }> {
+    this.ensureInitialized();
+    const agentId = input.agentId?.trim() || this.defaultAgentId;
+    const task = await this.repo.renewLease({
+      workspaceId: this.workspace.id,
+      taskId: input.taskId,
+      agentId,
+      leaseTtlMinutes: this.config.lease_ttl_minutes,
+    });
+    return {
+      task,
+      leaseExpiresAt: task.leaseExpiresAt
+        ? task.leaseExpiresAt.toISOString()
+        : null,
+    };
+  }
+
+  async recommendModel(input: {
+    taskId?: string;
+    complexity?: TaskComplexity;
+    currentModel?: string;
+  }): Promise<{
+    complexity: TaskComplexity;
+    taskId: string | null;
+    currentModel: string;
+    currentModelCanClaim: boolean;
+    routing: ReturnType<typeof resolveModelForTask>;
+  }> {
+    this.ensureInitialized();
+    let complexity = input.complexity;
+    let preferredModel: string | null = null;
+    let taskId: string | null = null;
+    if (input.taskId) {
+      const task = await this.repo.getTask(this.workspace.id, input.taskId);
+      if (!task) {
+        throw new Error(`Task not found: ${input.taskId.toUpperCase()}`);
+      }
+      taskId = task.id;
+      complexity = task.complexity;
+      preferredModel = task.preferredModel ?? null;
+    }
+    if (!complexity) {
+      throw new Error("Provide either task_id or complexity.");
+    }
+    const currentModel = input.currentModel?.trim() || "auto";
+    const allowed = resolveAllowedComplexitiesForModel(
+      currentModel,
+      this.catalog
+    );
+    return {
+      complexity,
+      taskId,
+      currentModel,
+      currentModelCanClaim: allowed.includes(complexity),
+      routing: resolveModelForTask({
+        currentModel,
+        taskComplexity: complexity,
+        preferredModel,
+        catalog: this.catalog,
+      }),
+    };
+  }
+
   async releaseTaskLock(
     taskId: string,
     actorId?: string

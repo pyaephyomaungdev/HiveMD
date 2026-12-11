@@ -241,6 +241,16 @@ export interface HivemarkRepository {
   handoffTask(input: HandoffTaskInput): Promise<TaskRecord>;
   completeTask(input: CompleteTaskInput): Promise<CompleteTaskResult>;
   releaseLock(workspaceId: string, taskId: string, actorId: string): Promise<TaskRecord>;
+  /**
+   * Extends the lease of a claimed/in_progress task held by `agentId`.
+   * Throws if the task is missing, not held by the agent, or already expired.
+   */
+  renewLease(input: {
+    workspaceId: string;
+    taskId: string;
+    agentId: string;
+    leaseTtlMinutes: number;
+  }): Promise<TaskRecord>;
   reapExpiredLocks(workspaceId: string, now?: Date): Promise<string[]>;
 
   appendLog(input: {
@@ -269,4 +279,28 @@ export interface HivemarkRepository {
   ): Promise<{ token: WorkspaceTokenRecord; workspaceId: string } | null>;
   listWorkspaceTokens(workspaceId: string): Promise<WorkspaceTokenRecord[]>;
   revokeWorkspaceToken(workspaceId: string, tokenId: string): Promise<boolean>;
+}
+
+/**
+ * Shared guard for `renewLease`: the task must be claimed/in_progress, held by
+ * `agentId`, and its lease must not have expired yet.
+ */
+export function assertRenewableLease(
+  task: TaskRecord,
+  agentId: string,
+  nowMs: number
+): void {
+  if (task.status !== "claimed" && task.status !== "in_progress") {
+    throw new Error(
+      `Cannot renew lease: ${task.id} is '${task.status}', not claimed or in_progress`
+    );
+  }
+  if (task.assignee !== agentId) {
+    throw new Error(
+      `Cannot renew lease: ${task.id} is held by '${task.assignee ?? "nobody"}', not '${agentId}'`
+    );
+  }
+  if (task.leaseExpiresAt && task.leaseExpiresAt.getTime() <= nowMs) {
+    throw new Error(`Cannot renew lease: lease on ${task.id} already expired`);
+  }
 }

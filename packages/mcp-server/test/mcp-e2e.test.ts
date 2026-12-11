@@ -192,6 +192,86 @@ describe("MCP Server E2E", () => {
       };
       expect(claimed2.task.id).toBe("TASK-042");
 
+      // 5b. get_task / renew_lease / recommend_model
+      const getTaskRes = parseToolJson(
+        await client.callTool({
+          name: "get_task",
+          arguments: { task_id: "task-042" },
+        })
+      ) as {
+        task: { id: string; status: string; assignee: string };
+        relPath: string | null;
+        markdown: string | null;
+      };
+      expect(getTaskRes.task.id).toBe("TASK-042");
+      expect(getTaskRes.task.assignee).toBe("claude-code");
+      expect(getTaskRes.relPath).toBe("tasks/TASK-042.md");
+      expect(getTaskRes.markdown).toContain("TASK-042");
+
+      const missingTask = await client.callTool({
+        name: "get_task",
+        arguments: { task_id: "TASK-999" },
+      });
+      expect(missingTask.isError).toBe(true);
+
+      const wrongOwner = await client.callTool({
+        name: "renew_lease",
+        arguments: { task_id: "TASK-042", agent_id: "antigravity" },
+      });
+      expect(wrongOwner.isError).toBe(true);
+
+      const before = (
+        parseToolJson(
+          await client.callTool({
+            name: "get_task",
+            arguments: { task_id: "TASK-042" },
+          })
+        ) as { task: { leaseExpiresAt: string } }
+      ).task.leaseExpiresAt;
+      await new Promise((r) => setTimeout(r, 15));
+      const renewed = parseToolJson(
+        await client.callTool({
+          name: "renew_lease",
+          arguments: { task_id: "TASK-042", agent_id: "claude-code" },
+        })
+      ) as { leaseExpiresAt: string; task: { status: string } };
+      expect(renewed.task.status).toBe("claimed");
+      expect(Date.parse(renewed.leaseExpiresAt)).toBeGreaterThan(
+        Date.parse(before)
+      );
+
+      const rec = parseToolJson(
+        await client.callTool({
+          name: "recommend_model",
+          arguments: {
+            task_id: "TASK-042",
+            current_model: "google/gemini-2.5-flash",
+          },
+        })
+      ) as {
+        taskId: string;
+        complexity: string;
+        currentModelCanClaim: boolean;
+        routing: { resolvedModel: string };
+      };
+      expect(rec.taskId).toBe("TASK-042");
+      expect(typeof rec.routing.resolvedModel).toBe("string");
+
+      const recByTier = parseToolJson(
+        await client.callTool({
+          name: "recommend_model",
+          arguments: { complexity: "high", current_model: "auto" },
+        })
+      ) as { currentModelCanClaim: boolean; complexity: string };
+      expect(recByTier.complexity).toBe("high");
+      expect(recByTier.currentModelCanClaim).toBe(true);
+
+      const recNoInput = await client.callTool({
+        name: "recommend_model",
+        arguments: {},
+      });
+      expect(recNoInput.isError).toBe(true);
+
       // 6. complete_task without valid test evidence -> rejected by Evidence Gate
       const badComplete = await client.callTool({
         name: "complete_task",

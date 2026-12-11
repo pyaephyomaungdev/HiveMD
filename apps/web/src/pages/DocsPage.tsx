@@ -71,7 +71,7 @@ const DOC_SECTIONS: DocSectionMeta[] = [
   {
     id: "mcp-reference",
     title: "MCP Server Reference",
-    subtitle: "11 tools, resources, prompt & /next-hivemd execution loop",
+    subtitle: "14 tools, resources, prompt & /next-hivemd execution loop",
     icon: Terminal,
     keywords: "mcp tools claim_next_task complete_task evidence gate next",
   },
@@ -511,11 +511,11 @@ pnpm run disconnect`}
 
             <SectionCard
               id="mcp-reference"
-              title="4. MCP Server Reference (11 Tools + /next-hivemd)"
+              title="4. MCP Server Reference (14 Tools + /next-hivemd)"
               badge="Stdio & Streamable HTTP"
             >
               <p>
-                HiveMD exposes 11 tools over both local{" "}
+                HiveMD exposes 14 tools over both local{" "}
                 <code className="font-mono text-hm-ink">stdio</code> and Streamable HTTP (
                 <code className="font-mono text-hm-ink">/api/mcp</code>):
               </p>
@@ -535,6 +535,9 @@ pnpm run disconnect`}
                       ["handoff_task", "Release lock & append ## Agent Handoff Notes"],
                       ["complete_task", "Verify git SHA + passing tests, unlock backlog tasks"],
                       ["list_tasks", "List tasks after reaping expired leases"],
+                      ["get_task", "Read one task: fields, lease & Markdown source"],
+                      ["renew_lease", "Heartbeat: extend your task lease before it expires"],
+                      ["recommend_model", "Suggest model for a task or complexity (read-only)"],
                       ["release_task_lock", "Manually unlock a claimed task"],
                       ["list_vault_tree", "Browse folders & Markdown files"],
                       ["search_vault_notes", "Full-text search across notes"],

@@ -7,7 +7,7 @@ When the user invokes `/next` (or asks you to pick up the next HiveMD task), fol
    - If `claimed: false`, report that no matching ready tasks remain and stop.
 2. **Load Graph-Aware Context:** Call `get_graph_context` with `task_id` and `depth: 1` (use `depth: 2` only if you need broader architecture context). Use `search_vault_notes`, `read_vault_note`, or `list_vault_tree` if you need additional docs, and `write_vault_note` to document architecture notes under `knowledge/` or `clusters/`. Do NOT scan unrelated files.
 3. **Execute & Verify:**
-   - Implement the task objective cleanly.
+   - Implement the task objective cleanly. For long-running work, call `renew_lease` with `task_id` periodically so the lock is not reaped and handed to another agent.
    - Run the project's real test/typecheck/lint suite and record the exact passing summary.
    - Commit your changes cleanly in git (`git commit`).
 4. **Complete or Handoff:**

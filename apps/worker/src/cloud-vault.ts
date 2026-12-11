@@ -721,6 +721,75 @@ export class CloudHivemarkService {
     };
   }
 
+  async getTask(taskId: string) {
+    const task = await this.repo.getTask(this.workspace.id, taskId);
+    if (!task) {
+      throw new Error(`Task not found: ${taskId.toUpperCase()}`);
+    }
+    const relPath = `tasks/${task.id}.md`;
+    const file = await this.repo.getVaultFile(this.workspace.id, relPath);
+    return {
+      task,
+      relPath: file ? relPath : null,
+      markdown: file ? file.content : null,
+    };
+  }
+
+  async renewTaskLease(input: { taskId: string; agentId?: string }) {
+    const agentId = input.agentId?.trim() || this.defaultAgentId;
+    const task = await this.repo.renewLease({
+      workspaceId: this.workspace.id,
+      taskId: input.taskId,
+      agentId,
+      leaseTtlMinutes: 30,
+    });
+    return {
+      task,
+      leaseExpiresAt: task.leaseExpiresAt
+        ? task.leaseExpiresAt.toISOString()
+        : null,
+    };
+  }
+
+  async recommendModel(input: {
+    taskId?: string;
+    complexity?: TaskComplexity;
+    currentModel?: string;
+  }) {
+    let complexity = input.complexity;
+    let preferredModel: string | null = null;
+    let taskId: string | null = null;
+    if (input.taskId) {
+      const task = await this.repo.getTask(this.workspace.id, input.taskId);
+      if (!task) {
+        throw new Error(`Task not found: ${input.taskId.toUpperCase()}`);
+      }
+      taskId = task.id;
+      complexity = task.complexity;
+      preferredModel = task.preferredModel ?? null;
+    }
+    if (!complexity) {
+      throw new Error("Provide either task_id or complexity.");
+    }
+    const currentModel = input.currentModel?.trim() || "auto";
+    const allowed = resolveAllowedComplexitiesForModel(
+      currentModel,
+      this.catalog
+    );
+    return {
+      complexity,
+      taskId,
+      currentModel,
+      currentModelCanClaim: allowed.includes(complexity),
+      routing: resolveModelForTask({
+        currentModel,
+        taskComplexity: complexity,
+        preferredModel,
+        catalog: this.catalog,
+      }),
+    };
+  }
+
   async releaseTaskLock(taskId: string, actorId = "human") {
     const task = await this.repo.releaseLock(
       this.workspace.id,

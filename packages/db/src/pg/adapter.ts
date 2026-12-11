@@ -35,6 +35,7 @@ import type {
   WorkspaceRole,
   WorkspaceTokenRecord,
 } from "../repository.js";
+import { assertRenewableLease } from "../repository.js";
 import { sanitizeLogPayload } from "../sanitize.js";
 import * as schema from "./schema.js";
 
@@ -1085,6 +1086,55 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
         payload: { previousAssignee: existing.assignee ?? null },
       });
 
+      return mapTask(updated!);
+    });
+  }
+
+  async renewLease(input: {
+    workspaceId: string;
+    taskId: string;
+    agentId: string;
+    leaseTtlMinutes: number;
+  }): Promise<TaskRecord> {
+    return this.db.transaction(async (tx) => {
+      const normalizedId = input.taskId.toUpperCase();
+      const [existing] = await tx
+        .select()
+        .from(schema.tasks)
+        .where(
+          and(
+            eq(schema.tasks.workspaceId, input.workspaceId),
+            eq(schema.tasks.id, normalizedId)
+          )
+        )
+        .limit(1);
+      if (!existing) throw new Error(`Task not found: ${normalizedId}`);
+      const now = new Date();
+      assertRenewableLease(mapTask(existing), input.agentId, now.getTime());
+      const leaseExpiresAt = new Date(
+        now.getTime() + input.leaseTtlMinutes * 60_000
+      );
+      const [updated] = await tx
+        .update(schema.tasks)
+        .set({
+          leaseExpiresAt,
+          version: sql`${schema.tasks.version} + 1`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(schema.tasks.workspaceId, input.workspaceId),
+            eq(schema.tasks.id, normalizedId)
+          )
+        )
+        .returning();
+      await tx.insert(schema.agentLogs).values({
+        workspaceId: input.workspaceId,
+        taskId: normalizedId,
+        agentId: input.agentId,
+        action: "lease.renewed",
+        payload: { leaseExpiresAt: leaseExpiresAt.toISOString() },
+      });
       return mapTask(updated!);
     });
   }
