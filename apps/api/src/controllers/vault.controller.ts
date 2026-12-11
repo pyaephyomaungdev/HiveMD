@@ -1,4 +1,5 @@
 import { access } from "node:fs/promises";
+import path from "node:path";
 import {
   BadRequestException,
   Body,
@@ -46,6 +47,16 @@ const UploadVaultAssetBodySchema = z.object({
   dataBase64: z.string().min(1),
 });
 
+/** Canonical vault-relative path: resolves `.`/`..`/duplicate slashes and strips leading slashes. */
+function normalizeVaultRelPath(relPath: string): string {
+  const posix = path.posix.normalize(relPath.replace(/\\/g, "/").trim());
+  return posix.replace(/^(\.\/|\/)+/, "");
+}
+
+function isAgentProtectedPath(relPath: string): boolean {
+  return normalizeVaultRelPath(relPath).toLowerCase().startsWith("tasks/");
+}
+
 @Controller("api/vault")
 export class VaultController {
   constructor(
@@ -88,11 +99,8 @@ export class VaultController {
     @Req() req: Request & { principal?: AuthPrincipal }
   ) {
     const body = WriteVaultFileBodySchema.parse(rawBody);
-    const normalized = body.relPath.replace(/\\/g, "/").replace(/^\/+/, "").trim();
-    if (
-      normalized.toLowerCase().startsWith("tasks/") &&
-      req.principal?.role === "agent"
-    ) {
+    const normalized = normalizeVaultRelPath(body.relPath);
+    if (isAgentProtectedPath(normalized) && req.principal?.role === "agent") {
       throw new ForbiddenException(
         "Agent tokens cannot directly overwrite tasks/*.md; use task lifecycle endpoints or MCP tools."
       );
@@ -111,11 +119,8 @@ export class VaultController {
     @Req() req: Request & { principal?: AuthPrincipal }
   ) {
     const body = WriteVaultFileBodySchema.parse(rawBody);
-    const normalized = body.relPath.replace(/\\/g, "/").replace(/^\/+/, "").trim();
-    if (
-      normalized.toLowerCase().startsWith("tasks/") &&
-      req.principal?.role === "agent"
-    ) {
+    const normalized = normalizeVaultRelPath(body.relPath);
+    if (isAgentProtectedPath(normalized) && req.principal?.role === "agent") {
       throw new ForbiddenException(
         "Agent tokens cannot directly create tasks/*.md; use POST /api/tasks or create_task."
       );

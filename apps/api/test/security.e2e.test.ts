@@ -138,6 +138,26 @@ describe("HiveMD API Security & RBAC E2E", () => {
       ).status
     ).toBe(403);
 
+    // Path-obfuscated variants must be blocked for agents too
+    for (const relPath of [
+      "./tasks/TASK-NEW.md",
+      "knowledge/../tasks/TASK-NEW.md",
+      "Tasks//TASK-NEW.md",
+      "tasks/./TASK-NEW.md",
+    ]) {
+      for (const method of ["PUT", "POST"] as const) {
+        const res = await fetch(`${url}/api/vault/file`, {
+          method,
+          headers: {
+            Authorization: `Bearer ${agentToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ relPath, content: "# hacked" }),
+        });
+        expect([method, relPath, [400, 403].includes(res.status)]).toEqual([method, relPath, true]);
+      }
+    }
+
     expect(
       (
         await fetch(`${url}/api/vault/file?path=tasks/TASK-001.md`, {
