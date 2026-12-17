@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
+import { NativeDialog } from "@/components/ui/native-dialog";
 import { safeSetHTML } from "@/lib/sanitize";
 
 afterEach(() => {
@@ -52,8 +53,8 @@ describe("Hivemark Web App", () => {
       expect(
         screen.getByRole("heading", { name: "Task Board" })
       ).toBeInTheDocument();
+      expect(screen.getByText("TASK-042")).toBeInTheDocument();
     });
-    expect(screen.getByText("TASK-042")).toBeInTheDocument();
   });
 
   it("switches across Board, Graph, Agents & Logs, and Models views and creates a task", async () => {
@@ -279,5 +280,22 @@ describe("Hivemark Web App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
     expect(meta?.content).toBe("light dark");
+  });
+
+  it("does not invoke onClose when NativeDialog closes programmatically", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <NativeDialog open={true} onClose={onClose} title="Sign In">
+        <div>Body</div>
+      </NativeDialog>
+    );
+
+    rerender(
+      <NativeDialog open={false} onClose={onClose} title="Sign In">
+        <div>Body</div>
+      </NativeDialog>
+    );
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

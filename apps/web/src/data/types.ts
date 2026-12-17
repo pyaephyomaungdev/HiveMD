@@ -175,6 +175,14 @@ export interface CreateTaskPayload {
   dependsOn: string[];
   relatedDocs: string[];
   evidenceRequired: ("git_commit" | "test_output")[];
+  /** Repo paths/globs this task will modify; locked while the task is claimed. */
+  scope?: string[];
+}
+
+export interface TaskDetails {
+  dependencies: string[];
+  markdown: string | null;
+  scope: string[];
 }
 
 export interface CompleteTaskPayload {

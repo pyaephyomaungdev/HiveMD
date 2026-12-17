@@ -124,5 +124,121 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     const mcpText = await mcpRes.text();
     expect(mcpText).toContain("claim_next_task");
     expect(mcpText).toContain("write_vault_note");
+
+    // 6. Invalid role on POST /api/auth/tokens is rejected (400)
+    const badRoleRes = await worker.fetch(
+      new Request("https://hivemd.example/api/auth/tokens", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ name: "bad", role: "superadmin" }),
+      }),
+      env
+    );
+    expect(badRoleRes.status).toBe(400);
+
+    // 7. Create an agent token and verify leading-whitespace tasks/ write-guard cannot be bypassed
+    const agentTokRes = await worker.fetch(
+      new Request("https://hivemd.example/api/auth/tokens", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ name: "ci-agent", role: "agent" }),
+      }),
+      env
+    );
+    expect(agentTokRes.status).toBe(200);
+    const { rawToken: agentToken } = (await agentTokRes.json()) as {
+      rawToken: string;
+    };
+
+    const bypassRes = await worker.fetch(
+      new Request("https://hivemd.example/api/vault/file", {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${agentToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          relPath: " tasks/TASK-001.md",
+          content: "# hijacked",
+        }),
+      }),
+      env
+    );
+    expect(bypassRes.status).toBe(403);
+
+    // 8. CORS headers on /api/health and OPTIONS preflight + /api/tasks & /api/logs filters
+    const corsEnv = {
+      ...env,
+      HIVEMARK_CORS_ORIGINS: "https://app.hivemd.example",
+    };
+    const preflightRes = await worker.fetch(
+      new Request("https://hivemd.example/api/health", {
+        method: "OPTIONS",
+        headers: { Origin: "https://app.hivemd.example" },
+      }),
+      corsEnv
+    );
+    expect(preflightRes.status).toBe(204);
+    expect(preflightRes.headers.get("Access-Control-Allow-Origin")).toBe(
+      "https://app.hivemd.example"
+    );
+
+    const healthRes = await worker.fetch(
+      new Request("https://hivemd.example/api/health", {
+        method: "GET",
+        headers: { Origin: "https://app.hivemd.example" },
+      }),
+      corsEnv
+    );
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.headers.get("Access-Control-Allow-Origin")).toBe(
+      "https://app.hivemd.example"
+    );
+
+    const claimRes = await worker.fetch(
+      new Request("https://hivemd.example/api/tasks/claim", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ agentId: "ci-agent", currentModel: "auto" }),
+      }),
+      env
+    );
+    expect(claimRes.status).toBe(200);
+
+    const filteredTasksRes = await worker.fetch(
+      new Request("https://hivemd.example/api/tasks?status=claimed", {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }),
+      env
+    );
+    expect(filteredTasksRes.status).toBe(200);
+    const filteredTasksJson = (await filteredTasksRes.json()) as {
+      tasks: Array<{ id: string }>;
+      countsByStatus: Record<string, number>;
+    };
+    expect(filteredTasksJson.tasks).toHaveLength(1);
+    expect(filteredTasksJson.countsByStatus.claimed).toBe(1);
+
+    const filteredLogsRes = await worker.fetch(
+      new Request("https://hivemd.example/api/logs?taskId=TASK-001", {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }),
+      env
+    );
+    expect(filteredLogsRes.status).toBe(200);
+    const filteredLogsJson = (await filteredLogsRes.json()) as {
+      logs: Array<{ taskId: string | null }>;
+    };
+    expect(filteredLogsJson.logs.length).toBeGreaterThan(0);
+    expect(filteredLogsJson.logs.every((l) => l.taskId === "TASK-001")).toBe(true);
   });
 });

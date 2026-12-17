@@ -129,6 +129,7 @@ See **[`docs/TEAM-SETUP.md`](docs/TEAM-SETUP.md)** for step-by-step Cloudflare D
 - **Opt-In Team Sync (Cloudflare D1 / PostgreSQL + Scoped Tokens):** Deploy 100% free on **Cloudflare Workers + D1** (`apps/worker`), connect Git-backed local vaults to remote D1 (`DATABASE_URL=d1://...`), or self-host with PostgreSQL + Docker (`docker-compose.yml`), protected by SHA-256 hashed scoped tokens (`admin` / `agent` / `viewer`), `HttpOnly; SameSite=Strict` session cookies, or optional Clerk / Cloudflare Access JWTs.
 - **Hardened Security Boundaries:** Verified against [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) — DNS-rebinding `Host` guards, fail-closed remote startup checks, binary image magic-byte verification, RBAC evidence-gate protection, sliding-window rate limiting, and audit log secret redaction.
 - **Zero-Config Model Auto-Tiering:** Syncs OpenRouter / LiteLLM pricing (with bundled offline fallback) into **Tier 1 Low** (`<$1/1M`), **Tier 2 Medium** (`$1–$5/1M`), and **Tier 3 High** (`>$5/1M`) across Google, Anthropic, xAI, and Z.AI.
+- **Path Locks + Per-Task Git Worktrees:** Declare `scope: [apps/web/**]` on a task and no second agent can claim a task touching the same paths while it is held. With `use_worktrees: true` (or `claim_next_task({ worktree: true })`) each claimed task gets its own checkout at `.hivemd/worktrees/TASK-xxx` on branch `hivemd/task-xxx`, so parallel agents never edit the same working tree. See [Parallel agents on one repo](#parallel-agents).
 - **Evidence Gate + Auto-Unlock:** `complete_task` verifies Git commit SHAs via `git rev-parse --verify` and blocks placeholder test summaries before writing `## Evidence` and promoting dependent `backlog` tasks to `ready`.
 - **System-Aware Light & Dark Mode:** Follows OS `prefers-color-scheme` by default with a zero-FOUC `color-scheme` override toggle across Overview, Dashboard, Docs, and Trust pages.
 - **Safe Task Deletion & OTA Updates:** Delete tasks directly from the Dashboard Task Inspector (with active-claim warnings and soft-delete backup to `.hivemark/trash/`), and stay current with built-in `/api/system/version` update notifications, `hivemd --version`, and `hivemd update`.
@@ -186,10 +187,10 @@ HiveMD exposes **14 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over
 
 | Kind | Name | Purpose |
 | :--- | :--- | :--- |
-| Tool | `claim_next_task` | Atomically claim the highest-priority `ready` task matching model tier & optional cluster |
+| Tool | `claim_next_task` | Atomically claim the highest-priority `ready` task matching model tier & optional cluster, skipping tasks whose `scope` is locked; `worktree: true` returns an isolated git worktree |
 | Tool | `list_tasks` | List tasks (after reaping expired 30-min leases) filtered by status, tier, cluster, or assignee |
 | Tool | `get_graph_context` | Fetch 1-hop or 2-hop `[[wikilink]]` cluster, dependencies, and architecture notes |
-| Tool | `create_task` | Create a new `tasks/TASK-xxx.md` card and sync graph edges |
+| Tool | `create_task` | Create a new `tasks/TASK-xxx.md` card and sync graph edges; optional `scope` (paths/globs) acts as a path lock |
 | Tool | `handoff_task` | Release lock, append handoff notes, and optionally adjust complexity tier |
 | Tool | `get_task` | Read one task by id: structured fields (status, assignee, lease, model) plus its Markdown source |
 | Tool | `renew_lease` | Heartbeat: extend the lease on a task you hold so it is not reaped mid-work |
@@ -204,6 +205,34 @@ HiveMD exposes **14 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over
 | Resource | `hivemark://models/catalog` | Synced model pricing and Tier 1/2/3 classifications |
 | Resource | `hivemark://vault/note/{slug}` | Dynamic resource template to read any vault note by slug |
 | Prompt | `next-task` | Guided `/next-hivemd` workflow prompt for IDE agents |
+
+### <a id="parallel-agents"></a>Parallel Agents on One Repo (Path Locks & Worktrees)
+
+Task locks stop two agents from taking the **same task**; path locks and worktrees stop them from editing the **same files**.
+
+**1. Path locks (`scope`).** List the files or folders a task will change, in its frontmatter, the `create_task` tool, or the Dashboard's *Create Task* dialog:
+
+```yaml
+---
+id: TASK-051
+title: Redesign login form
+scope:
+  - apps/web/src/pages/LoginPage.tsx
+  - apps/web/src/i18n/**
+---
+```
+
+While TASK-051 is `claimed` or `in_progress`, `claim_next_task` skips any other task whose scope overlaps (for example `apps/web/src/i18n/my.json`) and reports why in `scopeConflicts`. Patterns are repo-relative: a plain path covers a file or a whole folder, `*` matches within one segment, `**` matches any depth. Tasks without a `scope` are never blocked. Two agents racing for overlapping tasks are resolved deterministically: the later claim backs off. Locks hold on SQLite, Postgres and Cloudflare D1 alike.
+
+On `complete_task`, files the evidence commit changed outside the scope are reported in `outOfScopeFiles` and flagged in `## Evidence` (a warning, not a block).
+
+**2. Worktrees.** Turn them on for every claim in the vault config, `.hivemd/vault/.hivemark/config.yaml`:
+
+```yaml
+use_worktrees: true
+```
+
+or per claim with `claim_next_task({ worktree: true })`. The result includes `worktree.path` (`.hivemd/worktrees/TASK-051`) and `worktree.branch` (`hivemd/task-051`). The agent works and commits there; `complete_task` removes the clean checkout but keeps the branch for you to merge (`git merge hivemd/task-051`). A worktree with uncommitted changes is never deleted. Worktrees need a local git repository, so the Cloudflare Worker supports path locks only.
 
 ### Environment Variables
 
@@ -242,6 +271,17 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 ## Changelog
 
 <details open>
+<summary><strong>[Unreleased] — Path Locks, Task Worktrees & Safer Self-Update</strong></summary>
+
+* Added task `scope` path locks (local SQLite, Postgres, Cloudflare D1): overlapping tasks cannot be claimed in parallel, with race-safe back-off and `scopeConflicts` reasons.
+* Added per-task git worktrees (`use_worktrees` / `claim_next_task({ worktree: true })`) on `hivemd/<task-id>` branches, cleaned up on completion.
+* `complete_task` now flags commit files outside the task scope (`outOfScopeFiles`, `task.scope_violation` log).
+* Dashboard: *Scope* field in Create Task and a Scope section in the Task Inspector.
+* Fixed self-update (`hivemd update` and the dashboard Update button) so it only updates HiveMD's own checkout, never the project it is managing.
+
+</details>
+
+<details>
 <summary><strong>[0.1.10] - 2026-12-09 — Codex, Gemini CLI & OpenCode Support + Dark Mode</strong></summary>
 
 * Added 1-click MCP auto-connect and Works-with branding for **Codex** (`~/.codex/config.toml` TOML), **Gemini CLI** (`~/.gemini/settings.json`), and **OpenCode** (`~/.config/opencode/opencode.json`).

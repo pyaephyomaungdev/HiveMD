@@ -96,14 +96,54 @@ async function main() {
 
   const rootPkgPath = path.join(repoRoot, "package.json");
   const distPkgPath = path.join(distDir, "package.json");
-  if (existsSync(rootPkgPath) && existsSync(distPkgPath)) {
-    const rootPkg = JSON.parse(readFileSync(rootPkgPath, "utf8"));
-    const distPkg = JSON.parse(readFileSync(distPkgPath, "utf8"));
-    if (typeof rootPkg.version === "string" && rootPkg.version.trim()) {
-      distPkg.version = rootPkg.version.trim();
-      writeFileSync(distPkgPath, `${JSON.stringify(distPkg, null, 2)}\n`, "utf8");
-    }
-  }
+  const rootPkg = existsSync(rootPkgPath)
+    ? JSON.parse(readFileSync(rootPkgPath, "utf8"))
+    : {};
+  const pkgVersion =
+    typeof rootPkg.version === "string" && rootPkg.version.trim()
+      ? rootPkg.version.trim()
+      : "0.1.11";
+
+  const distPkg = {
+    name: "hivemd",
+    version: pkgVersion,
+    description:
+      "Local-first Markdown vault & multi-agent MCP coordinator for Antigravity, Claude Code, Cursor, and ZCode.",
+    license: "MIT",
+    type: "module",
+    homepage: "https://hivemd.pyaephyomaung.dev",
+    repository: {
+      type: "git",
+      url: "https://github.com/pyaephyomaungdev/HiveMD.git",
+    },
+    keywords: [
+      "hivemd",
+      "mcp",
+      "markdown",
+      "vault",
+      "ai-agents",
+      "claude-code",
+      "cursor",
+      "antigravity",
+      "sqlite",
+    ],
+    engines: {
+      node: ">=22.5.0",
+    },
+    bin: {
+      hivemd: "./cli.js",
+    },
+    files: ["cli.js", "README.md", "LICENSE", "web"],
+    dependencies: {
+      "@modelcontextprotocol/sdk": "^1.32.2",
+      chokidar: "^4.0.3",
+      "drizzle-orm": "^0.45.4",
+      "js-yaml": "^4.1.1",
+      pg: "^8.16.3",
+      zod: "^4.3.6",
+    },
+  };
+  writeFileSync(distPkgPath, `${JSON.stringify(distPkg, null, 2)}\n`, "utf8");
 
   console.log(`Built standalone npm package (+ web dashboard): ${outFile}`);
 }

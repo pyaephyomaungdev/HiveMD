@@ -4,6 +4,7 @@ set -euo pipefail
 MAX_ITERATIONS="${HIVEMARK_MAX_ITERATIONS:-10}"
 SLEEP_SECONDS="${HIVEMARK_LOOP_SLEEP:-5}"
 VAULT_PATH="${HIVEMARK_VAULT_PATH:-$(pwd)}"
+export HIVEMARK_VAULT_PATH="${VAULT_PATH}"
 
 if ! command -v claude >/dev/null 2>&1; then
   echo "Error: claude CLI not found in PATH." >&2
@@ -14,7 +15,7 @@ echo "[hivemark-loop] Starting batch worker (vault=${VAULT_PATH}, max_iterations
 
 for ((i = 1; i <= MAX_ITERATIONS; i++)); do
   echo "[hivemark-loop] Iteration ${i}/${MAX_ITERATIONS}"
-  OUTPUT="$(claude -p "/next — Follow the Hivemark /next rule strictly. If claim_next_task returns claimed:false, reply exactly HIVEMARK_NO_TASKS." --output-format text)"
+  OUTPUT="$(claude -p "/next-hivemd — Follow the HiveMD /next-hivemd rule strictly. If claim_next_task returns claimed:false, reply exactly HIVEMARK_NO_TASKS." --output-format text)"
   echo "$OUTPUT"
 
   if echo "$OUTPUT" | grep -q "HIVEMARK_NO_TASKS"; then

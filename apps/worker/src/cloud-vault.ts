@@ -4,18 +4,20 @@ import {
   EvidenceGateError,
   VaultPathError,
   classifyModelTier,
+  detectDependencyCycle,
   detectImageMagicMime,
   extractTaskFrontmatterEdges,
   inferNodeType,
   normalizeSlug,
+  normalizeTaskScope,
   parseMarkdownDocument,
   parseTaskDocument,
   resolveAllowedComplexitiesForModel,
   resolveModelForTask,
   serializeMarkdownDocument,
   upsertMarkdownSection,
+  validateTaskEvidence,
   type CatalogModelEntry,
-  type EvidenceFailure,
   type EvidencePayload,
   type EvidenceRequirement,
   type SubgraphEdge,
@@ -25,6 +27,8 @@ import {
 import {
   D1HivemarkRepository,
   WorkerD1BindingExecutor,
+  claimNextTaskWithScopeGuard,
+  describeScopeConflicts,
   type D1DatabaseLike,
   type ListTasksFilter,
   type TaskRecord,
@@ -410,6 +414,56 @@ export class CloudHivemarkService {
     return res;
   }
 
+  async createVaultFolder(relPath: string): Promise<{ relPath: string }> {
+    const cleaned = normalizeCloudPath(relPath).replace(/\/+$/, "");
+    if (!cleaned || cleaned.includes(".")) {
+      throw new VaultPathError(`Invalid folder path: "${relPath}"`);
+    }
+    const placeholderPath = `${cleaned}/README.md`;
+    const existing = await this.repo.getVaultFile(this.workspace.id, placeholderPath);
+    if (!existing) {
+      const folderName = cleaned.split("/").pop() || cleaned;
+      await this.writeVaultFile(
+        placeholderPath,
+        `# ${folderName}\n\nFolder overview for \`${cleaned}\`.\n`,
+        this.defaultAgentId
+      );
+    }
+    return { relPath: cleaned };
+  }
+
+  async renameVaultFile(
+    fromRelPath: string,
+    toRelPath: string
+  ): Promise<{ fromRelPath: string; toRelPath: string }> {
+    const normalizedFrom = assertCloudMarkdownPath(fromRelPath);
+    const normalizedTo = assertCloudMarkdownPath(toRelPath);
+    if (normalizedFrom === normalizedTo) {
+      return { fromRelPath: normalizedFrom, toRelPath: normalizedTo };
+    }
+    const existingFrom = await this.repo.getVaultFile(
+      this.workspace.id,
+      normalizedFrom
+    );
+    if (!existingFrom) {
+      throw new VaultPathError(`Vault file not found: ${normalizedFrom}`);
+    }
+    const existingTo = await this.repo.getVaultFile(
+      this.workspace.id,
+      normalizedTo
+    );
+    if (existingTo) {
+      throw new VaultPathError(`Vault file already exists: ${normalizedTo}`);
+    }
+    await this.writeVaultFile(
+      normalizedTo,
+      existingFrom.content,
+      this.defaultAgentId
+    );
+    await this.deleteVaultFile(normalizedFrom);
+    return { fromRelPath: normalizedFrom, toRelPath: normalizedTo };
+  }
+
   async deleteVaultFile(relPath: string): Promise<{ relPath: string }> {
     const normalized = assertCloudMarkdownPath(relPath);
     const deleted = await this.repo.deleteVaultFile(
@@ -472,7 +526,9 @@ export class CloudHivemarkService {
     evidenceRequired?: EvidenceRequirement[];
     preferredModel?: string | null;
     agentId?: string;
+    scope?: string[];
   }) {
+    const scope = normalizeTaskScope(input.scope);
     const nextId = await this.repo.nextTaskId(this.workspace.id);
     const relPath = `tasks/${nextId}.md`;
     const complexity = input.complexity ?? "medium";
@@ -499,6 +555,7 @@ export class CloudHivemarkService {
       frontmatter.depends_on = dependsOn.map((d) => formatWikilink(d));
     }
     if (input.preferredModel) frontmatter.preferred_model = input.preferredModel;
+    if (scope.length > 0) frontmatter.scope = scope;
 
     const bodyLines = [`# ${nextId}: ${input.title}`, "", "## Objective", input.objective, ""];
     if (input.relatedDocs && input.relatedDocs.length > 0) {
@@ -507,6 +564,21 @@ export class CloudHivemarkService {
         bodyLines.push(`- ${formatWikilink(doc)}`);
       }
       bodyLines.push("");
+    }
+
+    if (dependsOn.length > 0) {
+      const existingTasks = await this.repo.listTasks(this.workspace.id);
+      const depMap = new Map<string, string[]>();
+      for (const t of existingTasks) {
+        depMap.set(
+          t.id.toUpperCase(),
+          await this.repo.getTaskDependencies(this.workspace.id, t.id)
+        );
+      }
+      const cycle = detectDependencyCycle(nextId, dependsOn, depMap);
+      if (cycle) {
+        throw new CircularDependencyError(cycle);
+      }
     }
 
     const md = serializeMarkdownDocument(frontmatter, bodyLines.join("\n"));
@@ -523,23 +595,31 @@ export class CloudHivemarkService {
     currentModel: string;
     skills?: string[];
     clusterSlug?: string;
+    taskId?: string;
   }) {
     const agentId = input.agentId?.trim() || this.defaultAgentId;
     const allowedComplexities = resolveAllowedComplexitiesForModel(
       input.currentModel,
       this.catalog
     );
-    const claimed = await this.repo.claimNextTask({
+    const guarded = await claimNextTaskWithScopeGuard(this.repo, {
       workspaceId: this.workspace.id,
       agentId,
+      taskId: input.taskId,
       resolvedModel: input.currentModel,
       allowedComplexities,
       clusterSlug: input.clusterSlug,
     });
+    const claimed = guarded.task;
+    const scopeConflicts =
+      guarded.conflicts.length > 0 ? guarded.conflicts : undefined;
     if (!claimed) {
       return {
         claimed: false,
-        reason: "No ready tasks available matching agent model tier",
+        reason: scopeConflicts
+          ? `No claimable task: path scopes are held by other agents (${describeScopeConflicts(scopeConflicts)})`
+          : "No ready tasks available matching agent model tier",
+        scopeConflicts,
       };
     }
 
@@ -585,7 +665,14 @@ export class CloudHivemarkService {
       });
     }
 
-    return { claimed: true, task: claimed, relPath, modelRouting };
+    return {
+      claimed: true,
+      task: claimed,
+      relPath,
+      modelRouting,
+      scope: guarded.scope,
+      ...(scopeConflicts ? { scopeConflicts } : {}),
+    };
   }
 
   async handoffTask(input: {
@@ -594,6 +681,7 @@ export class CloudHivemarkService {
     nextComplexity?: TaskComplexity;
     notes: string;
     targetStatus?: "ready" | "review";
+    force?: boolean;
   }) {
     const agentId = input.agentId?.trim() || this.defaultAgentId;
     const task = await this.repo.handoffTask({
@@ -603,6 +691,7 @@ export class CloudHivemarkService {
       nextComplexity: input.nextComplexity,
       notes: input.notes,
       targetStatus: input.targetStatus,
+      force: input.force,
     });
 
     const relPath = `tasks/${task.id}.md`;
@@ -641,6 +730,7 @@ export class CloudHivemarkService {
     agentId?: string;
     resolvedModel?: string | null;
     evidence: EvidencePayload;
+    force?: boolean;
   }) {
     const agentId = input.agentId?.trim() || this.defaultAgentId;
     const existing = await this.repo.getTask(this.workspace.id, input.taskId);
@@ -648,29 +738,16 @@ export class CloudHivemarkService {
       throw new Error(`Task not found: ${input.taskId}`);
     }
 
-    const failures: EvidenceFailure[] = [];
-    if (existing.evidenceRequired.includes("git_commit")) {
-      const sha = input.evidence.git_commit?.commitSha?.trim() ?? "";
-      if (!/^[0-9a-f]{7,40}$/i.test(sha)) {
-        failures.push({
-          requirement: "git_commit",
-          reason:
-            "Required git_commit.commitSha must be a valid 7-40 character hex commit SHA.",
-        });
-      }
-    }
-    if (existing.evidenceRequired.includes("test_output")) {
-      const testOut = input.evidence.test_output;
-      if (!testOut || testOut.exitCode !== 0 || testOut.summary.trim().length < 2) {
-        failures.push({
-          requirement: "test_output",
-          reason:
-            "Required test_output must have exitCode 0 and a non-empty summary.",
-        });
-      }
-    }
-    if (failures.length > 0) {
-      throw new EvidenceGateError(failures);
+    const validation = await validateTaskEvidence({
+      required: existing.evidenceRequired,
+      evidence: input.evidence,
+      repoRoot: ".",
+      vaultRoot: ".",
+      claimedAt: existing.claimedAt,
+      verifyGitRepo: false,
+    });
+    if (!validation.valid) {
+      throw new EvidenceGateError(validation.failures);
     }
 
     const result = await this.repo.completeTask({
@@ -678,7 +755,8 @@ export class CloudHivemarkService {
       taskId: input.taskId,
       agentId,
       resolvedModel: input.resolvedModel,
-      evidence: input.evidence,
+      evidence: validation.evidence,
+      force: input.force,
     });
 
     const relPath = `tasks/${result.task.id}.md`;
@@ -796,7 +874,28 @@ export class CloudHivemarkService {
       taskId,
       actorId
     );
-    return { task, relPath: `tasks/${task.id}.md` };
+    const relPath = `tasks/${task.id}.md`;
+    const file = await this.repo.getVaultFile(this.workspace.id, relPath);
+    if (file) {
+      const parsed = parseMarkdownDocument(file.content, relPath);
+      const updatedMd = serializeMarkdownDocument(
+        {
+          ...parsed.frontmatter,
+          status: task.status,
+          assignee: null,
+        },
+        parsed.body
+      );
+      await this.repo.putVaultFile({
+        workspaceId: this.workspace.id,
+        relPath,
+        content: updatedMd,
+        contentHash: await sha256HexWeb(updatedMd),
+        sizeBytes: new TextEncoder().encode(updatedMd).length,
+        updatedBy: actorId,
+      });
+    }
+    return { task, relPath };
   }
 
   async getGraphContext(input: {
@@ -880,7 +979,12 @@ export class CloudHivemarkService {
       /^data:image\/[a-z0-9.+-]+;base64,/i,
       ""
     );
-    const binStr = atob(stripped);
+    let binStr: string;
+    try {
+      binStr = atob(stripped);
+    } catch {
+      throw new VaultPathError("Malformed base64 image payload.");
+    }
     const bytes = new Uint8Array(binStr.length);
     for (let i = 0; i < binStr.length; i += 1) {
       bytes[i] = binStr.charCodeAt(i);
@@ -962,7 +1066,12 @@ export class CloudHivemarkService {
     if (!fallback) {
       throw new Error(`Vault asset not found: ${normalized}`);
     }
-    const binStr = atob(fallback.dataBase64);
+    let binStr: string;
+    try {
+      binStr = atob(fallback.dataBase64);
+    } catch {
+      throw new VaultPathError("Corrupted base64 asset payload.");
+    }
     const bytes = new Uint8Array(binStr.length);
     for (let i = 0; i < binStr.length; i += 1) {
       bytes[i] = binStr.charCodeAt(i);

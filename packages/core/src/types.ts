@@ -57,6 +57,8 @@ export type TaskFrontmatter = z.infer<typeof TaskFrontmatterSchema>;
 export const HivemarkConfigSchema = z.object({
   version: z.number().int().positive().default(1),
   lease_ttl_minutes: z.number().int().positive().default(30),
+  /** Give every claimed task its own git worktree under .hivemd/worktrees/. */
+  use_worktrees: z.boolean().default(false),
   default_evidence: z
     .array(EvidenceRequirementSchema)
     .default(["git_commit", "test_output"]),

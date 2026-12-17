@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeDialog } from "@/components/ui/native-dialog";
 import type { CompleteTaskPayload, TaskItem } from "@/data/types";
@@ -20,6 +20,11 @@ export function CompleteTaskDialog({
   const [passedCount, setPassedCount] = useState("1");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const taskId = task?.id ?? null;
+  useEffect(() => {
+    setError(null);
+  }, [taskId]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

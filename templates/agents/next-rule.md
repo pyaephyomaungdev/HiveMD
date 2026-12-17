@@ -4,7 +4,9 @@ When the user invokes `/next` (or asks you to pick up the next HiveMD task), fol
 
 1. **Claim a task:** Call `claim_next_task` with your `current_model` (and optional `cluster`).
    - Use `list_tasks` if you need to inspect backlog/claimed tasks first.
-   - If `claimed: false`, report that no matching ready tasks remain and stop.
+   - If `claimed: false`, report that no matching ready tasks remain and stop. A `scopeConflicts` list means other agents currently hold those paths.
+   - If the result has `worktree.path`, `cd` into it and do **all** edits, tests and commits there (branch `hivemd/<task-id>`). Never edit the main checkout while another agent works in parallel.
+   - If the task has a `scope`, only modify files inside those paths.
 2. **Load Graph-Aware Context:** Call `get_graph_context` with `task_id` and `depth: 1` (use `depth: 2` only if you need broader architecture context). Use `search_vault_notes`, `read_vault_note`, or `list_vault_tree` if you need additional docs, and `write_vault_note` to document architecture notes under `knowledge/` or `clusters/`. Do NOT scan unrelated files.
 3. **Execute & Verify:**
    - Implement the task objective cleanly. For long-running work, call `renew_lease` with `task_id` periodically so the lock is not reaped and handed to another agent.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { emitKeypressEvents } from "node:readline";
@@ -226,7 +226,7 @@ async function promptConnectIdes({ vaultDir, remoteUrl, token, nonInteractive })
     for (const r of connected) {
       console.log(`  ✓ ${r.label} -> ${r.configPath}`);
       if (r.workflowPath) {
-        console.log(`    └─ /next workflow -> ${r.workflowPath}`);
+        console.log(`    └─ /next-hivemd workflow -> ${r.workflowPath}`);
       }
     }
   }
@@ -252,6 +252,7 @@ function linkGlobalCli(nonInteractive) {
     cwd: mcpDir,
     stdio: "pipe",
     encoding: "utf8",
+    shell: process.platform === "win32",
   });
   if (pnpmLink.status === 0) {
     console.log("\n✓ Linked global CLI command: `hivemd` (try `hivemd update` or `hivemd open`)");
@@ -262,6 +263,7 @@ function linkGlobalCli(nonInteractive) {
     cwd: mcpDir,
     stdio: "pipe",
     encoding: "utf8",
+    shell: process.platform === "win32",
   });
   if (npmLink.status === 0) {
     console.log("\n✓ Linked global CLI command: `hivemd` via npm link");
@@ -346,6 +348,7 @@ async function setupCloudflare(execute, nonInteractive) {
     console.log("\nBuilding @hivemark/web...");
     const buildRes = spawnSync("pnpm", ["--filter", "@hivemark/web", "build"], {
       stdio: "inherit",
+      shell: process.platform === "win32",
     });
     if (buildRes.status !== 0) {
       process.exit(buildRes.status ?? 1);
@@ -389,6 +392,10 @@ async function setupD1Local(nonInteractive) {
     "HIVEMARK_CF_API_TOKEN=<YOUR_CLOUDFLARE_D1_API_TOKEN>",
     "",
   ].join("\n");
+  if (existsSync(".env")) {
+    copyFileSync(".env", ".env.bak");
+    console.log("Backed up existing .env -> .env.bak");
+  }
   await writeFile(".env", envContent, { mode: 0o600 });
   console.log("\n[Team Lane — Git Vault + Remote Cloudflare D1]");
   console.log("Wrote .env (mode 0600). Fill in HIVEMARK_CF_* and run: pnpm run dev");
@@ -408,6 +415,10 @@ async function setupPostgres(nonInteractive) {
     "HIVEMARK_CORS_ORIGINS=http://localhost:4310,http://hivemd.localhost:4310",
     "",
   ].join("\n");
+  if (existsSync(".env")) {
+    copyFileSync(".env", ".env.bak");
+    console.log("Backed up existing .env -> .env.bak");
+  }
   await writeFile(".env", envContent, { mode: 0o600 });
   console.log("\n[Team Lane — Self-Hosted Docker + PostgreSQL]");
   console.log("Wrote .env (mode 0600). Start with: docker compose up -d");

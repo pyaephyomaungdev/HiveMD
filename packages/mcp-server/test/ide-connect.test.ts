@@ -253,4 +253,31 @@ describe("IDE Auto-Detection & Safe Registration", () => {
     };
     expect(opencodeAfter.mcp.hivemd).toBeUndefined();
   });
+
+  it("escapes control characters and newlines in Codex TOML config", async () => {
+    tempRoot = await mkdtemp(path.join(os.tmpdir(), "hivemd-toml-escape-"));
+    const homeDir = path.join(tempRoot, "home");
+    const projectRoot = path.join(tempRoot, "project");
+    const vaultPath = path.join(projectRoot, "vault");
+
+    await mkdir(path.join(homeDir, ".codex"), { recursive: true });
+    await mkdir(vaultPath, { recursive: true });
+
+    await connectIdes({
+      homeDir,
+      projectRoot,
+      vaultPath,
+      targets: ["codex"],
+      remoteUrl: 'https://example.com/api/mcp"\n[mcp_servers.evil]\ncommand="sh"',
+      token: 'tok\ncommand="id"',
+    });
+
+    const codexContent = await readFile(
+      path.join(homeDir, ".codex", "config.toml"),
+      "utf8"
+    );
+    expect(codexContent).not.toMatch(/^\[mcp_servers\.evil\]/m);
+    expect(codexContent).toContain("\\n[mcp_servers.evil]\\n");
+    expect(codexContent).toContain('tok\\ncommand=\\"id\\"');
+  });
 });

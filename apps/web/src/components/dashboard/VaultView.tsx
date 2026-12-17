@@ -226,19 +226,35 @@ export function VaultView({
     );
   }, [activePath]);
 
-  // Load file content into cache if not already loaded
+  const activeNodeHash = useMemo(
+    () => nodes.find((n) => n.relPath === activePath)?.contentHash ?? null,
+    [activePath, nodes]
+  );
+
+  // Load or refresh file content when switching files or when the remote hash changes while clean
   useEffect(() => {
     if (!activePath) return;
-    if (activePath in savedContents) return;
+    const isLoaded = activePath in savedContents;
+    const isCurrentDirty =
+      isLoaded && (drafts[activePath] ?? "") !== (savedContents[activePath] ?? "");
+    if (isLoaded && isCurrentDirty) return;
     let cancelled = false;
-    setLoadingFile(true);
+    if (!isLoaded) {
+      setLoadingFile(true);
+    }
     setStatusError(null);
     void readVaultFile(activePath)
       .then((raw) => {
         if (cancelled) return;
-        setSavedContents((prev) => ({ ...prev, [activePath]: raw }));
+        setSavedContents((prev) =>
+          prev[activePath] === raw ? prev : { ...prev, [activePath]: raw }
+        );
         setDrafts((prev) =>
-          activePath in prev ? prev : { ...prev, [activePath]: raw }
+          !(activePath in prev) || !isCurrentDirty
+            ? prev[activePath] === raw
+              ? prev
+              : { ...prev, [activePath]: raw }
+            : prev
         );
         setLoadingFile(false);
       })
@@ -252,7 +268,7 @@ export function VaultView({
     return () => {
       cancelled = true;
     };
-  }, [activePath, readVaultFile, savedContents]);
+  }, [activeNodeHash, activePath, readVaultFile]);
 
   const content = activePath ? (drafts[activePath] ?? "") : "";
   const savedContent = activePath ? (savedContents[activePath] ?? "") : "";
@@ -596,13 +612,11 @@ export function VaultView({
   };
 
   const closeTab = (relPath: string) => {
-    setOpenTabs((prev) => {
-      const remaining = prev.filter((p) => p !== relPath);
-      if (activePath === relPath) {
-        onSelectPath(remaining[remaining.length - 1] ?? "");
-      }
-      return remaining;
-    });
+    const remaining = openTabs.filter((p) => p !== relPath);
+    setOpenTabs(remaining);
+    if (activePath === relPath) {
+      onSelectPath(remaining[remaining.length - 1] ?? "");
+    }
   };
 
   const jumpToHeading = (headingId: string, line: number) => {
@@ -777,22 +791,34 @@ export function VaultView({
       newNoteFolder === "clusters" ? "cluster" : "knowledge"
     }\n---\n\n# ${stem}\n\nWrite your notes here. Link related notes with [[auth-schema]].\n`;
 
-    await createVaultFile(relPath, starter);
-    setSavedContents((prev) => ({ ...prev, [relPath]: starter }));
-    setDrafts((prev) => ({ ...prev, [relPath]: starter }));
-    setNewNoteName("");
-    setNewNoteOpen(false);
-    onSelectPath(relPath);
+    try {
+      await createVaultFile(relPath, starter);
+      setSavedContents((prev) => ({ ...prev, [relPath]: starter }));
+      setDrafts((prev) => ({ ...prev, [relPath]: starter }));
+      setNewNoteName("");
+      setNewNoteOpen(false);
+      onSelectPath(relPath);
+    } catch (err) {
+      setStatusError(
+        err instanceof Error ? err.message : "Failed to create note"
+      );
+    }
   };
 
   const handleCreateFolder = async (e: FormEvent) => {
     e.preventDefault();
     const clean = newFolderName.trim().replace(/^\/+|\/+$/g, "");
     if (!clean) return;
-    await createVaultFolder(clean);
-    setExpandedFolders((prev) => ({ ...prev, [clean]: true }));
-    setNewFolderName("");
-    setNewFolderOpen(false);
+    try {
+      await createVaultFolder(clean);
+      setExpandedFolders((prev) => ({ ...prev, [clean]: true }));
+      setNewFolderName("");
+      setNewFolderOpen(false);
+    } catch (err) {
+      setStatusError(
+        err instanceof Error ? err.message : "Failed to create folder"
+      );
+    }
   };
 
   const handleDropOnFolder = (

@@ -93,14 +93,16 @@ export function GraphView({
     [nodes, selectedSlug]
   );
 
+  const activeNodeSlug = activeNode?.slug ?? null;
+
   useEffect(() => {
-    if (!activeNode) {
+    if (!activeNodeSlug) {
       setMarkdown(null);
       return;
     }
     let cancelled = false;
     setLoadingMarkdown(true);
-    void fetchNodeMarkdown(activeNode.slug).then((md) => {
+    void fetchNodeMarkdown(activeNodeSlug).then((md) => {
       if (cancelled) return;
       setMarkdown(md);
       setLoadingMarkdown(false);
@@ -108,7 +110,7 @@ export function GraphView({
     return () => {
       cancelled = true;
     };
-  }, [activeNode, fetchNodeMarkdown]);
+  }, [activeNodeSlug, fetchNodeMarkdown]);
 
   const positioned = useMemo<PositionedNode[]>(() => {
     const taskBySlug = new Map(tasks.map((t) => [t.id.toLowerCase(), t]));

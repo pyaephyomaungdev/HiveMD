@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, notInArray, lte, or, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import {
@@ -588,7 +588,9 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
   async createTask(input: CreateTaskInput): Promise<TaskRecord> {
     return this.db.transaction(async (tx) => {
       const taskId = (input.id ?? (await this.nextTaskId(input.workspaceId))).toUpperCase();
-      const deps = input.dependsOnTaskIds ?? [];
+      const deps = Array.from(
+        new Set((input.dependsOnTaskIds ?? []).map((d) => d.toUpperCase()))
+      );
       await this.syncDependenciesTx(tx, input.workspaceId, taskId, deps);
 
       let initialStatus: TaskStatus = input.status ?? (deps.length > 0 ? "backlog" : "ready");
@@ -779,9 +781,24 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
         eq(schema.tasks.workspaceId, input.workspaceId),
         eq(schema.tasks.status, "ready"),
         inArray(schema.tasks.complexity, complexities),
+        sql`NOT EXISTS (
+          SELECT 1 FROM task_dependencies td
+          LEFT JOIN tasks dep
+            ON dep.workspace_id = td.workspace_id AND dep.id = td.depends_on_task_id
+          WHERE td.workspace_id = ${schema.tasks.workspaceId}
+            AND td.task_id = ${schema.tasks.id}
+            AND COALESCE(dep.status, 'backlog') != 'done'
+        )`,
       ];
       if (input.clusterSlug) {
         conditions.push(eq(schema.tasks.clusterSlug, input.clusterSlug));
+      }
+      if (input.taskId) {
+        conditions.push(eq(schema.tasks.id, input.taskId.toUpperCase()));
+      }
+      const excluded = (input.excludeTaskIds ?? []).map((id) => id.toUpperCase());
+      if (excluded.length > 0) {
+        conditions.push(notInArray(schema.tasks.id, excluded));
       }
 
       const [candidate] = await tx
@@ -864,6 +881,17 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
       const targetStatus = input.targetStatus ?? "ready";
       assertValidTaskTransition(existing.status as TaskStatus, targetStatus);
 
+      if (!input.force) {
+        if (existing.assignee && existing.assignee !== input.agentId) {
+          throw new Error(
+            `Task ${taskId} is currently leased by "${existing.assignee}" (cannot be handed off by "${input.agentId}")`
+          );
+        }
+        if (existing.leaseExpiresAt && existing.leaseExpiresAt.getTime() < Date.now()) {
+          throw new Error(`Lease expired for task ${taskId}`);
+        }
+      }
+
       const nextComplexity =
         input.nextComplexity ?? (existing.complexity as TaskComplexity);
 
@@ -920,6 +948,17 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
 
       if (!existing) throw new Error(`Task not found: ${taskId}`);
       assertValidTaskTransition(existing.status as TaskStatus, "done");
+
+      if (!input.force) {
+        if (existing.assignee && existing.assignee !== input.agentId) {
+          throw new Error(
+            `Task ${taskId} is currently leased by "${existing.assignee}" (cannot be completed by "${input.agentId}")`
+          );
+        }
+        if (existing.leaseExpiresAt && existing.leaseExpiresAt.getTime() < now.getTime()) {
+          throw new Error(`Lease expired for task ${taskId}`);
+        }
+      }
 
       const [completed] = await tx
         .update(schema.tasks)
@@ -1263,23 +1302,34 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
     }));
   }
 
+  private workspaceTokensTableReady: Promise<void> | null = null;
+
   private async ensureWorkspaceTokensTable(): Promise<void> {
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS workspace_tokens (
-        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-        name text NOT NULL,
-        token_prefix text NOT NULL,
-        token_hash text NOT NULL UNIQUE,
-        role text NOT NULL,
-        created_by text NOT NULL,
-        expires_at timestamptz,
-        revoked_at timestamptz,
-        last_used_at timestamptz,
-        created_at timestamptz NOT NULL DEFAULT now()
-      );
-      CREATE INDEX IF NOT EXISTS idx_workspace_tokens_ws ON workspace_tokens(workspace_id);
-    `);
+    if (!this.workspaceTokensTableReady) {
+      this.workspaceTokensTableReady = this.pool
+        .query(`
+          CREATE TABLE IF NOT EXISTS workspace_tokens (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+            name text NOT NULL,
+            token_prefix text NOT NULL,
+            token_hash text NOT NULL UNIQUE,
+            role text NOT NULL,
+            created_by text NOT NULL,
+            expires_at timestamptz,
+            revoked_at timestamptz,
+            last_used_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE INDEX IF NOT EXISTS idx_workspace_tokens_ws ON workspace_tokens(workspace_id);
+        `)
+        .then(() => undefined)
+        .catch((err) => {
+          this.workspaceTokensTableReady = null;
+          throw err;
+        });
+    }
+    await this.workspaceTokensTableReady;
   }
 
   private mapWorkspaceToken(

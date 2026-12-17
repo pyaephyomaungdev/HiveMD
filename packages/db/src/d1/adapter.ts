@@ -306,7 +306,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
     await this.ensureReady();
     const rows = await this.executor.query<D1Row>(
       "SELECT * FROM nodes WHERE workspace_id = ? AND slug = ? LIMIT 1",
-      [workspaceId, slug]
+      [workspaceId, slug.toLowerCase()]
     );
     return rows[0] ? mapNode(rows[0]) : null;
   }
@@ -337,6 +337,24 @@ export class D1HivemarkRepository implements HivemarkRepository {
     relPath: string
   ): Promise<void> {
     await this.ensureReady();
+    const nodeRows = await this.executor.query<D1Row>(
+      "SELECT id FROM nodes WHERE workspace_id = ? AND rel_path = ? LIMIT 1",
+      [workspaceId, relPath]
+    );
+    if (nodeRows[0]) {
+      const nodeId = String(nodeRows[0].id);
+      const taskRows = await this.executor.query<D1Row>(
+        "SELECT id FROM tasks WHERE workspace_id = ? AND node_id = ?",
+        [workspaceId, nodeId]
+      );
+      for (const taskRow of taskRows) {
+        const taskId = String(taskRow.id);
+        await this.executor.execute(
+          "DELETE FROM task_dependencies WHERE workspace_id = ? AND (task_id = ? OR depends_on_task_id = ?)",
+          [workspaceId, taskId, taskId]
+        );
+      }
+    }
     await this.executor.execute(
       "DELETE FROM nodes WHERE workspace_id = ? AND rel_path = ?",
       [workspaceId, relPath]
@@ -351,9 +369,15 @@ export class D1HivemarkRepository implements HivemarkRepository {
     );
 
     const inserted: EdgeRecord[] = [];
+    const seen = new Set<string>();
     const nowMs = Date.now();
     for (const edge of input.edges) {
-      let target = await this.getNodeBySlug(input.workspaceId, edge.targetSlug);
+      const targetSlug = edge.targetSlug.toLowerCase();
+      const dedupeKey = `${targetSlug}:${edge.edgeType}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+
+      let target = await this.getNodeBySlug(input.workspaceId, targetSlug);
       if (!target) {
         const phantomId = globalThis.crypto.randomUUID();
         await this.executor.execute(
@@ -365,13 +389,13 @@ export class D1HivemarkRepository implements HivemarkRepository {
           [
             phantomId,
             input.workspaceId,
-            edge.targetSlug,
-            `_phantom/${edge.targetSlug}.md`,
+            targetSlug,
+            `__phantom__/${targetSlug}`,
             edge.targetSlug,
             nowMs,
           ]
         );
-        target = await this.getNodeBySlug(input.workspaceId, edge.targetSlug);
+        target = await this.getNodeBySlug(input.workspaceId, targetSlug);
       }
       if (!target) continue;
 
@@ -420,13 +444,18 @@ export class D1HivemarkRepository implements HivemarkRepository {
   async getSubgraph(
     workspaceId: string,
     rootSlug: string,
-    depth: 1 | 2 = 2,
+    depth: 1 | 2 = 1,
     maxNodes = 40
   ): Promise<SubgraphResult> {
     await this.ensureReady();
     const rootNode = await this.getNodeBySlug(workspaceId, rootSlug);
     if (!rootNode) {
-      throw new Error(`Node not found for slug: ${rootSlug}`);
+      return {
+        rootNodeId: "",
+        depth,
+        nodes: [],
+        edges: [],
+      };
     }
 
     const allNodes = await this.listNodes(workspaceId);
@@ -552,7 +581,11 @@ export class D1HivemarkRepository implements HivemarkRepository {
   async createTask(input: CreateTaskInput): Promise<TaskRecord> {
     await this.ensureReady();
     const id = (input.id ?? (await this.nextTaskId(input.workspaceId))).toUpperCase();
-    const deps = (input.dependsOnTaskIds ?? []).map((d) => d.toUpperCase());
+    const deps = Array.from(
+      new Set((input.dependsOnTaskIds ?? []).map((d) => d.toUpperCase()))
+    );
+    await this.assertNoCycles(input.workspaceId, id, deps);
+
     let initialStatus: TaskStatus = input.status ?? "ready";
     if (!input.status && deps.length > 0) {
       const depStatuses = await this.executor.query<D1Row>(
@@ -608,6 +641,11 @@ export class D1HivemarkRepository implements HivemarkRepository {
   ): Promise<TaskRecord> {
     await this.ensureReady();
     const id = input.id.toUpperCase();
+    const deps = Array.from(
+      new Set(input.dependsOnTaskIds.map((d) => d.toUpperCase()))
+    );
+    await this.assertNoCycles(input.workspaceId, id, deps);
+
     const nowMs = Date.now();
     const existing = await this.getTask(input.workspaceId, id);
 
@@ -616,7 +654,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
         `UPDATE tasks
          SET node_id = ?, title = ?, status = ?, complexity = ?, preferred_model = ?,
              resolved_model = ?, cluster_slug = ?, assignee = ?,
-             evidence_required_json = ?, updated_at = ?
+             evidence_required_json = ?, version = version + 1, updated_at = ?
          WHERE workspace_id = ? AND id = ?`,
         [
           input.nodeId,
@@ -742,6 +780,15 @@ export class D1HivemarkRepository implements HivemarkRepository {
       subClauses.push("t.cluster_slug = ?");
       subParams.push(input.clusterSlug);
     }
+    if (input.taskId) {
+      subClauses.push("t.id = ?");
+      subParams.push(input.taskId.toUpperCase());
+    }
+    const excluded = (input.excludeTaskIds ?? []).map((id) => id.toUpperCase());
+    if (excluded.length > 0) {
+      subClauses.push(`t.id NOT IN (${excluded.map(() => "?").join(", ")})`);
+      subParams.push(...excluded);
+    }
 
     subClauses.push(
       `NOT EXISTS (
@@ -836,6 +883,17 @@ export class D1HivemarkRepository implements HivemarkRepository {
     assertValidTaskTransition(existing.status, targetStatus);
 
     const nowMs = Date.now();
+    if (!input.force) {
+      if (existing.assignee && existing.assignee !== input.agentId) {
+        throw new Error(
+          `Task ${id} is currently leased by "${existing.assignee}" (cannot be handed off by "${input.agentId}")`
+        );
+      }
+      if (existing.leaseExpiresAt && existing.leaseExpiresAt.getTime() < nowMs) {
+        throw new Error(`Lease expired for task ${id}`);
+      }
+    }
+
     const nextComplexity = input.nextComplexity ?? existing.complexity;
     const rows = await this.executor.query<D1Row>(
       `UPDATE tasks
@@ -846,10 +904,13 @@ export class D1HivemarkRepository implements HivemarkRepository {
            lease_expires_at = NULL,
            version = version + 1,
            updated_at = ?
-       WHERE workspace_id = ? AND id = ?
+       WHERE workspace_id = ? AND id = ? AND version = ?
        RETURNING *`,
-      [targetStatus, nextComplexity, nowMs, input.workspaceId, id]
+      [targetStatus, nextComplexity, nowMs, input.workspaceId, id, existing.version]
     );
+    if (!rows[0]) {
+      throw new Error(`Concurrent modification on task ${id}`);
+    }
     await this.appendLog({
       workspaceId: input.workspaceId,
       taskId: id,
@@ -876,24 +937,41 @@ export class D1HivemarkRepository implements HivemarkRepository {
     assertValidTaskTransition(existing.status, "done");
 
     const nowMs = Date.now();
+    if (!input.force) {
+      if (existing.assignee && existing.assignee !== input.agentId) {
+        throw new Error(
+          `Task ${id} is currently leased by "${existing.assignee}" (cannot be completed by "${input.agentId}")`
+        );
+      }
+      if (existing.leaseExpiresAt && existing.leaseExpiresAt.getTime() < nowMs) {
+        throw new Error(`Lease expired for task ${id}`);
+      }
+    }
+
     const completedRows = await this.executor.query<D1Row>(
       `UPDATE tasks
        SET status = 'done',
+           assignee = ?,
            resolved_model = COALESCE(?, resolved_model),
            lease_expires_at = NULL,
            evidence_json = ?,
            version = version + 1,
            updated_at = ?
-       WHERE workspace_id = ? AND id = ?
+       WHERE workspace_id = ? AND id = ? AND version = ?
        RETURNING *`,
       [
+        input.agentId,
         input.resolvedModel ?? null,
         JSON.stringify(input.evidence),
         nowMs,
         input.workspaceId,
         id,
+        existing.version,
       ]
     );
+    if (!completedRows[0]) {
+      throw new Error(`Concurrent modification on task ${id}`);
+    }
 
     const dependentRows = await this.executor.query<D1Row>(
       "SELECT task_id FROM task_dependencies WHERE workspace_id = ? AND depends_on_task_id = ?",
@@ -957,6 +1035,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
     if (!existing) {
       throw new Error(`Task not found: ${id}`);
     }
+    assertValidTaskTransition(existing.status, "ready");
     const nowMs = Date.now();
     const rows = await this.executor.query<D1Row>(
       `UPDATE tasks
@@ -966,10 +1045,13 @@ export class D1HivemarkRepository implements HivemarkRepository {
            lease_expires_at = NULL,
            version = version + 1,
            updated_at = ?
-       WHERE workspace_id = ? AND id = ?
+       WHERE workspace_id = ? AND id = ? AND version = ?
        RETURNING *`,
-      [nowMs, workspaceId, id]
+      [nowMs, workspaceId, id, existing.version]
     );
+    if (!rows[0]) {
+      throw new Error(`Concurrent modification on task ${id}`);
+    }
     await this.appendLog({
       workspaceId,
       taskId: id,
@@ -996,10 +1078,13 @@ export class D1HivemarkRepository implements HivemarkRepository {
     const rows = await this.executor.query<D1Row>(
       `UPDATE tasks
        SET lease_expires_at = ?, version = version + 1, updated_at = ?
-       WHERE workspace_id = ? AND id = ?
+       WHERE workspace_id = ? AND id = ? AND version = ?
        RETURNING *`,
-      [leaseExpiresMs, nowMs, input.workspaceId, id]
+      [leaseExpiresMs, nowMs, input.workspaceId, id, existing.version]
     );
+    if (!rows[0]) {
+      throw new Error(`Concurrent modification on task ${id}`);
+    }
     await this.appendLog({
       workspaceId: input.workspaceId,
       taskId: id,
@@ -1016,6 +1101,24 @@ export class D1HivemarkRepository implements HivemarkRepository {
   ): Promise<string[]> {
     await this.ensureReady();
     const nowMs = now.getTime();
+    const candidates = await this.executor.query<D1Row>(
+      `SELECT id, assignee
+       FROM tasks
+       WHERE workspace_id = ?
+         AND status IN ('claimed', 'in_progress')
+         AND lease_expires_at IS NOT NULL
+         AND lease_expires_at <= ?`,
+      [workspaceId, nowMs]
+    );
+    if (candidates.length === 0) return [];
+
+    const previousById = new Map(
+      candidates.map((row) => [
+        String(row.id),
+        row.assignee == null ? null : String(row.assignee),
+      ])
+    );
+
     const expired = await this.executor.query<D1Row>(
       `UPDATE tasks
        SET status = 'ready',
@@ -1028,7 +1131,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
          AND status IN ('claimed', 'in_progress')
          AND lease_expires_at IS NOT NULL
          AND lease_expires_at <= ?
-       RETURNING id, assignee`,
+       RETURNING id`,
       [nowMs, workspaceId, nowMs]
     );
 
@@ -1041,7 +1144,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
         taskId,
         agentId: "system",
         action: "lock.expired",
-        payload: { previousAssignee: row.assignee ?? null },
+        payload: { previousAssignee: previousById.get(taskId) ?? null },
       });
     }
     return releasedIds;
