@@ -79,7 +79,7 @@ export function CompleteTaskDialog({
     >
       <div className="space-y-4">
         {error && (
-          <div className="rounded-[6px] border border-hm-crimson-border bg-hm-crimson-tint px-3 py-2 text-[12.5px] text-hm-crimson-ink">
+          <div className="rounded-[6px] border border-hm-crimson-border bg-hm-crimson-tint px-3 py-2 text-[13px] text-hm-crimson-ink">
             {error}
           </div>
         )}
@@ -87,7 +87,7 @@ export function CompleteTaskDialog({
         <div>
           <label
             htmlFor="hm-ev-sha"
-            className="block text-[12.5px] font-medium text-hm-ink"
+            className="block text-[13px] font-medium text-hm-ink"
           >
             Git Commit SHA
           </label>
@@ -98,7 +98,7 @@ export function CompleteTaskDialog({
             value={commitSha}
             onChange={(e) => setCommitSha(e.target.value)}
             placeholder="a1b2c3d"
-            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[12.5px] text-hm-ink"
+            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[13px] text-hm-ink"
           />
         </div>
 
@@ -106,7 +106,7 @@ export function CompleteTaskDialog({
           <div>
             <label
               htmlFor="hm-ev-cmd"
-              className="block text-[12.5px] font-medium text-hm-ink"
+              className="block text-[13px] font-medium text-hm-ink"
             >
               Test Command
             </label>
@@ -115,13 +115,13 @@ export function CompleteTaskDialog({
               type="text"
               value={command}
               onChange={(e) => setCommand(e.target.value)}
-              className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[12.5px] text-hm-ink"
+              className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[13px] text-hm-ink"
             />
           </div>
           <div>
             <label
               htmlFor="hm-ev-passed"
-              className="block text-[12.5px] font-medium text-hm-ink"
+              className="block text-[13px] font-medium text-hm-ink"
             >
               Passed
             </label>
@@ -131,7 +131,7 @@ export function CompleteTaskDialog({
               min="1"
               value={passedCount}
               onChange={(e) => setPassedCount(e.target.value)}
-              className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[12.5px] text-hm-ink tabular-nums"
+              className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[13px] text-hm-ink tabular-nums"
             />
           </div>
         </div>
@@ -139,7 +139,7 @@ export function CompleteTaskDialog({
         <div>
           <label
             htmlFor="hm-ev-summary"
-            className="block text-[12.5px] font-medium text-hm-ink"
+            className="block text-[13px] font-medium text-hm-ink"
           >
             Test Summary
           </label>
@@ -149,7 +149,7 @@ export function CompleteTaskDialog({
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="16 passed (16)"
-            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[12.5px] text-hm-ink"
+            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[13px] text-hm-ink"
           />
         </div>
       </div>

@@ -19,8 +19,9 @@ const buttonVariants = cva(
           "bg-hm-crimson text-white hover:bg-hm-crimson-hover border border-transparent",
       },
       size: {
-        sm: "h-8 px-2.5 text-[12.5px]",
+        sm: "h-8 px-2.5 text-[13px]",
         md: "h-9 px-3.5 text-[13px]",
+        lg: "h-11 px-5 text-[14px]",
         icon: "h-8 w-8 p-0",
       },
     },

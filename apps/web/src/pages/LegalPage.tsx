@@ -40,7 +40,7 @@ export function LegalPage({
           <button
             type="button"
             onClick={onNavigateLanding}
-            className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-hm-ink cursor-pointer"
+            className="flex items-center gap-2.5 text-[15px] font-medium text-hm-ink cursor-pointer"
           >
             <BrandMark className="h-6 w-6" />
             <span>HiveMD</span>
@@ -73,7 +73,7 @@ export function LegalPage({
                 key={tab.id}
                 type="button"
                 onClick={() => onSelectPage(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-[7px] border px-3 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-[13px] font-medium transition-colors cursor-pointer ${
                   active
                     ? "border-hm-border bg-hm-surface text-hm-ink"
                     : "border-transparent text-hm-ink-muted hover:bg-hm-surface/60 hover:text-hm-ink"
@@ -93,12 +93,12 @@ export function LegalPage({
 
       {/* Scrollable Legal Content */}
       <ScrollArea className="flex-1 min-h-0" viewportClassName="p-6 lg:p-10">
-        <article className="mx-auto max-w-[860px] space-y-6 pb-12 text-[13.5px] leading-relaxed text-hm-ink-muted">
+        <article className="mx-auto max-w-[860px] space-y-6 pb-12 text-[14px] leading-relaxed text-hm-ink-muted">
           {page === "privacy" && (
             <div className="rounded-[12px] border border-hm-border bg-hm-surface p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hm-border pb-3">
                 <div>
-                  <h1 className="text-[20px] font-semibold tracking-tight text-hm-ink">
+                  <h1 className="text-[20px] font-medium text-hm-ink">
                     Privacy Policy
                   </h1>
                   <p className="mt-0.5 text-[12px] text-hm-ink-muted">
@@ -209,7 +209,7 @@ export function LegalPage({
             <div className="rounded-[12px] border border-hm-border bg-hm-surface p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hm-border pb-3">
                 <div>
-                  <h1 className="text-[20px] font-semibold tracking-tight text-hm-ink">
+                  <h1 className="text-[20px] font-medium text-hm-ink">
                     Terms &amp; Conditions
                   </h1>
                   <p className="mt-0.5 text-[12px] text-hm-ink-muted">
@@ -264,8 +264,8 @@ export function LegalPage({
                 </h2>
                 <p>
                   Optional integrations with Cloudflare, Clerk, npm, GitHub, or
-                  IDE/CLI MCP clients (Antigravity, Claude Code, Cursor, ZCode,
-                  Codex, Gemini CLI, OpenCode) are governed by their respective
+                  IDE/CLI MCP clients (Antigravity, Claude Code, Codex, Cursor,
+                  Gemini CLI, OpenCode, ZCode) are governed by their respective
                   provider terms and privacy policies.
                 </p>
               </div>
@@ -303,7 +303,7 @@ export function LegalPage({
             <div className="rounded-[12px] border border-hm-border bg-hm-surface p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hm-border pb-3">
                 <div>
-                  <h1 className="text-[20px] font-semibold tracking-tight text-hm-ink">
+                  <h1 className="text-[20px] font-medium text-hm-ink">
                     Security Architecture &amp; Disclosure
                   </h1>
                   <p className="mt-0.5 text-[12px] text-hm-ink-muted">
@@ -388,7 +388,7 @@ export function LegalPage({
                   logs automatically scrub bearer tokens and secrets.
                 </li>
               </ul>
-              <div className="rounded-[8px] border border-hm-border bg-hm-subtle/60 p-4 text-[12.5px] space-y-1.5">
+              <div className="rounded-[8px] border border-hm-border bg-hm-subtle/60 p-4 text-[13px] space-y-1.5">
                 <div>
                   <strong className="text-hm-ink">
                     Responsible Vulnerability Disclosure:
