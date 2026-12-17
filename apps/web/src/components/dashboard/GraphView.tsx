@@ -181,7 +181,7 @@ export function GraphView({
       {/* Interactive SVG Graph Canvas */}
       <div className="flex h-full min-w-0 min-h-0 flex-col overflow-hidden rounded-[10px] border border-hm-border bg-hm-surface">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hm-border bg-hm-subtle/60 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2 text-[12.5px] font-medium text-hm-ink">
+          <div className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-hm-ink">
             <span className="truncate">Wikilink Knowledge Graph</span>
             <span className="shrink-0 font-mono text-[11px] text-hm-ink-muted">
               ({nodes.length} nodes · {edges.length} edges)
@@ -350,7 +350,7 @@ export function GraphView({
                         buildNodeMenu(activeNode)
                       )
                     }
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
                   >
                     <MoreHorizontal className="h-3.5 w-3.5" />
                   </button>

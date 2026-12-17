@@ -219,7 +219,7 @@ export function DropdownSelect<T extends string = string>({
         onKeyDown={handleTriggerKeyDown}
         className={cn(
           "flex w-full items-center justify-between gap-2 rounded-[6px] border border-hm-border bg-hm-surface text-left text-hm-ink transition-colors hover:border-hm-border-strong hover:bg-hm-subtle cursor-pointer min-w-0",
-          size === "sm" ? "h-8 px-2.5 text-[12.5px]" : "h-9 px-3 text-[13px]",
+          size === "sm" ? "h-8 px-2.5 text-[13px]" : "h-9 px-3 text-[13px]",
           open && "border-hm-accent bg-hm-subtle",
           triggerClassName
         )}
@@ -278,7 +278,7 @@ export function DropdownSelect<T extends string = string>({
                   closeMenu(true);
                 }}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[12.5px] transition-colors cursor-pointer",
+                  "flex w-full items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer",
                   isSelected
                     ? "bg-hm-accent-tint text-hm-accent font-medium"
                     : "text-hm-ink hover:bg-hm-subtle focus:bg-hm-subtle"

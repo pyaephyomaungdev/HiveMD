@@ -9,16 +9,20 @@ const DashboardPage = lazy(() =>
 const DocsPage = lazy(() =>
   import("@/pages/DocsPage").then((m) => ({ default: m.DocsPage }))
 );
+const ChangelogPage = lazy(() =>
+  import("@/pages/ChangelogPage").then((m) => ({ default: m.ChangelogPage }))
+);
 const LegalPage = lazy(() =>
   import("@/pages/LegalPage").then((m) => ({ default: m.LegalPage }))
 );
 
-type AppRoute = "landing" | "app" | "docs" | LegalPageKind;
+type AppRoute = "landing" | "app" | "docs" | "changelog" | LegalPageKind;
 
 function getRouteFromLocation(): AppRoute {
   const path = window.location.pathname;
   if (path.startsWith("/app")) return "app";
   if (path.startsWith("/docs")) return "docs";
+  if (path.startsWith("/changelog")) return "changelog";
   if (path.startsWith("/privacy")) return "privacy";
   if (path.startsWith("/terms")) return "terms";
   if (path.startsWith("/security")) return "security";
@@ -65,6 +69,19 @@ export function App() {
           onOpenDashboard={() => navigate("app")}
           onNavigateLanding={() => navigate("landing")}
           onOpenLegal={(page) => navigate(page)}
+          onOpenChangelog={() => navigate("changelog")}
+        />
+      </Suspense>
+    );
+  }
+
+  if (route === "changelog") {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-hm-canvas" />}>
+        <ChangelogPage
+          onOpenDocs={() => navigate("docs")}
+          onOpenDashboard={() => navigate("app")}
+          onNavigateLanding={() => navigate("landing")}
         />
       </Suspense>
     );
@@ -89,6 +106,7 @@ export function App() {
       onOpenDashboard={() => navigate("app")}
       onOpenDocs={() => navigate("docs")}
       onOpenLegal={(page) => navigate(page)}
+      onOpenChangelog={() => navigate("changelog")}
     />
   );
 }

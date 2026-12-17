@@ -241,7 +241,7 @@ export function TeamTokensDialog({
               Sign Out
             </Button>
           ) : (
-            <span className="text-[11.5px] text-hm-ink-muted">
+            <span className="text-[12px] text-hm-ink-muted">
               Zero cloud required · Local SQLite WAL
             </span>
           )}
@@ -254,7 +254,7 @@ export function TeamTokensDialog({
       <div className="space-y-4">
         {!isTeamMode ? (
           <>
-            <div className="rounded-[8px] border border-hm-border bg-hm-subtle/60 p-3 text-[12.5px] text-hm-ink-muted">
+            <div className="rounded-[8px] border border-hm-border bg-hm-subtle/60 p-3 text-[13px] text-hm-ink-muted">
               You are running in <strong className="text-hm-ink">Personal Mode</strong>{" "}
               (offline SQLite WAL, zero login or cloud keys needed). Paste this
               into Antigravity, Claude Code (<code className="font-mono">.mcp.json</code>),
@@ -284,7 +284,7 @@ export function TeamTokensDialog({
                   {detectedIdes.map((ide) => (
                     <div
                       key={ide.configPath}
-                      className="flex items-center justify-between gap-2 rounded-[6px] border border-hm-border bg-hm-canvas px-2.5 py-1.5 text-[11.5px]"
+                      className="flex items-center justify-between gap-2 rounded-[6px] border border-hm-border bg-hm-canvas px-2.5 py-1.5 text-[12px]"
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <AgentLogoSvg
@@ -303,7 +303,7 @@ export function TeamTokensDialog({
                               ? "amber"
                               : "neutral"
                         }
-                        className="shrink-0 text-[10px]"
+                        className="shrink-0 text-[11px]"
                       >
                         {ide.connected
                           ? "Connected"
@@ -315,7 +315,7 @@ export function TeamTokensDialog({
                   ))}
                 </div>
                 {connectNotice && (
-                  <p className="text-[11.5px] text-hm-ink-muted">
+                  <p className="text-[12px] text-hm-ink-muted">
                     {connectNotice}
                   </p>
                 )}
@@ -340,7 +340,7 @@ export function TeamTokensDialog({
                   {copiedKey === "personal-mcp" ? "Copied" : "Copy JSON"}
                 </Button>
               </div>
-              <pre className="rounded-[6px] border border-hm-border bg-hm-canvas p-3 font-mono text-[11.5px] text-hm-ink whitespace-pre-wrap break-all">
+              <pre className="rounded-[6px] border border-hm-border bg-hm-canvas p-3 font-mono text-[12px] text-hm-ink whitespace-pre-wrap break-all">
                 {personalMcpSnippet}
               </pre>
             </div>
@@ -353,7 +353,7 @@ export function TeamTokensDialog({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-hm-border bg-hm-subtle/60 p-3">
-              <div className="flex items-center gap-2 text-[12.5px]">
+              <div className="flex items-center gap-2 text-[13px]">
                 <KeyRound className="h-4 w-4 text-hm-accent" />
                 <span className="font-medium text-hm-ink">
                   {authSession?.subject ?? "Authenticated"}
@@ -388,14 +388,14 @@ export function TeamTokensDialog({
                   {copiedKey === "remote-mcp" ? "Copied" : "Copy JSON"}
                 </Button>
               </div>
-              <pre className="rounded-[6px] border border-hm-border bg-hm-canvas p-3 font-mono text-[11.5px] text-hm-ink whitespace-pre-wrap break-all">
+              <pre className="rounded-[6px] border border-hm-border bg-hm-canvas p-3 font-mono text-[12px] text-hm-ink whitespace-pre-wrap break-all">
                 {remoteMcpSnippet}
               </pre>
             </div>
 
             {isAdmin && (
               <div className="space-y-3 border-t border-hm-border pt-3">
-                <h3 className="text-[12.5px] font-semibold text-hm-ink">
+                <h3 className="text-[13px] font-semibold text-hm-ink">
                   Mint Scoped Workspace Token
                 </h3>
                 <form
@@ -407,7 +407,7 @@ export function TeamTokensDialog({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Token label (e.g. cursor-ci-agent)"
-                    className="h-8 min-w-[160px] flex-1 rounded-[6px] border border-hm-border bg-hm-canvas px-2.5 text-[12.5px] text-hm-ink placeholder:text-hm-ink-muted focus:border-hm-accent focus:outline-none"
+                    className="h-8 min-w-[160px] flex-1 rounded-[6px] border border-hm-border bg-hm-canvas px-2.5 text-[13px] text-hm-ink placeholder:text-hm-ink-muted focus:border-hm-accent focus:outline-none"
                   />
                   <div className="w-[210px]">
                     <DropdownSelect
@@ -441,7 +441,7 @@ export function TeamTokensDialog({
                         {copiedKey === "new-token" ? "Copied" : "Copy"}
                       </Button>
                     </div>
-                    <code className="block break-all font-mono text-[11.5px] text-hm-ink">
+                    <code className="block break-all font-mono text-[12px] text-hm-ink">
                       {newRawToken}
                     </code>
                   </div>
@@ -478,11 +478,11 @@ export function TeamTokensDialog({
                               <span className="truncate font-medium text-hm-ink">
                                 {item.name}
                               </span>
-                              <Badge tone="neutral" className="font-mono text-[10.5px]">
+                              <Badge tone="neutral" className="font-mono text-[11px]">
                                 {item.role}
                               </Badge>
                               {item.revokedAt && (
-                                <Badge tone="crimson" className="text-[10.5px]">
+                                <Badge tone="crimson" className="text-[11px]">
                                   revoked
                                 </Badge>
                               )}

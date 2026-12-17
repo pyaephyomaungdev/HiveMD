@@ -309,7 +309,7 @@ export function DashboardPage({
             onClick={onNavigateLanding}
             title="HiveMD Overview"
             aria-label="HiveMD Overview"
-            className="flex min-w-0 items-center gap-2.5 text-[14.5px] font-semibold text-hm-ink cursor-pointer"
+            className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold text-hm-ink cursor-pointer"
           >
             <BrandMark className="h-5 w-5 shrink-0" />
             {!sidebarCollapsed && <span className="truncate">HiveMD</span>}
@@ -373,7 +373,7 @@ export function DashboardPage({
           {/* Sidebar Clusters Quick-Filter */}
           {!sidebarCollapsed && clusters.length > 1 && (
             <div className="border-t border-hm-border pt-4">
-              <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-hm-ink-muted">
+              <div className="px-3 pb-1.5 text-[11px] font-medium text-hm-ink-muted">
                 Clusters
               </div>
               <div className="space-y-0.5">
@@ -395,7 +395,7 @@ export function DashboardPage({
                     >
                       <FolderGit2 className="h-3.5 w-3.5 shrink-0" />
                       <span
-                        className={`truncate ${c !== "all" ? "font-mono text-[11.5px]" : ""}`}
+                        className={`truncate ${c !== "all" ? "font-mono text-[12px]" : ""}`}
                         title={c === "all" ? "All clusters" : `[[${c}]]`}
                       >
                         {c === "all" ? "All clusters" : `[[${c}]]`}
@@ -465,7 +465,7 @@ export function DashboardPage({
                   disabled={updateState === "updating" || updateState === "restarting"}
                   onClick={() => void handleSelfUpdate()}
                   title={`Click to update to v${store.updateInfo.latestVersion} (${store.updateInfo.updateCommand})`}
-                  className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-hm-accent/30 bg-hm-accent/10 px-2.5 py-1.5 text-[11.5px] font-medium text-hm-accent hover:bg-hm-accent/15 disabled:opacity-70 cursor-pointer"
+                  className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-hm-accent/30 bg-hm-accent/10 px-2.5 py-1.5 text-[12px] font-medium text-hm-accent hover:bg-hm-accent/15 disabled:opacity-70 cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-1.5 truncate">
                     {updateState === "copied" ? (
@@ -583,7 +583,7 @@ export function DashboardPage({
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Filter tasks..."
                     aria-label="Filter tasks"
-                    className="h-8 w-44 rounded-[6px] border border-hm-border bg-hm-canvas pl-8 pr-2.5 text-[12.5px] text-hm-ink"
+                    className="h-8 w-44 rounded-[6px] border border-hm-border bg-hm-canvas pl-8 pr-2.5 text-[13px] text-hm-ink"
                   />
                 </div>
                 <DropdownSelect
@@ -610,7 +610,7 @@ export function DashboardPage({
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hm-amber-border bg-hm-amber-tint px-5 py-2 text-[12px] text-hm-amber-ink">
             <span>
               <strong>Example Demo:</strong> In-browser preview only. Run{" "}
-              <code className="rounded bg-hm-surface/70 px-1.5 py-0.5 font-mono text-[11.5px] text-hm-ink">
+              <code className="rounded bg-hm-surface/70 px-1.5 py-0.5 font-mono text-[12px] text-hm-ink">
                 npx -y hivemd@latest init
               </code>{" "}
               in your project terminal to launch your real local vault.
@@ -624,7 +624,7 @@ export function DashboardPage({
                 setDemoCliCopied(true);
                 window.setTimeout(() => setDemoCliCopied(false), 1800);
               }}
-              className="inline-flex shrink-0 items-center gap-1 rounded-[5px] border border-hm-amber-border bg-hm-surface px-2 py-0.5 text-[11px] font-medium text-hm-ink hover:bg-hm-subtle cursor-pointer"
+              className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-hm-amber-border bg-hm-surface px-2 py-0.5 text-[11px] font-medium text-hm-ink hover:bg-hm-subtle cursor-pointer"
             >
               {demoCliCopied ? "Copied CLI" : "Copy CLI"}
             </button>

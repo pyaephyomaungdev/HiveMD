@@ -85,14 +85,14 @@ export function ModelsView({ models, onSyncModels }: ModelsViewProps) {
                     {tierModels.length}
                   </span>
                 </div>
-                <span className="truncate text-[11.5px] text-hm-ink-muted">{meta.rule}</span>
+                <span className="truncate text-[12px] text-hm-ink-muted">{meta.rule}</span>
               </div>
             </header>
 
             <ScrollArea orientation="both" className="min-h-0 flex-1">
               <table className="w-full border-collapse text-left text-[12px]">
                 <thead className="sticky top-0 z-10">
-                  <tr className="border-b border-hm-border bg-hm-canvas text-[11px] font-semibold text-hm-ink-muted uppercase">
+                  <tr className="border-b border-hm-border bg-hm-canvas text-[11px] font-medium text-hm-ink-muted">
                     <th className="px-3 py-2">Model ID</th>
                     <th className="px-2.5 py-2 text-right">In/1M</th>
                     <th className="px-2.5 py-2 text-right">Out/1M</th>
@@ -113,10 +113,10 @@ export function ModelsView({ models, onSyncModels }: ModelsViewProps) {
                     tierModels.map((m) => (
                       <tr key={m.modelId} className="hover:bg-hm-canvas/70">
                         <td className="px-3 py-2">
-                          <div className="font-mono text-[11.5px] font-medium text-hm-ink break-all">
+                          <div className="font-mono text-[12px] font-medium text-hm-ink break-all">
                             {m.modelId}
                           </div>
-                          <div className="text-[10.5px] capitalize text-hm-ink-muted">
+                          <div className="text-[11px] capitalize text-hm-ink-muted">
                             {m.provider}
                           </div>
                         </td>
