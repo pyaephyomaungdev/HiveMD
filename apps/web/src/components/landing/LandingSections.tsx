@@ -21,11 +21,11 @@ export type LegalKind = "privacy" | "terms" | "security";
 const AGENTS: Array<{ id: AgentBrandId; label: string }> = [
   { id: "antigravity", label: "Antigravity" },
   { id: "claude-code", label: "Claude Code" },
-  { id: "cursor", label: "Cursor" },
-  { id: "zcode", label: "ZCode" },
   { id: "codex", label: "Codex" },
+  { id: "cursor", label: "Cursor" },
   { id: "gemini-cli", label: "Gemini CLI" },
   { id: "opencode", label: "OpenCode" },
+  { id: "zcode", label: "ZCode" },
 ];
 
 function SectionHeading({
@@ -763,8 +763,8 @@ export function LandingFooter({
             </div>
             <p className="mt-3 text-[13px] leading-[1.6] text-hm-ink-muted">
               Built-in Markdown vault and multi-agent MCP coordinator for
-              Antigravity, Claude Code, Cursor, ZCode, Codex, Gemini CLI, and
-              OpenCode.
+              Antigravity, Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and
+              ZCode.
             </p>
           </div>
 

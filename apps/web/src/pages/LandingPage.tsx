@@ -187,11 +187,11 @@ export function LandingPage({
                 [
                   { y: 16, brand: "antigravity", label: "Antigravity" },
                   { y: 62, brand: "claude-code", label: "Claude Code" },
-                  { y: 108, brand: "cursor", label: "Cursor" },
-                  { y: 154, brand: "zcode", label: "ZCode" },
-                  { y: 200, brand: "codex", label: "Codex" },
-                  { y: 246, brand: "gemini-cli", label: "Gemini CLI" },
-                  { y: 292, brand: "opencode", label: "OpenCode" },
+                  { y: 108, brand: "codex", label: "Codex" },
+                  { y: 154, brand: "cursor", label: "Cursor" },
+                  { y: 200, brand: "gemini-cli", label: "Gemini CLI" },
+                  { y: 246, brand: "opencode", label: "OpenCode" },
+                  { y: 292, brand: "zcode", label: "ZCode" },
                 ] satisfies Array<{
                   y: number;
                   brand: AgentBrandId;
