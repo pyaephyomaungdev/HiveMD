@@ -13,7 +13,7 @@ export interface ChangelogChange {
 }
 
 export interface ChangelogRelease {
-  /** Semver without the leading "v", or "unreleased". */
+  /** Semver without the leading "v", or "unreleased" for work not yet versioned. */
   version: string;
   /** ISO date (YYYY-MM-DD) of the tag, or null when not tagged yet. */
   date: string | null;
@@ -29,8 +29,8 @@ export const CHANGE_KIND_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
-    version: "unreleased",
-    date: null,
+    version: "0.1.12",
+    date: "2026-12-17",
     title: "Path locks, task worktrees and safer self-update",
     changes: [
       {
@@ -51,6 +51,10 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "added",
+        text: "`get_task`, `renew_lease` and `recommend_model` MCP tools, locally and on the Cloudflare worker",
+      },
+      {
+        kind: "added",
         text: "This changelog page at `/changelog`",
       },
       {
@@ -61,11 +65,15 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: "fixed",
         text: "`hivemd update` and the dashboard Update button only update HiveMD's own checkout, never the project it manages",
       },
+      {
+        kind: "fixed",
+        text: "Vault paths are normalized before the agent `tasks/` write guard runs",
+      },
     ],
   },
   {
     version: "0.1.11",
-    date: null,
+    date: "2026-12-09",
     title: "Live dashboard sync and automatic model routing",
     changes: [
       {
@@ -78,19 +86,11 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "added",
-        text: "`get_task`, `renew_lease` and `recommend_model` MCP tools, locally and on the Cloudflare worker",
-      },
-      {
-        kind: "added",
         text: "Example Demo banner for the public demo site (`VITE_DEMO_SITE`)",
       },
       {
         kind: "changed",
         text: "Wider Task Inspector panel and clearer audit log filters with prefix matching",
-      },
-      {
-        kind: "fixed",
-        text: "Vault paths are normalized before the agent `tasks/` write guard runs",
       },
       {
         kind: "fixed",
