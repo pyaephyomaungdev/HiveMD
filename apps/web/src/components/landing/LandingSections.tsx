@@ -274,7 +274,7 @@ export function FeaturesSection() {
       name: "One-step IDE connect",
       mechanism: "hivemd connect (.bak backup)",
       detail:
-        "Detects Antigravity, Claude Code, Cursor, and ZCode on your machine and registers HiveMD without touching your other MCP servers.",
+        "Detects Antigravity, Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and ZCode on your machine and registers HiveMD without touching your other MCP servers.",
     },
   ];
 
@@ -362,8 +362,9 @@ export function HowItWorksSection() {
   const terminalText = [
     "$ pnpm run setup",
     "? Choose workspace lane:  ❯ Personal Mode (Offline SQLite WAL)",
-    "? Select IDEs to connect: ◉ Antigravity  ◉ Claude Code  ◉ Cursor  ◉ ZCode",
-    "✓ Connected 4 IDEs (.bak backups saved)",
+    "? Select IDEs to connect: ◉ Antigravity  ◉ Claude Code  ◉ Codex  ◉ Cursor",
+    "                          ◉ Gemini CLI  ◉ OpenCode  ◉ ZCode",
+    "✓ Connected 7 IDEs (.bak backups saved)",
     "$ pnpm run open",
     "Opening HiveMD in browser: http://hivemd.localhost:4310",
   ].join("\n");
@@ -675,8 +676,8 @@ export function FaqSection() {
         <div className="space-y-2.5">
           <FaqItem q="Do my IDE agents find HiveMD automatically?">
             Not on their own — IDEs only load MCP servers listed in their config
-            files. HiveMD detects Antigravity, Claude Code, Cursor, and ZCode,
-            then registers itself with{" "}
+            files. HiveMD detects Antigravity, Claude Code, Codex, Cursor,
+            Gemini CLI, OpenCode, and ZCode, then registers itself with{" "}
             <code className="font-mono text-hm-ink">pnpm run connect</code> or
             the setup wizard. Existing servers are kept and a{" "}
             <code className="font-mono text-hm-ink">.bak</code> is saved first.
