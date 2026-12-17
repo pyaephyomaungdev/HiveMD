@@ -25,3 +25,12 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     disconnect() {}
   };
 }
+
+// App.tsx lazy-loads its pages with React.lazy. Without warming them here, the
+// first test that renders a page pays for a cold transform of the whole page
+// module graph inside its own 5s timeout, which fails on cold CI runners.
+await Promise.all([
+  import("@/pages/DashboardPage"),
+  import("@/pages/DocsPage"),
+  import("@/pages/LegalPage"),
+]);

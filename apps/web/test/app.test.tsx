@@ -217,7 +217,7 @@ describe("Hivemark Web App", () => {
       screen.getByRole("heading", { name: "Model Auto-Tiering" })
     ).toBeInTheDocument();
     expect(screen.getByText("Tier 1 · Low")).toBeInTheDocument();
-  });
+  }, 20_000); // walks four views + a form; ~2s alone, slower when CI runs every package in parallel
 
   it("opens the task inspector when clicking anywhere on a Kanban card", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
