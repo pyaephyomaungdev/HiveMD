@@ -264,8 +264,8 @@ export function LegalPage({
                 </h2>
                 <p>
                   Optional integrations with Cloudflare, Clerk, npm, GitHub, or
-                  IDE/CLI MCP clients (Antigravity, Claude Code, Cursor, ZCode,
-                  Codex, Gemini CLI, OpenCode) are governed by their respective
+                  IDE/CLI MCP clients (Antigravity, Claude Code, Codex, Cursor,
+                  Gemini CLI, OpenCode, ZCode) are governed by their respective
                   provider terms and privacy policies.
                 </p>
               </div>

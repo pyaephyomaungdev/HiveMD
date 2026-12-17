@@ -418,19 +418,14 @@ pnpm run dev     # open http://hivemd.localhost:4310 (or hivemd open)`}
                     path: "~/.claude.json · .mcp.json",
                   },
                   {
-                    id: "cursor" as const,
-                    name: "Cursor",
-                    path: "~/.cursor/mcp.json · .cursor/mcp.json",
-                  },
-                  {
-                    id: "zcode" as const,
-                    name: "ZCode",
-                    path: "~/.zcode/mcp.json · .zcode/mcp.json",
-                  },
-                  {
                     id: "codex" as const,
                     name: "Codex",
                     path: "~/.codex/config.toml · .codex/config.toml",
+                  },
+                  {
+                    id: "cursor" as const,
+                    name: "Cursor",
+                    path: "~/.cursor/mcp.json · .cursor/mcp.json",
                   },
                   {
                     id: "gemini-cli" as const,
@@ -441,6 +436,11 @@ pnpm run dev     # open http://hivemd.localhost:4310 (or hivemd open)`}
                     id: "opencode" as const,
                     name: "OpenCode",
                     path: "~/.config/opencode/opencode.json · opencode.json",
+                  },
+                  {
+                    id: "zcode" as const,
+                    name: "ZCode",
+                    path: "~/.zcode/mcp.json · .zcode/mcp.json",
                   },
                 ].map((ide) => (
                   <div
