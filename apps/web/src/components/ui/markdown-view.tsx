@@ -20,9 +20,7 @@ export function MarkdownView({
     const el = containerRef.current;
     if (!el) return;
     let cancelled = false;
-    void renderSafeMarkdown(el, markdown).then(() => {
-      if (cancelled) return;
-    });
+    void renderSafeMarkdown(el, markdown, () => cancelled);
     return () => {
       cancelled = true;
     };

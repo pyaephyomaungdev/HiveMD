@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { checkForUpdates } from "@hivemark/core";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { resolveHivemdSourceCheckout } from "./install-root.js";
 import { handleHivemarkMcpHttpRequest } from "./http.js";
 import { connectIdes, type IdeTargetId } from "./ide-connect.js";
 import {
@@ -221,6 +221,36 @@ function buildMcpClientConfig(opts: {
   };
 }
 
+function launchBrowser(targetUrl: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(targetUrl);
+  } catch {
+    throw new Error(`Invalid URL: ${targetUrl}`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Refusing to open non-HTTP(S) URL: ${targetUrl}`);
+  }
+  if (/[\s\r\n\0`$&|;<>()]/.test(targetUrl)) {
+    throw new Error(`Invalid characters in URL: ${targetUrl}`);
+  }
+  const opener =
+    process.platform === "darwin"
+      ? { cmd: "open", args: [targetUrl] }
+      : process.platform === "win32"
+        ? { cmd: "cmd", args: ["/c", "start", "", targetUrl] }
+        : { cmd: "xdg-open", args: [targetUrl] };
+  try {
+    const child = spawn(opener.cmd, opener.args, {
+      detached: true,
+      stdio: "ignore",
+    });
+    child.unref();
+  } catch {
+    // Ignore if headless environment has no browser opener
+  }
+}
+
 async function main(): Promise<void> {
   const opts = parseCliArgs(process.argv.slice(2));
 
@@ -258,25 +288,8 @@ async function main(): Promise<void> {
   }
 
   if (opts.command === "open" && opts.remoteUrl) {
-    const targetUrl =
-      opts.remoteUrl ??
-      `http://hivemd.localhost:${process.env.HIVEMARK_API_PORT ?? "4310"}`;
-    const opener =
-      process.platform === "darwin"
-        ? { cmd: "open", args: [targetUrl] }
-        : process.platform === "win32"
-          ? { cmd: "cmd", args: ["/c", "start", "", targetUrl] }
-          : { cmd: "xdg-open", args: [targetUrl] };
-    try {
-      const child = spawn(opener.cmd, opener.args, {
-        detached: true,
-        stdio: "ignore",
-      });
-      child.unref();
-    } catch {
-      // Ignore if headless environment has no browser opener
-    }
-    console.log(`Opening HiveMD in browser: ${targetUrl}`);
+    launchBrowser(opts.remoteUrl);
+    console.log(`Opening HiveMD in browser: ${opts.remoteUrl}`);
     return;
   }
 
@@ -308,33 +321,34 @@ async function main(): Promise<void> {
       return;
     }
 
-    const isGitRepo = existsSync(path.join(process.cwd(), ".git"));
-    if (isGitRepo) {
-      console.log("Detected Git workspace — running git pull --ff-only && pnpm install && pnpm build...");
-      const pull = spawnSync("git", ["pull", "--ff-only"], { stdio: "inherit" });
+    // Update HiveMD's own checkout (not whatever project the user is in).
+    const sourceCheckout = resolveHivemdSourceCheckout({
+      fallbackDirs: [process.cwd()],
+    });
+    if (sourceCheckout) {
+      const installGlobalScript = path.join(sourceCheckout, "scripts", "install-global.mjs");
+      console.log(`Detected HiveMD Git workspace at ${sourceCheckout} — running git pull --ff-only && pnpm install && pnpm build...`);
+      const winShell = process.platform === "win32";
+      const run = { stdio: "inherit" as const, shell: winShell, cwd: sourceCheckout };
+      const pull = spawnSync("git", ["pull", "--ff-only"], run);
       if (pull.status !== 0) process.exit(pull.status ?? 1);
-      const install = spawnSync("pnpm", ["install"], { stdio: "inherit" });
+      const install = spawnSync("pnpm", ["install"], run);
       if (install.status !== 0) process.exit(install.status ?? 1);
-      const build = spawnSync("pnpm", ["build"], { stdio: "inherit" });
+      const build = spawnSync("pnpm", ["build"], run);
       if (build.status !== 0) process.exit(build.status ?? 1);
-      const installGlobalScript = path.join(
-        process.cwd(),
-        "scripts",
-        "install-global.mjs"
+      console.log("Syncing global hivemd CLI from local build...");
+      const syncRes = spawnSync(
+        "node",
+        [installGlobalScript, "--skip-web-build"],
+        run
       );
-      if (existsSync(installGlobalScript)) {
-        console.log("Syncing global hivemd CLI from local build...");
-        const syncRes = spawnSync(
-          "node",
-          [installGlobalScript, "--skip-web-build"],
-          { stdio: "inherit" }
-        );
-        if (syncRes.status !== 0) process.exit(syncRes.status ?? 1);
-      }
+      if (syncRes.status !== 0) process.exit(syncRes.status ?? 1);
     } else {
-      console.log("Installing latest hivemd globally via npm...");
-      const res = spawnSync("npm", ["install", "-g", "hivemd@latest"], {
+      const pkgName = process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd";
+      console.log(`Installing latest ${pkgName} globally via npm...`);
+      const res = spawnSync("npm", ["install", "-g", `${pkgName}@latest`], {
         stdio: "inherit",
+        shell: process.platform === "win32",
       });
       if (res.status !== 0) process.exit(res.status ?? 1);
     }
@@ -381,19 +395,41 @@ async function main(): Promise<void> {
   }
 
   if (opts.command === "web" || opts.command === "open") {
+    if (
+      !isLoopbackHost(opts.host) &&
+      process.env.HIVEMARK_ALLOW_REMOTE_LOCAL_WEB !== "1"
+    ) {
+      throw new Error(
+        `Refusing to bind unauthenticated local web dashboard on non-loopback host "${opts.host}". Use localhost/127.0.0.1 or set HIVEMARK_ALLOW_REMOTE_LOCAL_WEB=1 if intentionally behind an authenticated reverse proxy.`
+      );
+    }
     const webPort =
       opts.port !== 4315
         ? opts.port
         : Number.parseInt(process.env.HIVEMARK_API_PORT ?? "4310", 10) || 4310;
-    const { port: boundPort } = await startLocalWebServer({
+    const { server, port: boundPort } = await startLocalWebServer({
       service,
       host: opts.host,
       port: webPort,
       repoRoot: opts.repoRoot,
     });
+
+    const shutdownWeb = () => {
+      server.close(() => {
+        void service.close().finally(() => process.exit(0));
+      });
+      server.closeAllConnections?.();
+    };
+    process.on("SIGINT", () => void shutdownWeb());
+    process.on("SIGTERM", () => void shutdownWeb());
+
+    const localAppUrl = `http://localhost:${boundPort}/app`;
     console.log(
-      `\nHiveMD Local Web Dashboard ready -> http://localhost:${boundPort}/app (vault: ${opts.vaultPath})\nPress Ctrl+C to stop.`
+      `\nHiveMD Local Web Dashboard ready -> ${localAppUrl} (vault: ${opts.vaultPath})\nPress Ctrl+C to stop.`
     );
+    if (opts.command === "open") {
+      launchBrowser(localAppUrl);
+    }
     return;
   }
 
@@ -422,11 +458,21 @@ async function main(): Promise<void> {
         ]
       : undefined;
 
+    const allowedOrigins = isLoopbackHost(opts.host)
+      ? [
+          `http://127.0.0.1:${opts.port}`,
+          `http://localhost:${opts.port}`,
+          `http://hivemd.localhost:${opts.port}`,
+          `http://[::1]:${opts.port}`,
+        ]
+      : undefined;
+
     const httpServer = createServer((req, res) => {
       const urlPath = (req.url ?? "/").split("?")[0];
       if (urlPath === "/mcp" || urlPath === "/api/mcp") {
         void handleHivemarkMcpHttpRequest(service, req, res, undefined, {
           allowedHosts,
+          allowedOrigins,
           expectedBearerToken: authToken,
         }).catch((err) => {
           console.error("[hivemd-mcp] http error:", err);

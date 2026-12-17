@@ -9,10 +9,13 @@ import {
   EvidenceGateError,
   EvidencePayloadSchema,
   EvidenceRequirementSchema,
+  InvalidTransitionError,
   TaskComplexitySchema,
   TaskStatusSchema,
   VaultPathError,
-  type EvidencePayload,
+  normalizeSlug,
+  parseMarkdownDocument,
+  parseTaskScope,
 } from "@hivemark/core";
 import type { D1DatabaseLike, WorkspaceRole } from "@hivemark/db";
 import { CloudHivemarkService, type R2BucketLike } from "./cloud-vault.js";
@@ -278,11 +281,76 @@ async function resolvePrincipal(
   return null;
 }
 
+const CreateTokenBodySchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  role: z.enum(["admin", "agent", "viewer"]),
+  expiresInDays: z.number().int().positive().max(3650).nullable().optional(),
+});
+
+const CreateTaskBodySchema = z.object({
+  title: z.string().min(1),
+  objective: z.string().min(1),
+  complexity: TaskComplexitySchema.optional(),
+  cluster: z.string().nullable().optional(),
+  dependsOn: z.array(z.string()).optional(),
+  relatedDocs: z.array(z.string()).optional(),
+  evidenceRequired: z.array(EvidenceRequirementSchema).optional(),
+  preferredModel: z.string().nullable().optional(),
+  agentId: z.string().optional(),
+  scope: z.array(z.string().min(1)).max(50).optional(),
+});
+
+const ClaimTaskBodySchema = z.object({
+  agentId: z.string().min(1).optional(),
+  currentModel: z.string().min(1).optional(),
+  skills: z.array(z.string()).optional(),
+  cluster: z.string().optional(),
+  clusterSlug: z.string().optional(),
+  taskId: z.string().min(1).optional(),
+});
+
+const HandoffTaskBodySchema = z.object({
+  agentId: z.string().min(1).optional(),
+  nextComplexity: TaskComplexitySchema.optional(),
+  notes: z.string().min(1),
+  targetStatus: z.enum(["ready", "review"]).optional(),
+});
+
+const CompleteTaskBodySchema = z.object({
+  agentId: z.string().min(1).optional(),
+  resolvedModel: z.string().nullable().optional(),
+  evidence: EvidencePayloadSchema,
+});
+
+const RenewLeaseBodySchema = z.object({
+  agentId: z.string().min(1).optional(),
+});
+
+const WriteVaultFileBodySchema = z.object({
+  relPath: z.string().min(1),
+  content: z.string(),
+});
+
+const CreateVaultFolderBodySchema = z.object({
+  relPath: z.string().min(1),
+});
+
+const RenameVaultFileBodySchema = z.object({
+  fromRelPath: z.string().min(1),
+  toRelPath: z.string().min(1),
+});
+
+const UploadVaultAssetBodySchema = z.object({
+  filename: z.string().min(1),
+  mimeType: z.string().min(1),
+  dataBase64: z.string().min(1),
+});
+
 function createWorkerMcpServer(
   service: CloudHivemarkService,
   readOnly: boolean
 ): McpServer {
-  const server = new McpServer({ name: "hivemd", version: "0.1.0" });
+  const server = new McpServer({ name: "hivemd", version: "0.1.11" });
   const assertWrite = () => {
     if (readOnly) {
       throw new Error("Forbidden: viewer tokens have read-only MCP access.");
@@ -307,10 +375,11 @@ function createWorkerMcpServer(
   server.registerTool(
     "claim_next_task",
     {
-      description: "Atomically claim the next ready task on Cloudflare D1.",
+      description:
+        "Atomically claim the next ready task on Cloudflare D1. Tasks whose `scope` overlaps a task another agent holds are skipped (path lock).",
       inputSchema: {
         agent_id: z.string().min(1).optional(),
-        current_model: z.string().min(1),
+        current_model: z.string().min(1).optional(),
         skills: z.array(z.string()).optional(),
         cluster: z.string().optional(),
       },
@@ -321,7 +390,7 @@ function createWorkerMcpServer(
         return ok(
           await service.claimNextTask({
             agentId: args.agent_id,
-            currentModel: args.current_model,
+            currentModel: args.current_model ?? "auto",
             skills: args.skills,
             clusterSlug: args.cluster,
           })
@@ -373,6 +442,13 @@ function createWorkerMcpServer(
         evidence_required: z.array(EvidenceRequirementSchema).optional(),
         preferred_model: z.string().nullable().optional(),
         agent_id: z.string().optional(),
+        scope: z
+          .array(z.string().min(1))
+          .max(50)
+          .optional()
+          .describe(
+            "Repo paths or globs this task will modify. While claimed, no other task with an overlapping scope can be claimed."
+          ),
       },
     },
     async (args) => {
@@ -380,6 +456,7 @@ function createWorkerMcpServer(
         assertWrite();
         return ok(
           await service.createTask({
+            scope: args.scope,
             title: args.title,
             objective: args.objective,
             complexity: args.complexity,
@@ -675,6 +752,52 @@ export default {
       return new Response("Not Found", { status: 404 });
     }
 
+    const allowedOrigins = (env.HIVEMARK_CORS_ORIGINS ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const reqOrigin = request.headers.get("origin");
+    const corsOrigin =
+      reqOrigin && allowedOrigins.includes(reqOrigin) ? reqOrigin : null;
+    const withCors = (res: Response): Response => {
+      if (!corsOrigin) return res;
+      const headers = new Headers(res.headers);
+      headers.set("Access-Control-Allow-Origin", corsOrigin);
+      headers.set("Access-Control-Allow-Credentials", "true");
+      headers.set("Vary", "Origin");
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers,
+      });
+    };
+
+    if (request.method === "OPTIONS") {
+      return withCors(
+        new Response(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+            "Access-Control-Allow-Headers": "Authorization,Content-Type",
+            "Access-Control-Max-Age": "86400",
+          },
+        })
+      );
+    }
+
+    return withCors(await handleApiRequest(request, env, url, pathname));
+  },
+};
+
+async function handleApiRequest(
+  request: Request,
+  env: Env,
+  url: URL,
+  pathname: string
+): Promise<Response> {
+  {
+    const withCors = (res: Response): Response => res;
+
     const adminToken = env.HIVEMARK_ADMIN_TOKEN?.trim();
     if (!adminToken || adminToken.length < 32) {
       return jsonResponse(
@@ -801,10 +924,12 @@ export default {
     // MCP Streamable HTTP uses POST even for read-only tools; viewer write attempts are enforced inside createWorkerMcpServer
     const minRole: WorkspaceRole =
       pathname === "/api/mcp" || !isMutation ? "viewer" : "agent";
-    if (ROLE_RANK[principal.role] < ROLE_RANK[minRole]) {
-      return jsonResponse(
-        { error: "Forbidden", message: "Insufficient role permissions" },
-        403
+    if ((ROLE_RANK[principal.role] ?? -1) < ROLE_RANK[minRole]) {
+      return withCors(
+        jsonResponse(
+          { error: "Forbidden", message: "Insufficient role permissions" },
+          403
+        )
       );
     }
 
@@ -812,18 +937,14 @@ export default {
       // Token Management (Admin only)
       if (pathname === "/api/auth/tokens") {
         if (principal.role !== "admin") {
-          return jsonResponse({ error: "Forbidden", message: "Admin only" }, 403);
+          return withCors(jsonResponse({ error: "Forbidden", message: "Admin only" }, 403));
         }
         if (request.method === "GET") {
           const tokens = await service.repo.listWorkspaceTokens(workspace.id);
-          return jsonResponse({ tokens });
+          return withCors(jsonResponse({ tokens }));
         }
         if (request.method === "POST") {
-          const body = (await request.json()) as {
-            name: string;
-            role: WorkspaceRole;
-            expiresInDays?: number | null;
-          };
+          const body = CreateTokenBodySchema.parse(await request.json());
           const roleTag = body.role === "viewer" ? "view" : body.role;
           const randBytes = new Uint8Array(24);
           crypto.getRandomValues(randBytes);
@@ -834,7 +955,7 @@ export default {
           const rawToken = `hmd_${roleTag}_${secret}`;
           const record = await service.repo.createWorkspaceToken({
             workspaceId: workspace.id,
-            name: body.name.trim(),
+            name: body.name,
             tokenPrefix: rawToken.slice(0, 14),
             tokenHash: await sha256Hex(rawToken),
             role: body.role,
@@ -844,7 +965,7 @@ export default {
                 ? new Date(Date.now() + body.expiresInDays * 86_400_000)
                 : null,
           });
-          return jsonResponse({ token: record, rawToken });
+          return withCors(jsonResponse({ token: record, rawToken }));
         }
       }
 
@@ -872,46 +993,138 @@ export default {
         return await transport.handleRequest(request);
       }
 
+      if (pathname === "/api/system/version" && request.method === "GET") {
+        return withCors(
+          jsonResponse({
+            currentVersion: "0.1.11",
+            latestVersion: null,
+            updateAvailable: false,
+            source: "worker",
+            checkedAt: new Date().toISOString(),
+          })
+        );
+      }
+
       // Tasks, Graph, Models, Logs, Vault REST endpoints
       if (pathname === "/api/tasks" && request.method === "GET") {
-        const tasks = await service.listTasks();
-        return jsonResponse({ tasks });
+        const statusParam = url.searchParams.get("status");
+        const complexityParam = url.searchParams.get("complexity");
+        const clusterParam = url.searchParams.get("cluster");
+        const assigneeParam = url.searchParams.get("assignee");
+
+        const tasks = await service.listTasks({
+          status: statusParam ? TaskStatusSchema.parse(statusParam) : undefined,
+          complexity: complexityParam
+            ? TaskComplexitySchema.parse(complexityParam)
+            : undefined,
+          clusterSlug: clusterParam ? normalizeSlug(clusterParam) : undefined,
+          assignee: assigneeParam || undefined,
+        });
+        const countsByStatus: Record<string, number> = {
+          backlog: 0,
+          ready: 0,
+          claimed: 0,
+          in_progress: 0,
+          review: 0,
+          done: 0,
+        };
+        for (const t of tasks) {
+          countsByStatus[t.status] = (countsByStatus[t.status] ?? 0) + 1;
+        }
+        return jsonResponse({ tasks, countsByStatus });
       }
       if (pathname === "/api/tasks" && request.method === "POST") {
-        const body = (await request.json()) as Parameters<
-          CloudHivemarkService["createTask"]
-        >[0];
-        return jsonResponse(await service.createTask(body), 201);
+        const body = CreateTaskBodySchema.parse(await request.json());
+        return withCors(jsonResponse(await service.createTask(body), 201));
       }
       if (pathname === "/api/tasks/claim" && request.method === "POST") {
-        const body = (await request.json()) as {
-          agentId?: string;
-          currentModel: string;
-          clusterSlug?: string;
-        };
-        return jsonResponse(await service.claimNextTask(body));
+        const body = ClaimTaskBodySchema.parse(await request.json());
+        return withCors(
+          jsonResponse(
+            await service.claimNextTask({
+              agentId: body.agentId,
+              currentModel: body.currentModel ?? "auto",
+              skills: body.skills,
+              clusterSlug: body.cluster ?? body.clusterSlug,
+              taskId: body.taskId,
+            })
+          )
+        );
+      }
+      const taskActionMatch = pathname.match(
+        /^\/api\/tasks\/([^/]+)\/(handoff|complete|release-lock|renew-lease)$/
+      );
+      if (taskActionMatch && request.method === "POST") {
+        const id = decodeURIComponent(taskActionMatch[1]!);
+        const action = taskActionMatch[2]!;
+        const rawBody = await request.json().catch(() => ({}));
+        if (action === "handoff") {
+          const body = HandoffTaskBodySchema.parse(rawBody);
+          return withCors(
+            jsonResponse(
+              await service.handoffTask({
+                taskId: id,
+                ...body,
+                force: principal.role === "admin",
+              })
+            )
+          );
+        }
+        if (action === "complete") {
+          const body = CompleteTaskBodySchema.parse(rawBody);
+          return withCors(
+            jsonResponse(
+              await service.completeTask({
+                taskId: id,
+                ...body,
+                force: principal.role === "admin",
+              })
+            )
+          );
+        }
+        if (action === "renew-lease") {
+          const body = RenewLeaseBodySchema.parse(rawBody);
+          return withCors(
+            jsonResponse(
+              await service.repo.renewLease({
+                workspaceId: workspace.id,
+                taskId: id,
+                agentId: body.agentId?.trim() || principal.subject,
+                leaseTtlMinutes: 30,
+              })
+            )
+          );
+        }
+        return withCors(
+          jsonResponse(await service.releaseTaskLock(id, principal.subject))
+        );
       }
       if (pathname.startsWith("/api/tasks/") && request.method === "GET") {
         const id = decodeURIComponent(pathname.slice("/api/tasks/".length)).toUpperCase();
         const task = await service.repo.getTask(workspace.id, id);
-        if (!task) return jsonResponse({ error: "NotFound" }, 404);
+        if (!task) return withCors(jsonResponse({ error: "NotFound" }, 404));
         const dependencies = await service.repo.getTaskDependencies(workspace.id, id);
         const relPath = `tasks/${task.id}.md`;
         const file = await service.repo.getVaultFile(workspace.id, relPath);
-        return jsonResponse({
-          task,
-          dependencies,
-          relPath,
-          markdown: file?.content ?? null,
-        });
+        return withCors(
+          jsonResponse({
+            task,
+            dependencies,
+            relPath,
+            markdown: file?.content ?? null,
+            scope: file
+              ? parseTaskScope(parseMarkdownDocument(file.content, relPath).frontmatter)
+              : [],
+          })
+        );
       }
       if (pathname.startsWith("/api/tasks/") && request.method === "DELETE") {
         if (principal.role !== "admin") {
-          return jsonResponse({ error: "Forbidden", message: "Admin only" }, 403);
+          return withCors(jsonResponse({ error: "Forbidden", message: "Admin only" }, 403));
         }
         const id = decodeURIComponent(pathname.slice("/api/tasks/".length)).toUpperCase();
         const existing = await service.repo.getTask(workspace.id, id);
-        if (!existing) return jsonResponse({ error: "NotFound" }, 404);
+        if (!existing) return withCors(jsonResponse({ error: "NotFound" }, 404));
         const relPath = `tasks/${id}.md`;
         await service.repo.deleteVaultFile(workspace.id, relPath);
         await service.repo.deleteNodeByRelPath(workspace.id, relPath);
@@ -922,30 +1135,22 @@ export default {
           action: "task.deleted",
           payload: { title: existing.title, previousStatus: existing.status },
         });
-        return jsonResponse({ deleted: true, taskId: id, relPath });
+        return withCors(jsonResponse({ deleted: true, taskId: id, relPath }));
       }
-      if (pathname.endsWith("/handoff") && request.method === "POST") {
-        const id = pathname.split("/")[3]!;
-        const body = (await request.json()) as {
-          agentId?: string;
-          nextComplexity?: "low" | "medium" | "high";
-          notes: string;
-          targetStatus?: "ready" | "review";
-        };
-        return jsonResponse(await service.handoffTask({ taskId: id, ...body }));
-      }
-      if (pathname.endsWith("/complete") && request.method === "POST") {
-        const id = pathname.split("/")[3]!;
-        const body = (await request.json()) as {
-          agentId?: string;
-          resolvedModel?: string | null;
-          evidence: EvidencePayload;
-        };
-        return jsonResponse(await service.completeTask({ taskId: id, ...body }));
-      }
-      if (pathname.endsWith("/release-lock") && request.method === "POST") {
-        const id = pathname.split("/")[3]!;
-        return jsonResponse(await service.releaseTaskLock(id, principal.subject));
+
+      if (pathname.startsWith("/api/graph/subgraph/") && request.method === "GET") {
+        const taskId = decodeURIComponent(
+          pathname.slice("/api/graph/subgraph/".length)
+        );
+        const depth = url.searchParams.get("depth") === "2" ? 2 : 1;
+        return withCors(
+          jsonResponse(
+            await service.getGraphContext({
+              taskId,
+              depth,
+            })
+          )
+        );
       }
 
       if (pathname === "/api/graph" && request.method === "GET") {
@@ -976,7 +1181,11 @@ export default {
 
       if (pathname === "/api/logs" && request.method === "GET") {
         const limit = Number.parseInt(url.searchParams.get("limit") ?? "100", 10);
+        const taskId = url.searchParams.get("taskId") ?? undefined;
+        const agentId = url.searchParams.get("agentId") ?? undefined;
         const logs = await service.repo.listLogs(workspace.id, {
+          taskId,
+          agentId,
           limit: Number.isFinite(limit) ? limit : 100,
         });
         return jsonResponse({ logs });
@@ -993,33 +1202,53 @@ export default {
       if (pathname === "/api/vault/file") {
         if (request.method === "GET") {
           const p = url.searchParams.get("path") ?? "";
-          return jsonResponse(await service.readVaultFile(p));
+          return withCors(jsonResponse(await service.readVaultFile(p)));
         }
         if (request.method === "PUT" || request.method === "POST") {
-          const body = (await request.json()) as {
-            relPath: string;
-            content: string;
-          };
+          const body = WriteVaultFileBodySchema.parse(await request.json());
           if (
-            body.relPath.replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase().startsWith("tasks/") &&
+            body.relPath
+              .trim()
+              .replace(/\\/g, "/")
+              .replace(/^\/+/, "")
+              .toLowerCase()
+              .startsWith("tasks/") &&
             principal.role === "agent"
           ) {
-            return jsonResponse(
-              { error: "Forbidden", message: "Agents cannot directly overwrite tasks/*.md" },
-              403
+            return withCors(
+              jsonResponse(
+                { error: "Forbidden", message: "Agents cannot directly overwrite tasks/*.md" },
+                403
+              )
             );
           }
-          return jsonResponse(
-            await service.writeVaultFile(body.relPath, body.content, principal.subject)
+          return withCors(
+            jsonResponse(
+              await service.writeVaultFile(body.relPath, body.content, principal.subject)
+            )
           );
         }
         if (request.method === "DELETE") {
           if (principal.role !== "admin") {
-            return jsonResponse({ error: "Forbidden", message: "Admin only" }, 403);
+            return withCors(jsonResponse({ error: "Forbidden", message: "Admin only" }, 403));
           }
           const p = url.searchParams.get("path") ?? "";
-          return jsonResponse(await service.deleteVaultFile(p));
+          return withCors(jsonResponse(await service.deleteVaultFile(p)));
         }
+      }
+
+      if (pathname === "/api/vault/folder" && request.method === "POST") {
+        const body = CreateVaultFolderBodySchema.parse(await request.json());
+        return withCors(jsonResponse(await service.createVaultFolder(body.relPath), 201));
+      }
+
+      if (pathname === "/api/vault/rename" && request.method === "POST") {
+        const body = RenameVaultFileBodySchema.parse(await request.json());
+        return withCors(
+          jsonResponse(
+            await service.renameVaultFile(body.fromRelPath, body.toRelPath)
+          )
+        );
       }
 
       if (pathname === "/api/vault/search" && request.method === "GET") {
@@ -1032,12 +1261,8 @@ export default {
 
       if (pathname === "/api/vault/asset") {
         if (request.method === "POST") {
-          const body = (await request.json()) as {
-            filename: string;
-            mimeType: string;
-            dataBase64: string;
-          };
-          return jsonResponse(await service.saveVaultAsset(body), 201);
+          const body = UploadVaultAssetBodySchema.parse(await request.json());
+          return withCors(jsonResponse(await service.saveVaultAsset(body), 201));
         }
         if (request.method === "GET") {
           const p = url.searchParams.get("path") ?? "";
@@ -1054,27 +1279,57 @@ export default {
         }
       }
 
-      return jsonResponse({ error: "NotFound", message: `Unknown route: ${pathname}` }, 404);
+      return withCors(
+        jsonResponse({ error: "NotFound", message: `Unknown route: ${pathname}` }, 404)
+      );
     } catch (error) {
-      if (error instanceof VaultPathError) {
-        return jsonResponse({ error: error.name, message: error.message }, 400);
+      if (
+        error instanceof VaultPathError ||
+        error instanceof InvalidTransitionError
+      ) {
+        return withCors(
+          jsonResponse({ error: error.name, message: error.message }, 400)
+        );
+      }
+      if (error instanceof z.ZodError) {
+        return withCors(
+          jsonResponse(
+            {
+              error: "ValidationError",
+              message: "Invalid request payload",
+              issues: error.issues,
+            },
+            400
+          )
+        );
+      }
+      if (error instanceof SyntaxError) {
+        return withCors(
+          jsonResponse({ error: "BadRequest", message: "Invalid JSON body" }, 400)
+        );
       }
       if (error instanceof EvidenceGateError) {
-        return jsonResponse(
-          { error: error.name, message: error.message, failures: error.failures },
-          422
+        return withCors(
+          jsonResponse(
+            { error: error.name, message: error.message, failures: error.failures },
+            422
+          )
         );
       }
       if (error instanceof CircularDependencyError) {
-        return jsonResponse({ error: error.name, message: error.message }, 409);
+        return withCors(
+          jsonResponse({ error: error.name, message: error.message }, 409)
+        );
       }
-      return jsonResponse(
-        {
-          error: "InternalServerError",
-          message: error instanceof Error ? error.message : "Unexpected error",
-        },
-        500
+      return withCors(
+        jsonResponse(
+          {
+            error: "InternalServerError",
+            message: "Internal Server Error",
+          },
+          500
+        )
       );
     }
-  },
-};
+  }
+}

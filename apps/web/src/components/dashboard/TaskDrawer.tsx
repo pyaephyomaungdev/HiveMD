@@ -2,6 +2,7 @@ import {
   ArrowRightLeft,
   CheckCircle2,
   FilePenLine,
+  FolderLock,
   GitCommitHorizontal,
   Lock,
   Play,
@@ -16,13 +17,11 @@ import { Button } from "@/components/ui/button";
 import { DropdownSelect } from "@/components/ui/dropdown-menu";
 import { MarkdownView } from "@/components/ui/markdown-view";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { TaskComplexity, TaskItem } from "@/data/types";
+import type { TaskComplexity, TaskDetails, TaskItem } from "@/data/types";
 
 export interface TaskDrawerProps {
   task: TaskItem | null;
-  fetchTaskDetails: (
-    taskId: string
-  ) => Promise<{ dependencies: string[]; markdown: string | null }>;
+  fetchTaskDetails: (taskId: string) => Promise<TaskDetails>;
   onClose: () => void;
   onClaim: (task: TaskItem) => Promise<void>;
   onHandoff: (
@@ -50,6 +49,7 @@ export function TaskDrawer({
   onEditInVault,
 }: TaskDrawerProps) {
   const [dependencies, setDependencies] = useState<string[]>([]);
+  const [scope, setScope] = useState<string[]>([]);
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [handoffOpen, setHandoffOpen] = useState(false);
@@ -57,6 +57,9 @@ export function TaskDrawer({
   const [nextComplexity, setNextComplexity] = useState<TaskComplexity | "">("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const taskId = task?.id ?? null;
 
   useEffect(() => {
     setHandoffOpen(false);
@@ -64,19 +67,21 @@ export function TaskDrawer({
     setNextComplexity("");
     setConfirmDelete(false);
     setDeleting(false);
-    if (!task) return;
+    setActionError(null);
+    if (!taskId) return;
     let active = true;
     setLoading(true);
-    void fetchTaskDetails(task.id).then((res) => {
+    void fetchTaskDetails(taskId).then((res) => {
       if (!active) return;
       setDependencies(res.dependencies);
+      setScope(res.scope);
       setMarkdown(res.markdown);
       setLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [fetchTaskDetails, task]);
+  }, [fetchTaskDetails, taskId]);
 
   if (!task) return null;
 
@@ -192,6 +197,32 @@ export function TaskDrawer({
           </div>
         )}
 
+        {/* Path scope (path lock) */}
+        {scope.length > 0 && (
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-hm-ink-muted uppercase">
+              <FolderLock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Scope
+            </h3>
+            <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Task scope paths">
+              {scope.map((p) => (
+                <li
+                  key={p}
+                  className="max-w-full truncate rounded border border-hm-border bg-hm-surface px-2 py-0.5 font-mono text-[11.5px] text-hm-ink"
+                  title={p}
+                >
+                  {p}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1.5 text-[11.5px] text-hm-ink-muted">
+              {task.status === "claimed" || task.status === "in_progress"
+                ? `Locked by ${task.assignee ?? "an agent"}: other tasks touching these paths wait until this one is done or released.`
+                : "Locked while this task is claimed, so agents never edit the same files at once."}
+            </p>
+          </div>
+        )}
+
         {/* Verified Evidence Card */}
         {task.evidence && (
           <div className="rounded-[8px] border border-hm-accent-border bg-hm-accent-tint/50 p-3 space-y-2 overflow-hidden">
@@ -269,18 +300,30 @@ export function TaskDrawer({
       </ScrollArea>
 
       {/* Inline Handoff Form */}
+      {actionError && (
+        <div className="shrink-0 border-t border-hm-danger/30 bg-hm-danger/10 px-4 py-2 text-[12px] text-hm-danger">
+          {actionError}
+        </div>
+      )}
       {handoffOpen && (
         <form
           onSubmit={async (e: FormEvent) => {
             e.preventDefault();
             if (!handoffNotes.trim()) return;
-            await onHandoff(
-              task.id,
-              handoffNotes.trim(),
-              nextComplexity || undefined
-            );
-            setHandoffOpen(false);
-            setHandoffNotes("");
+            setActionError(null);
+            try {
+              await onHandoff(
+                task.id,
+                handoffNotes.trim(),
+                nextComplexity || undefined
+              );
+              setHandoffOpen(false);
+              setHandoffNotes("");
+            } catch (err) {
+              setActionError(
+                err instanceof Error ? err.message : "Failed to hand off task"
+              );
+            }
           }}
           className="shrink-0 space-y-2.5 border-t border-hm-border bg-hm-canvas p-4"
         >
@@ -349,9 +392,14 @@ export function TaskDrawer({
               disabled={deleting}
               onClick={async () => {
                 setDeleting(true);
+                setActionError(null);
                 try {
                   await onDeleteTask(task.id);
                   onClose();
+                } catch (err) {
+                  setActionError(
+                    err instanceof Error ? err.message : "Failed to delete task"
+                  );
                 } finally {
                   setDeleting(false);
                 }
@@ -378,7 +426,18 @@ export function TaskDrawer({
             </div>
           )}
           {task.status === "ready" && (
-            <Button variant="primary" size="sm" onClick={() => void onClaim(task)}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setActionError(null);
+                void onClaim(task).catch((err) =>
+                  setActionError(
+                    err instanceof Error ? err.message : "Failed to claim task"
+                  )
+                );
+              }}
+            >
               <Play className="h-3.5 w-3.5" />
               Claim Task
             </Button>
@@ -406,7 +465,16 @@ export function TaskDrawer({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => void onReleaseLock(task.id)}
+                onClick={() => {
+                  setActionError(null);
+                  void onReleaseLock(task.id).catch((err) =>
+                    setActionError(
+                      err instanceof Error
+                        ? err.message
+                        : "Failed to release lock"
+                    )
+                  );
+                }}
               >
                 <Unlock className="h-3.5 w-3.5" />
                 Release Lock

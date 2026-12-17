@@ -5,6 +5,7 @@ import {
   readFile,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import os from "node:os";
@@ -282,7 +283,20 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
 }
 
 function escapeTomlString(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n")
+    .replace(/\t/g, "\\t")
+    // eslint-disable-next-line no-control-regex
+    .replace(/\u0008/g, "\\b")
+    .replace(/\f/g, "\\f")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, (ch) => {
+      const hex = ch.charCodeAt(0).toString(16).padStart(4, "0");
+      return `\\u${hex}`;
+    });
 }
 
 function hasCodexTomlServer(raw: string, serverName: string): boolean {
@@ -554,7 +568,13 @@ export async function connectIdes(options: {
     }
 
     let backupPath: string | undefined;
+    let targetMode = options.token ? 0o600 : 0o644;
     if (existsSync(c.configPath)) {
+      const existingStat = await stat(c.configPath).catch(() => null);
+      if (existingStat) {
+        const existingMode = existingStat.mode & 0o777;
+        targetMode = options.token ? Math.min(existingMode, 0o600) : existingMode;
+      }
       backupPath = `${c.configPath}.bak`;
       await copyFile(c.configPath, backupPath);
     } else {
@@ -564,7 +584,7 @@ export async function connectIdes(options: {
     const tmpPath = `${c.configPath}.tmp-${process.pid}-${Date.now()}`;
     await writeFile(tmpPath, nextFileContent, {
       encoding: "utf8",
-      mode: options.token ? 0o600 : 0o644,
+      mode: targetMode,
     });
     await rename(tmpPath, c.configPath);
 

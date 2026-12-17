@@ -19,14 +19,42 @@ export type HivemarkRealtimeEvent =
   | { type: "task.completed"; taskId: string; agentId: string; unlockedTaskIds: string[] }
   | { type: "task.unlocked"; taskId: string; unlockedBy: string }
   | { type: "lock.released"; taskId: string; actorId: string }
+  | { type: "lease.renewed"; taskId: string; agentId: string; leaseExpiresAt: string | null }
   | { type: "vault.synced"; relPath: string }
   | { type: "vault.deleted"; relPath: string }
   | { type: "models.synced"; source: string; count: number };
 
+function getAllowedWsOrigins(): string[] {
+  const raw = process.env.HIVEMARK_CORS_ORIGINS?.trim();
+  if (raw) {
+    return raw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  const port = process.env.HIVEMARK_API_PORT?.trim() || "4310";
+  return [
+    `http://localhost:${port}`,
+    `http://127.0.0.1:${port}`,
+    `http://hivemd.localhost:${port}`,
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+  ];
+}
+
 @WebSocketGateway({
   namespace: "/events",
   cors: {
-    origin: true,
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void
+    ) => {
+      if (!origin || getAllowedWsOrigins().includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(null, false);
+      }
+    },
     credentials: true,
   },
 })

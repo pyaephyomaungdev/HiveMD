@@ -58,42 +58,73 @@ jobs:
   publish-npm:
     name: Publish CLI to npm
     needs: verify
-    if: ${{ secrets.NPM_TOKEN != '' }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check NPM_TOKEN
+        id: check_token
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: echo "configured=$([ -n "$NPM_TOKEN" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        if: steps.check_token.outputs.configured == 'true'
       - uses: pnpm/action-setup@v4
+        if: steps.check_token.outputs.configured == 'true'
         with:
           version: 10.12.1
       - uses: actions/setup-node@v4
+        if: steps.check_token.outputs.configured == 'true'
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        if: steps.check_token.outputs.configured == 'true'
       - run: pnpm build
+        if: steps.check_token.outputs.configured == 'true'
       - run: node packages/cli/build.mjs
+        if: steps.check_token.outputs.configured == 'true'
       - run: cd packages/cli/dist && npm publish --access public
+        if: steps.check_token.outputs.configured == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   deploy-cloudflare:
     name: Deploy Cloudflare Worker (OTA)
     needs: verify
-    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check CLOUDFLARE_API_TOKEN
+        id: check_cf
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: echo "configured=$([ -n "$CF_TOKEN" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        if: steps.check_cf.outputs.configured == 'true'
       - uses: pnpm/action-setup@v4
+        if: steps.check_cf.outputs.configured == 'true'
         with:
           version: 10.12.1
       - uses: actions/setup-node@v4
+        if: steps.check_cf.outputs.configured == 'true'
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        if: steps.check_cf.outputs.configured == 'true'
       - run: pnpm build
+        if: steps.check_cf.outputs.configured == 'true'
+      - name: Check wrangler.jsonc database_id
+        id: check_db
+        if: steps.check_cf.outputs.configured == 'true'
+        run: |
+          if grep -q '"database_id"' wrangler.jsonc; then
+            echo "has_db=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping Cloudflare Worker deploy because wrangler.jsonc has no D1 database_id configured."
+            echo "has_db=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: cloudflare/wrangler-action@v3
+        if: steps.check_cf.outputs.configured == 'true' && steps.check_db.outputs.has_db == 'true'
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

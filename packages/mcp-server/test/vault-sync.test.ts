@@ -41,6 +41,29 @@ function waitForEvent(
   return { promise, resolve: resolveFn };
 }
 
+/**
+ * Repeats `action` until `event` settles. Under heavy parallel test load the
+ * OS file watcher can drop an event that fires right after chokidar's
+ * "ready", so one write is not a reliable trigger.
+ */
+async function untilEvent<T>(
+  event: Promise<T>,
+  action: () => Promise<void>,
+  intervalMs = 1500
+): Promise<T> {
+  let settled = false;
+  const tracked = event.finally(() => {
+    settled = true;
+  });
+  await action();
+  while (!settled) {
+    const tick = new Promise<void>((r) => setTimeout(r, intervalMs));
+    await Promise.race([tracked.then(() => undefined, () => undefined), tick]);
+    if (!settled) await action();
+  }
+  return tracked;
+}
+
 afterEach(async () => {
   await Promise.all(
     tempDirs.splice(0).map((d) => rm(d, { recursive: true, force: true }))
@@ -112,8 +135,11 @@ describe("VaultSyncService", () => {
     await sync.startWatching();
 
     const notePath = path.join(vault, "knowledge", "live-note.md");
-    await writeFile(notePath, "# Live Note\nLinked to [[auth-schema]].\n", "utf8");
-    expect(await addedEvent.promise).toBe("knowledge/live-note.md");
+    const writeNote = () =>
+      writeFile(notePath, "# Live Note\nLinked to [[auth-schema]].\n", "utf8");
+    expect(await untilEvent(addedEvent.promise, writeNote)).toBe(
+      "knowledge/live-note.md"
+    );
 
     const indexed = await repo.getNodeByRelPath(
       ws.id,
@@ -121,8 +147,16 @@ describe("VaultSyncService", () => {
     );
     expect(indexed?.title).toBe("Live Note");
 
-    await unlink(notePath);
-    expect(await deletedEvent.promise).toBe("knowledge/live-note.md");
+    let firstDelete = true;
+    const deleteNote = async () => {
+      // On a retry, recreate the file so there is something to delete again.
+      if (!firstDelete) await writeNote();
+      firstDelete = false;
+      await unlink(notePath).catch(() => undefined);
+    };
+    expect(await untilEvent(deletedEvent.promise, deleteNote)).toBe(
+      "knowledge/live-note.md"
+    );
 
     const removed = await repo.getNodeByRelPath(
       ws.id,

@@ -27,14 +27,17 @@ export function NativeDialog({
 }: NativeDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const closingProgrammaticallyRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open && !dialog.open) {
+      closingProgrammaticallyRef.current = false;
       dialog.showModal();
     } else if (!open && dialog.open) {
+      closingProgrammaticallyRef.current = true;
       dialog.close();
     }
   }, [open]);
@@ -45,6 +48,10 @@ export function NativeDialog({
 
     const handleClose = () => {
       dialog.returnValue = "";
+      if (closingProgrammaticallyRef.current) {
+        closingProgrammaticallyRef.current = false;
+        return;
+      }
       onClose();
     };
 

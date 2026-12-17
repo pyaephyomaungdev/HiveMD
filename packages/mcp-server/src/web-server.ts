@@ -8,19 +8,25 @@ import {
   type ServerResponse,
 } from "node:http";
 import path from "node:path";
+import { resolveHivemdSourceCheckout } from "./install-root.js";
 import { z } from "zod";
 import {
   BUNDLED_MODEL_CATALOG,
+  CircularDependencyError,
+  EvidenceGateError,
   EvidencePayloadSchema,
   EvidenceRequirementSchema,
+  InvalidTransitionError,
   TaskComplexitySchema,
   TaskStatusSchema,
+  VaultPathError,
   assertWithinVault,
   checkForUpdates,
   classifyModelTier,
   clearUpdateCheckCache,
   normalizeSlug,
   parseTaskDocument,
+  parseTaskScope,
   syncModelCatalog,
 } from "@hivemark/core";
 import { handleHivemarkMcpHttpRequest } from "./http.js";
@@ -42,6 +48,7 @@ const CreateTaskBodySchema = z.object({
   evidenceRequired: z.array(EvidenceRequirementSchema).optional(),
   preferredModel: z.string().nullable().optional(),
   agentId: z.string().optional(),
+  scope: z.array(z.string().min(1)).max(50).optional(),
 });
 
 const ClaimTaskBodySchema = z.object({
@@ -49,6 +56,8 @@ const ClaimTaskBodySchema = z.object({
   currentModel: z.string().min(1),
   skills: z.array(z.string()).optional(),
   cluster: z.string().optional(),
+  taskId: z.string().min(1).optional(),
+  worktree: z.boolean().optional(),
 });
 
 const HandoffTaskBodySchema = z.object({
@@ -84,6 +93,20 @@ const UploadVaultAssetBodySchema = z.object({
   dataBase64: z.string().min(1),
 });
 
+const RenewLeaseBodySchema = z.object({
+  agentId: z.string().min(1).optional(),
+});
+
+function isSafeHttpUrl(value: string): boolean {
+  if (/[\s\r\n\0]/.test(value)) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 const ConnectIdesBodySchema = z.object({
   targets: z
     .array(
@@ -99,8 +122,14 @@ const ConnectIdesBodySchema = z.object({
     )
     .optional(),
   scope: z.enum(["global", "project", "both"]).optional(),
-  remoteUrl: z.string().optional(),
-  token: z.string().optional(),
+  remoteUrl: z
+    .string()
+    .refine(isSafeHttpUrl, "remoteUrl must be a valid http(s) URL without whitespace")
+    .optional(),
+  token: z
+    .string()
+    .refine((v) => !/[\r\n\0]/.test(v), "token must not contain control characters")
+    .optional(),
   remove: z.boolean().optional(),
 });
 
@@ -124,6 +153,29 @@ const MIME_TYPES: Record<string, string> = {
 
 const MAX_JSON_BODY_BYTES = 12 * 1024 * 1024;
 
+class UnsupportedMediaTypeError extends Error {
+  constructor(message = "Content-Type must be application/json") {
+    super(message);
+    this.name = "UnsupportedMediaTypeError";
+  }
+}
+
+function isAllowedLocalOrigin(originHeader: string | undefined): boolean {
+  if (!originHeader) return true;
+  try {
+    const originHost = new URL(originHeader).hostname.toLowerCase();
+    return (
+      originHost === "localhost" ||
+      originHost === "127.0.0.1" ||
+      originHost === "::1" ||
+      originHost === "[::1]" ||
+      originHost.endsWith(".localhost")
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
   let total = 0;
@@ -137,6 +189,12 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   }
   const raw = Buffer.concat(chunks).toString("utf8").trim();
   if (!raw) return {};
+  const contentType = String(req.headers["content-type"] ?? "").toLowerCase();
+  if (!contentType.includes("application/json")) {
+    throw new UnsupportedMediaTypeError(
+      "Unsupported Content-Type: expected application/json"
+    );
+  }
   return JSON.parse(raw) as unknown;
 }
 
@@ -180,7 +238,14 @@ async function serveStaticFile(
     return;
   }
 
-  const cleanPath = decodeURIComponent(urlPath.split("?")[0] ?? "/");
+  let cleanPath: string;
+  try {
+    cleanPath = decodeURIComponent(urlPath.split("?")[0] ?? "/");
+  } catch {
+    res.statusCode = 400;
+    res.end("Bad Request");
+    return;
+  }
   const rel = cleanPath.replace(/^\/+/, "");
   const resolvedRoot = path.resolve(webDistDir);
 
@@ -260,28 +325,58 @@ export async function startLocalWebServer(
   }, 20_000);
   keepaliveTimer.unref?.();
 
+  let boundPort = options.port;
+
   const handler = async (
     req: IncomingMessage,
     res: ServerResponse
   ): Promise<void> => {
     const method = (req.method ?? "GET").toUpperCase();
-    const parsedUrl = new URL(req.url ?? "/", `http://${host}:${options.port}`);
+    const parsedUrl = new URL(req.url ?? "/", `http://${host}:${boundPort}`);
     const pathname = parsedUrl.pathname;
 
+    const isMutation =
+      method === "POST" ||
+      method === "PUT" ||
+      method === "PATCH" ||
+      method === "DELETE";
+
+    const localAllowedOrigins = [
+      `http://127.0.0.1:${boundPort}`,
+      `http://localhost:${boundPort}`,
+      `http://hivemd.localhost:${boundPort}`,
+      `http://[::1]:${boundPort}`,
+    ];
+
     if (pathname === "/api/mcp" || pathname === "/mcp") {
+      if (!isAllowedLocalOrigin(req.headers.origin)) {
+        sendJson(res, 403, { error: "Forbidden origin", message: "Forbidden origin" });
+        return;
+      }
       await handleHivemarkMcpHttpRequest(service, req, res, undefined, {
         allowedHosts: [
           "127.0.0.1",
           "localhost",
           "hivemd.localhost",
           "[::1]",
-          `127.0.0.1:${options.port}`,
-          `localhost:${options.port}`,
-          `hivemd.localhost:${options.port}`,
-          `[::1]:${options.port}`,
+          `127.0.0.1:${boundPort}`,
+          `localhost:${boundPort}`,
+          `hivemd.localhost:${boundPort}`,
+          `[::1]:${boundPort}`,
         ],
+        allowedOrigins: localAllowedOrigins,
+        onMutation: (ev) => {
+          broadcastEvent(ev.type, "relPath" in ev ? ev.relPath : undefined);
+        },
       });
       return;
+    }
+
+    if (isMutation && pathname.startsWith("/api/")) {
+      if (!isAllowedLocalOrigin(req.headers.origin)) {
+        sendJson(res, 403, { error: "Forbidden origin", message: "Forbidden origin" });
+        return;
+      }
     }
 
     if (!pathname.startsWith("/api/")) {
@@ -394,9 +489,12 @@ export async function startLocalWebServer(
           return;
         }
 
-        const isGitRepo = existsSync(path.join(repoRoot, ".git"));
-        const installScript = path.join(repoRoot, "scripts", "install-global.mjs");
-        if (isGitRepo && existsSync(installScript)) {
+        // Update HiveMD's own checkout, never the user's project (repoRoot).
+        const sourceCheckout = resolveHivemdSourceCheckout({
+          fallbackDirs: [repoRoot],
+        });
+        if (sourceCheckout) {
+          const installScript = path.join(sourceCheckout, "scripts", "install-global.mjs");
           for (const [cmd, args] of [
             ["git", ["pull", "--ff-only"]],
             ["pnpm", ["install"]],
@@ -404,7 +502,7 @@ export async function startLocalWebServer(
             ["node", [installScript, "--skip-web-build"]],
           ] as Array<[string, string[]]>) {
             const step = spawnSync(cmd, args, {
-              cwd: repoRoot,
+              cwd: sourceCheckout,
               encoding: "utf8",
               shell: process.platform === "win32",
             });
@@ -448,6 +546,15 @@ export async function startLocalWebServer(
 
         // Gracefully respawn the updated CLI web server on the same port
         setTimeout(() => {
+          clearInterval(keepaliveTimer);
+          for (const client of sseClients) {
+            try {
+              client.end();
+            } catch {
+              // Ignore close errors
+            }
+          }
+          sseClients.clear();
           server.close(() => {
             const entry = process.argv[1];
             if (entry) {
@@ -476,6 +583,8 @@ export async function startLocalWebServer(
             }
             process.exit(0);
           });
+          server.closeIdleConnections?.();
+          server.closeAllConnections?.();
         }, 250);
         return;
       }
@@ -513,6 +622,7 @@ export async function startLocalWebServer(
       if (method === "POST" && pathname === "/api/tasks") {
         const body = CreateTaskBodySchema.parse(await readJsonBody(req));
         const result = await service.createTask(body);
+        broadcastEvent("task.created", result.relPath);
         sendJson(res, 201, result);
         return;
       }
@@ -524,13 +634,18 @@ export async function startLocalWebServer(
           currentModel: body.currentModel,
           skills: body.skills,
           clusterSlug: body.cluster,
+          taskId: body.taskId,
+          worktree: body.worktree,
         });
+        if (result.claimed && result.relPath) {
+          broadcastEvent("task.claimed", result.relPath);
+        }
         sendJson(res, 200, result);
         return;
       }
 
       const taskActionMatch = pathname.match(
-        /^\/api\/tasks\/([^/]+)\/(handoff|complete|release-lock)$/
+        /^\/api\/tasks\/([^/]+)\/(handoff|complete|release-lock|renew-lease)$/
       );
       if (method === "POST" && taskActionMatch) {
         const taskId = decodeURIComponent(taskActionMatch[1]!);
@@ -544,7 +659,9 @@ export async function startLocalWebServer(
             nextComplexity: body.nextComplexity,
             notes: body.notes,
             targetStatus: body.targetStatus,
+            force: true,
           });
+          broadcastEvent("task.handed_off", result.relPath);
           sendJson(res, 200, result);
           return;
         }
@@ -555,7 +672,19 @@ export async function startLocalWebServer(
             agentId: body.agentId,
             resolvedModel: body.resolvedModel,
             evidence: body.evidence,
+            force: true,
           });
+          broadcastEvent("task.completed", result.relPath);
+          sendJson(res, 200, result);
+          return;
+        }
+        if (action === "renew-lease") {
+          const body = RenewLeaseBodySchema.parse(rawBody);
+          const result = await service.renewTaskLease({
+            taskId,
+            agentId: body.agentId,
+          });
+          broadcastEvent("lease.renewed");
           sendJson(res, 200, result);
           return;
         }
@@ -563,8 +692,9 @@ export async function startLocalWebServer(
           typeof (rawBody as { actorId?: unknown })?.actorId === "string"
             ? ((rawBody as { actorId: string }).actorId || "dashboard")
             : "dashboard";
-        const task = await service.releaseTaskLock(taskId, actorId);
-        sendJson(res, 200, { task });
+        const { task, relPath } = await service.releaseTaskLock(taskId, actorId);
+        broadcastEvent("lock.released", relPath);
+        sendJson(res, 200, { task, relPath });
         return;
       }
 
@@ -603,6 +733,7 @@ export async function startLocalWebServer(
             relPath,
             markdown,
             frontmatter,
+            scope: parseTaskScope(frontmatter),
           });
           return;
         }
@@ -852,20 +983,60 @@ export async function startLocalWebServer(
 
       sendJson(res, 404, { error: `Not Found: ${method} ${pathname}` });
     } catch (error) {
-      const err = error as NodeJS.ErrnoException & { issues?: unknown };
+      const err = error as NodeJS.ErrnoException & {
+        issues?: unknown;
+        failures?: unknown;
+      };
+      if (error instanceof UnsupportedMediaTypeError) {
+        sendJson(res, 415, { error: err.message, message: err.message });
+        return;
+      }
+      if (error instanceof EvidenceGateError) {
+        sendJson(res, 422, {
+          error: err.message,
+          message: err.message,
+          failures: err.failures,
+        });
+        return;
+      }
+      if (
+        error instanceof VaultPathError ||
+        error instanceof InvalidTransitionError
+      ) {
+        sendJson(res, 400, { error: err.message, message: err.message });
+        return;
+      }
+      if (error instanceof CircularDependencyError) {
+        sendJson(res, 409, { error: err.message, message: err.message });
+        return;
+      }
       if (err.code === "ENOENT") {
-        sendJson(res, 404, { error: err.message });
+        sendJson(res, 404, { error: err.message, message: err.message });
         return;
       }
       if (err.code === "EEXIST") {
-        sendJson(res, 409, { error: err.message });
+        sendJson(res, 409, { error: err.message, message: err.message });
         return;
       }
       if (err.name === "ZodError") {
-        sendJson(res, 400, { error: "Validation failed", issues: err.issues });
+        sendJson(res, 400, {
+          error: "Validation failed",
+          message: "Validation failed",
+          issues: err.issues,
+        });
         return;
       }
-      sendJson(res, 500, { error: err.message || "Internal Server Error" });
+      if (error instanceof SyntaxError) {
+        sendJson(res, 400, {
+          error: "Invalid JSON body",
+          message: "Invalid JSON body",
+        });
+        return;
+      }
+      sendJson(res, 500, {
+        error: err.message || "Internal Server Error",
+        message: err.message || "Internal Server Error",
+      });
     }
   };
 
@@ -891,7 +1062,7 @@ export async function startLocalWebServer(
     sseClients.clear();
   });
 
-  const boundPort = await new Promise<number>((resolve, reject) => {
+  boundPort = await new Promise<number>((resolve, reject) => {
     const tryListen = (candidatePort: number, remainingAttempts: number) => {
       server.once("error", (err: NodeJS.ErrnoException) => {
         if (err.code === "EADDRINUSE" && remainingAttempts > 0) {

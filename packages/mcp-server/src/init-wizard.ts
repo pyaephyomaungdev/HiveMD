@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { emitKeypressEvents } from "node:readline";
 import { createInterface } from "node:readline/promises";
@@ -210,6 +210,7 @@ function ensureGlobalCliInstalled(): void {
   const res = spawnSync("npm", ["install", "--global", `${pkg}@latest`], {
     stdio: "pipe",
     encoding: "utf8",
+    shell: process.platform === "win32",
   });
   if (res.status === 0) {
     console.log(`✓ Global CLI ready: \`hivemd run web\`, \`hivemd upgrade\`, \`hivemd connect\``);
@@ -237,6 +238,8 @@ export async function initializeVaultDirectory(
       configPath,
       [
         "lease_ttl_minutes: 30",
+        "# Give each claimed task its own git worktree (.hivemd/worktrees/TASK-xxx)",
+        "use_worktrees: false",
         "model_tiers:",
         "  low_max_input_per_m: 1.0",
         "  medium_max_input_per_m: 5.0",
@@ -395,7 +398,12 @@ export async function runInteractiveInitWizard(opts: {
       "HIVEMARK_CF_API_TOKEN=<YOUR_CLOUDFLARE_D1_API_TOKEN>",
       "",
     ].join("\n");
-    await writeFile(path.join(opts.projectRoot, ".env"), envContent, {
+    const envPath = path.join(opts.projectRoot, ".env");
+    if (existsSync(envPath)) {
+      await copyFile(envPath, `${envPath}.bak`);
+      console.log("Backed up existing .env -> .env.bak");
+    }
+    await writeFile(envPath, envContent, {
       mode: 0o600,
     });
     console.log("\n[Team Lane — Git Vault + Remote Cloudflare D1]");
@@ -417,7 +425,12 @@ export async function runInteractiveInitWizard(opts: {
     "HIVEMARK_CORS_ORIGINS=http://localhost:4310,http://hivemd.localhost:4310",
     "",
   ].join("\n");
-  await writeFile(path.join(opts.projectRoot, ".env"), envContent, {
+  const envPath = path.join(opts.projectRoot, ".env");
+  if (existsSync(envPath)) {
+    await copyFile(envPath, `${envPath}.bak`);
+    console.log("Backed up existing .env -> .env.bak");
+  }
+  await writeFile(envPath, envContent, {
     mode: 0o600,
   });
   console.log("\n[Team Lane — Self-Hosted Docker + PostgreSQL]");

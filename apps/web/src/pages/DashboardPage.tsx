@@ -646,7 +646,8 @@ export function DashboardPage({
                   onClaimTask={async (task) => {
                     await store.claimTask(
                       "dashboard",
-                      resolveDashboardClaimModel(task)
+                      resolveDashboardClaimModel(task),
+                      task.id
                     );
                     setSelectedTaskId(task.id);
                   }}
@@ -665,7 +666,8 @@ export function DashboardPage({
                     onClaim={async (task) => {
                       await store.claimTask(
                         "dashboard",
-                        resolveDashboardClaimModel(task)
+                        resolveDashboardClaimModel(task),
+                        task.id
                       );
                       setSelectedTaskId(task.id);
                     }}

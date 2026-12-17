@@ -256,6 +256,11 @@ export const SAMPLE_DEPENDENCIES: Record<string, string[]> = {
   "TASK-044": [],
 };
 
+export const SAMPLE_SCOPES: Record<string, string[]> = {
+  "TASK-042": ["apps/web/src/i18n/**", "apps/web/src/pages/LoginPage.tsx"],
+  "TASK-043": ["apps/web/src/i18n/my.json"],
+};
+
 export const SAMPLE_MARKDOWN_BY_SLUG: Record<string, string> = {
   "module-auth": `# Authentication & Localization Module
 

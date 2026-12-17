@@ -26,8 +26,10 @@ ENV HIVEMARK_API_PORT=4310
 ENV HIVEMARK_VAULT_PATH=/data/vault
 
 COPY --from=builder /app /app
-RUN mkdir -p /data/vault && chown -R node:node /data/vault /app
+RUN mkdir -p /data/vault && chown -R node:node /data/vault
 
 USER node
 EXPOSE 4310
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.HIVEMARK_API_PORT || 4310) + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["node", "apps/api/dist/main.js"]

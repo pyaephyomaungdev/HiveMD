@@ -42,8 +42,11 @@ const CreateWorkspaceTokenSchema = z.object({
 
 function isHttpsRequest(req: Request): boolean {
   if (req.secure) return true;
-  const proto = req.headers["x-forwarded-proto"];
-  return typeof proto === "string" && proto.toLowerCase().includes("https");
+  if (process.env.HIVEMARK_TRUST_PROXY === "true") {
+    const proto = req.headers["x-forwarded-proto"];
+    return typeof proto === "string" && proto.toLowerCase().includes("https");
+  }
+  return false;
 }
 
 @Controller("api/auth")

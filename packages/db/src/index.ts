@@ -1,5 +1,6 @@
 export * from "./repository.js";
 export * from "./sanitize.js";
+export * from "./scope-guard.js";
 export * from "./factory.js";
 export * from "./d1/client.js";
 export * from "./d1/adapter.js";

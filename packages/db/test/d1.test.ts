@@ -193,4 +193,98 @@ describe("Cloudflare D1 adapter & security", () => {
     expect(scrubbed.authorization).toBe("[REDACTED]");
     expect((scrubbed.nested as { note: string }).note).toContain("[REDACTED]");
   });
+
+  it("enforces ownership, releaseLock state-machine, and dependency cleanup on D1", async () => {
+    const mockD1 = createSqliteBackedD1Mock();
+    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(mockD1));
+    await repo.initialize();
+
+    const ws = await repo.ensureWorkspace({
+      slug: "team2",
+      name: "Team Vault 2",
+      vaultPath: "cloudflare-d1://vault2",
+    });
+
+    const n1 = await repo.upsertNode({
+      workspaceId: ws.id,
+      slug: "task-001",
+      relPath: "tasks/TASK-001.md",
+      nodeType: "task",
+      title: "Prereq",
+      contentHash: "h1",
+      frontmatter: {},
+      wordCount: 5,
+      mtimeMs: Date.now(),
+    });
+    const n2 = await repo.upsertNode({
+      workspaceId: ws.id,
+      slug: "task-002",
+      relPath: "tasks/TASK-002.md",
+      nodeType: "task",
+      title: "Downstream",
+      contentHash: "h2",
+      frontmatter: {},
+      wordCount: 5,
+      mtimeMs: Date.now(),
+    });
+
+    await repo.createTask({
+      workspaceId: ws.id,
+      id: "TASK-001",
+      nodeId: n1.id,
+      title: "Prereq",
+      complexity: "low",
+    });
+    await repo.createTask({
+      workspaceId: ws.id,
+      id: "TASK-002",
+      nodeId: n2.id,
+      title: "Downstream",
+      complexity: "low",
+      dependsOnTaskIds: ["TASK-001"],
+    });
+
+    // Claim specific task
+    const claimed = await repo.claimNextTask({
+      workspaceId: ws.id,
+      agentId: "agent-a",
+      taskId: "TASK-001",
+    });
+    expect(claimed?.id).toBe("TASK-001");
+
+    // Different agent cannot handoff or complete without force
+    await expect(
+      repo.handoffTask({
+        workspaceId: ws.id,
+        taskId: "TASK-001",
+        agentId: "agent-b",
+        notes: "hijack",
+      })
+    ).rejects.toThrow(/leased by/i);
+
+    await expect(
+      repo.completeTask({
+        workspaceId: ws.id,
+        taskId: "TASK-001",
+        agentId: "agent-b",
+        evidence: { notes: "hijack" },
+      })
+    ).rejects.toThrow(/leased by/i);
+
+    // Owner completes task, then releaseLock on done task must fail
+    await repo.completeTask({
+      workspaceId: ws.id,
+      taskId: "TASK-001",
+      agentId: "agent-a",
+      evidence: { notes: "done" },
+    });
+    await expect(
+      repo.releaseLock(ws.id, "TASK-001", "agent-a")
+    ).rejects.toThrow();
+
+    // Deleting TASK-001 node cleans up task_dependencies so TASK-002 isn't deadlocked
+    await repo.deleteNodeByRelPath(ws.id, "tasks/TASK-001.md");
+    const depsAfter = await repo.getTaskDependencies(ws.id, "TASK-002");
+    expect(depsAfter).toHaveLength(0);
+  });
 });

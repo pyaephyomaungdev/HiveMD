@@ -93,8 +93,13 @@ export async function verifyGitCommit(
       .map((l) => l.trim())
       .filter(Boolean);
     filesChanged = lines.length;
-  } catch {
-    filesChanged = 0;
+  } catch (err) {
+    return {
+      valid: false,
+      reason: `Failed to inspect changed files for commit "${sha}": ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    };
   }
 
   return {
@@ -107,4 +112,26 @@ export async function verifyGitCommit(
       filesChanged,
     },
   };
+}
+
+/** Repo-relative paths changed by a commit (empty when it cannot be read). */
+export async function listCommitFiles(input: {
+  repoRoot: string;
+  commitSha: string;
+}): Promise<string[]> {
+  const sha = input.commitSha.trim();
+  if (!COMMIT_SHA_REGEX.test(sha)) return [];
+  try {
+    const res = await execFileAsync(
+      "git",
+      ["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha],
+      { cwd: input.repoRoot, timeout: 5000, maxBuffer: 4 * 1024 * 1024 }
+    );
+    return res.stdout
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
 }

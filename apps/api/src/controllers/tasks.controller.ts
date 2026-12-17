@@ -23,6 +23,7 @@ import {
   assertWithinVault,
   normalizeSlug,
   parseTaskDocument,
+  parseTaskScope,
 } from "@hivemark/core";
 import { RequireRole, type AuthPrincipal } from "../auth/auth.guard.js";
 import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
@@ -38,6 +39,7 @@ const CreateTaskBodySchema = z.object({
   evidenceRequired: z.array(EvidenceRequirementSchema).optional(),
   preferredModel: z.string().nullable().optional(),
   agentId: z.string().optional(),
+  scope: z.array(z.string().min(1)).max(50).optional(),
 });
 
 const ClaimTaskBodySchema = z.object({
@@ -45,6 +47,8 @@ const ClaimTaskBodySchema = z.object({
   currentModel: z.string().min(1),
   skills: z.array(z.string()).optional(),
   cluster: z.string().optional(),
+  taskId: z.string().min(1).optional(),
+  worktree: z.boolean().optional(),
 });
 
 const HandoffTaskBodySchema = z.object({
@@ -62,6 +66,10 @@ const CompleteTaskBodySchema = z.object({
 
 const ReleaseLockBodySchema = z.object({
   actorId: z.string().min(1).optional(),
+});
+
+const RenewLeaseBodySchema = z.object({
+  agentId: z.string().min(1).optional(),
 });
 
 @Controller("api/tasks")
@@ -127,11 +135,22 @@ export class TasksController {
       );
       markdown = await readFile(absPath, "utf8");
       frontmatter = parseTaskDocument(markdown, relPath).frontmatter;
-    } catch {
-      markdown = null;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        markdown = null;
+      } else {
+        throw err;
+      }
     }
 
-    return { task, dependencies, relPath, markdown, frontmatter };
+    return {
+      task,
+      dependencies,
+      relPath,
+      markdown,
+      frontmatter,
+      scope: parseTaskScope(frontmatter),
+    };
   }
 
   @Post()
@@ -156,6 +175,8 @@ export class TasksController {
       currentModel: body.currentModel,
       skills: body.skills,
       clusterSlug: body.cluster,
+      taskId: body.taskId,
+      worktree: body.worktree,
     });
 
     if (result.claimed && result.task) {
@@ -172,7 +193,11 @@ export class TasksController {
 
   @Post(":id/handoff")
   @HttpCode(HttpStatus.OK)
-  async handoffTask(@Param("id") id: string, @Body() rawBody: unknown) {
+  async handoffTask(
+    @Param("id") id: string,
+    @Body() rawBody: unknown,
+    @Req() req: Request & { principal?: AuthPrincipal }
+  ) {
     const body = HandoffTaskBodySchema.parse(rawBody);
     const result = await this.runtime.service.handoffTask({
       taskId: id,
@@ -180,6 +205,7 @@ export class TasksController {
       nextComplexity: body.nextComplexity,
       notes: body.notes,
       targetStatus: body.targetStatus,
+      force: req.principal?.role === "admin",
     });
 
     this.events.emitEvent({
@@ -194,13 +220,18 @@ export class TasksController {
 
   @Post(":id/complete")
   @HttpCode(HttpStatus.OK)
-  async completeTask(@Param("id") id: string, @Body() rawBody: unknown) {
+  async completeTask(
+    @Param("id") id: string,
+    @Body() rawBody: unknown,
+    @Req() req: Request & { principal?: AuthPrincipal }
+  ) {
     const body = CompleteTaskBodySchema.parse(rawBody);
     const result = await this.runtime.service.completeTask({
       taskId: id,
       agentId: body.agentId,
       resolvedModel: body.resolvedModel,
       evidence: body.evidence,
+      force: req.principal?.role === "admin",
     });
 
     this.events.emitEvent({
@@ -218,6 +249,21 @@ export class TasksController {
       });
     }
 
+    return result;
+  }
+
+  @Post(":id/renew-lease")
+  @HttpCode(HttpStatus.OK)
+  async renewLease(
+    @Param("id") id: string,
+    @Body() rawBody: unknown,
+    @Req() req: Request & { principal?: AuthPrincipal }
+  ) {
+    const body = RenewLeaseBodySchema.parse(rawBody ?? {});
+    const result = await this.runtime.service.renewTaskLease({
+      taskId: id,
+      agentId: body.agentId ?? req.principal?.subject,
+    });
     return result;
   }
 

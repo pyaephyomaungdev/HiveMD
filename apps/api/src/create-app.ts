@@ -21,6 +21,10 @@ export async function createHivemarkApiApp(
     }
   );
 
+  if (process.env.HIVEMARK_TRUST_PROXY === "true") {
+    app.set("trust proxy", 1);
+  }
+
   app.useBodyParser("json", { limit: "8mb" });
   app.use(
     helmet({

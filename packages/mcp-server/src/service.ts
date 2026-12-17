@@ -24,6 +24,12 @@ import {
   inferNodeType,
   loadHivemarkConfig,
   normalizeSlug,
+  findOutOfScopeFiles,
+  listCommitFiles,
+  normalizeTaskScope,
+  parseTaskScope,
+  ensureTaskWorktree,
+  removeTaskWorktree,
   parseMarkdownDocument,
   parseTaskDocument,
   resolveAllowedComplexitiesForModel,
@@ -37,14 +43,19 @@ import {
   type EvidenceRequirement,
   type FetchLike,
   type HivemarkConfig,
+  type RemoveTaskWorktreeResult,
   type ResolveModelForTaskResult,
+  type TaskWorktreeInfo,
   type SubgraphEdge,
   type SubgraphNode,
   type TaskComplexity,
 } from "@hivemark/core";
 import {
+  claimNextTaskWithScopeGuard,
   createHivemarkDb,
+  describeScopeConflicts,
   type HivemarkRepository,
+  type ScopeConflict,
   type ListTasksFilter,
   type TaskRecord,
   type WorkspaceRecord,
@@ -100,6 +111,13 @@ export interface ClaimNextTaskOutput {
   task?: TaskRecord;
   relPath?: string;
   modelRouting?: ResolveModelForTaskResult;
+  /** Path scope this task holds while claimed (empty = unrestricted). */
+  scope?: string[];
+  /** Ready tasks skipped because another agent holds overlapping paths. */
+  scopeConflicts?: ScopeConflict[];
+  /** Isolated git worktree to work in, when worktrees are enabled. */
+  worktree?: TaskWorktreeInfo;
+  worktreeError?: string;
 }
 
 export interface GraphContextDocument {
@@ -136,6 +154,10 @@ export interface CompleteTaskOutput {
   task: TaskRecord;
   unlockedTaskIds: string[];
   relPath: string;
+  /** Present when the task had a worktree: whether it was cleaned up. */
+  worktree?: RemoveTaskWorktreeResult;
+  /** Files in the evidence commit that fall outside the task's scope (warning only). */
+  outOfScopeFiles?: string[];
 }
 
 function normalizeTaskIdRef(raw: string): string {
@@ -352,6 +374,9 @@ export class HivemarkService {
     currentModel: string;
     skills?: string[];
     clusterSlug?: string;
+    taskId?: string;
+    /** Override `use_worktrees` from .hivemark config for this claim. */
+    worktree?: boolean;
   }): Promise<ClaimNextTaskOutput> {
     this.ensureInitialized();
 
@@ -361,9 +386,10 @@ export class HivemarkService {
       this.catalog
     );
 
-    const claimed = await this.repo.claimNextTask({
+    const guarded = await claimNextTaskWithScopeGuard(this.repo, {
       workspaceId: this.workspace.id,
       agentId,
+      taskId: input.taskId,
       resolvedModel: input.currentModel,
       allowedComplexities,
       leaseTtlMinutes: this.config.lease_ttl_minutes,
@@ -371,11 +397,17 @@ export class HivemarkService {
         ? normalizeSlug(input.clusterSlug)
         : undefined,
     });
+    const claimed = guarded.task;
+    const scopeConflicts =
+      guarded.conflicts.length > 0 ? guarded.conflicts : undefined;
 
     if (!claimed) {
       return {
         claimed: false,
-        reason: `No ready tasks matching complexities [${allowedComplexities.join(", ")}]`,
+        reason: scopeConflicts
+          ? `No claimable task: path scopes are held by other agents (${describeScopeConflicts(scopeConflicts)})`
+          : `No ready tasks matching complexities [${allowedComplexities.join(", ")}]`,
+        scopeConflicts,
       };
     }
 
@@ -401,11 +433,28 @@ export class HivemarkService {
 
     const relPath = await this.updateTaskMarkdownFile(finalTask);
 
+    let worktree: TaskWorktreeInfo | undefined;
+    let worktreeError: string | undefined;
+    if (input.worktree ?? this.config.use_worktrees) {
+      try {
+        worktree = await ensureTaskWorktree({
+          repoRoot: this.defaultRepoRoot,
+          taskId: finalTask.id,
+        });
+      } catch (err) {
+        worktreeError = err instanceof Error ? err.message : String(err);
+      }
+    }
+
     return {
       claimed: true,
       task: finalTask,
       relPath,
       modelRouting: routing,
+      scope: guarded.scope,
+      ...(scopeConflicts ? { scopeConflicts } : {}),
+      ...(worktree ? { worktree } : {}),
+      ...(worktreeError ? { worktreeError } : {}),
     };
   }
 
@@ -492,9 +541,12 @@ export class HivemarkService {
     evidenceRequired?: EvidenceRequirement[];
     preferredModel?: string | null;
     agentId?: string;
+    /** Repo paths/globs this task will touch; used as a path lock while claimed. */
+    scope?: string[];
   }): Promise<CreateTaskOutput> {
     this.ensureInitialized();
 
+    const scope = normalizeTaskScope(input.scope);
     const complexity = input.complexity ?? "medium";
     const evidenceRequired =
       input.evidenceRequired ?? this.config.default_evidence;
@@ -523,8 +575,19 @@ export class HivemarkService {
     let node!: Awaited<ReturnType<HivemarkRepository["upsertNode"]>>;
     let createdTask!: TaskRecord;
 
+    const baseTaskId = await this.repo.nextTaskId(this.workspace.id);
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      taskId = await this.repo.nextTaskId(this.workspace.id);
+      if (attempt === 0) {
+        taskId = baseTaskId;
+      } else {
+        const m = baseTaskId.match(/^(TASK-)(\d+)$/i);
+        if (m) {
+          const nextNum = Number.parseInt(m[2]!, 10) + attempt;
+          taskId = `${m[1]!.toUpperCase()}${String(nextNum).padStart(m[2]!.length, "0")}`;
+        } else {
+          taskId = await this.repo.nextTaskId(this.workspace.id);
+        }
+      }
 
       if (depTaskIds.length > 0) {
         const existingTasks = await this.repo.listTasks(this.workspace.id);
@@ -553,6 +616,7 @@ export class HivemarkService {
         assignee: null,
         resolved_model: null,
         evidence_required: evidenceRequired,
+        ...(scope.length > 0 ? { scope } : {}),
       };
 
       relPath = `tasks/${taskId}.md`;
@@ -647,6 +711,7 @@ export class HivemarkService {
     nextComplexity?: TaskComplexity;
     notes: string;
     targetStatus?: "ready" | "review";
+    force?: boolean;
   }): Promise<HandoffTaskOutput> {
     this.ensureInitialized();
 
@@ -658,6 +723,7 @@ export class HivemarkService {
       nextComplexity: input.nextComplexity,
       notes: input.notes,
       targetStatus: input.targetStatus ?? "ready",
+      force: input.force,
     });
 
     const relPath = await this.updateTaskMarkdownFile(updated, (body) =>
@@ -679,6 +745,7 @@ export class HivemarkService {
     evidence: unknown;
     repoRoot?: string;
     verifyGitRepo?: boolean;
+    force?: boolean;
   }): Promise<CompleteTaskOutput> {
     this.ensureInitialized();
 
@@ -703,13 +770,49 @@ export class HivemarkService {
       agentId,
       resolvedModel: input.resolvedModel ?? existing.resolvedModel,
       evidence: verifiedEvidence,
+      force: input.force,
     });
 
-    const evidenceMarkdown = formatEvidenceMarkdown({
+    // Path-scope audit: warn (never block) when the commit touched files
+    // outside the paths this task declared.
+    let outOfScopeFiles: string[] = [];
+    const commitSha = verifiedEvidence.git_commit?.commitSha;
+    if (commitSha) {
+      const node = await this.repo.getNodeBySlug(
+        this.workspace.id,
+        existing.id.toLowerCase()
+      );
+      const scope = parseTaskScope(node?.frontmatter);
+      if (scope.length > 0) {
+        const files = await listCommitFiles({
+          repoRoot: input.repoRoot ?? this.defaultRepoRoot,
+          commitSha,
+        });
+        outOfScopeFiles = findOutOfScopeFiles(files, scope);
+        if (outOfScopeFiles.length > 0) {
+          await this.repo.appendLog({
+            workspaceId: this.workspace.id,
+            taskId: existing.id,
+            agentId,
+            action: "task.scope_violation",
+            payload: { commitSha, scope, outOfScopeFiles: outOfScopeFiles.slice(0, 50) },
+          });
+        }
+      }
+    }
+
+    const baseEvidenceMarkdown = formatEvidenceMarkdown({
       agentId,
       resolvedModel: result.task.resolvedModel,
       evidence: verifiedEvidence,
     });
+    const evidenceMarkdown =
+      outOfScopeFiles.length > 0
+        ? `${baseEvidenceMarkdown}\n\n> [!warning] Commit changed ${outOfScopeFiles.length} file(s) outside the task scope: ${outOfScopeFiles
+            .slice(0, 10)
+            .map((f) => `\`${f}\``)
+            .join(", ")}${outOfScopeFiles.length > 10 ? ", …" : ""}`
+        : baseEvidenceMarkdown;
 
     const relPath = await this.updateTaskMarkdownFile(result.task, (body) =>
       upsertMarkdownSection(
@@ -730,10 +833,18 @@ export class HivemarkService {
       }
     }
 
+    // The task branch is kept for merging; only the checkout is cleaned up.
+    const worktree = await removeTaskWorktree({
+      repoRoot: this.defaultRepoRoot,
+      taskId: result.task.id,
+    }).catch(() => undefined);
+
     return {
       task: result.task,
       unlockedTaskIds: result.unlockedTaskIds,
       relPath,
+      ...(worktree && worktree.reason !== "no worktree" ? { worktree } : {}),
+      ...(outOfScopeFiles.length > 0 ? { outOfScopeFiles } : {}),
     };
   }
 
@@ -758,6 +869,7 @@ export class HivemarkService {
     task: TaskRecord;
     relPath: string | null;
     markdown: string | null;
+    scope: string[];
   }> {
     this.ensureInitialized();
     await this.reapAndSyncExpiredLocks();
@@ -765,11 +877,16 @@ export class HivemarkService {
     if (!task) {
       throw new Error(`Task not found: ${taskId.toUpperCase()}`);
     }
+    const node = await this.repo.getNodeBySlug(
+      this.workspace.id,
+      task.id.toLowerCase()
+    );
+    const scope = parseTaskScope(node?.frontmatter);
     try {
       const note = await this.readVaultNoteByPathOrSlug(task.id.toLowerCase());
-      return { task, relPath: note.relPath, markdown: note.content };
+      return { task, relPath: note.relPath, markdown: note.content, scope };
     } catch {
-      return { task, relPath: null, markdown: null };
+      return { task, relPath: null, markdown: null, scope };
     }
   }
 
@@ -1181,8 +1298,8 @@ export class HivemarkService {
     this.ensureInitialized();
     const normalizedFrom = this.assertEditableMarkdownRelPath(fromRelPath);
     const normalizedTo = this.assertEditableMarkdownRelPath(toRelPath);
-    const oldSlug = normalizeSlug(path.basename(normalizedFrom, ".md"));
-    const newSlug = normalizeSlug(path.basename(normalizedTo, ".md"));
+    const oldSlug = normalizeSlug(path.basename(normalizedFrom).replace(/\.md$/i, ""));
+    const newSlug = normalizeSlug(path.basename(normalizedTo).replace(/\.md$/i, ""));
 
     if (normalizedFrom === normalizedTo) {
       return {

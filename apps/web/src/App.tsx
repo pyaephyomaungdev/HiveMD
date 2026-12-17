@@ -1,9 +1,17 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { runViewTransition } from "@/lib/view-transition";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { DocsPage } from "@/pages/DocsPage";
 import { LandingPage } from "@/pages/LandingPage";
-import { LegalPage, type LegalPageKind } from "@/pages/LegalPage";
+import type { LegalPageKind } from "@/pages/LegalPage";
+
+const DashboardPage = lazy(() =>
+  import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
+);
+const DocsPage = lazy(() =>
+  import("@/pages/DocsPage").then((m) => ({ default: m.DocsPage }))
+);
+const LegalPage = lazy(() =>
+  import("@/pages/LegalPage").then((m) => ({ default: m.LegalPage }))
+);
 
 type AppRoute = "landing" | "app" | "docs" | LegalPageKind;
 
@@ -41,32 +49,38 @@ export function App() {
 
   if (route === "app") {
     return (
-      <DashboardPage
-        onNavigateLanding={() => navigate("landing")}
-        onOpenDocs={() => navigate("docs")}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-hm-canvas" />}>
+        <DashboardPage
+          onNavigateLanding={() => navigate("landing")}
+          onOpenDocs={() => navigate("docs")}
+        />
+      </Suspense>
     );
   }
 
   if (route === "docs") {
     return (
-      <DocsPage
-        onOpenDashboard={() => navigate("app")}
-        onNavigateLanding={() => navigate("landing")}
-        onOpenLegal={(page) => navigate(page)}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-hm-canvas" />}>
+        <DocsPage
+          onOpenDashboard={() => navigate("app")}
+          onNavigateLanding={() => navigate("landing")}
+          onOpenLegal={(page) => navigate(page)}
+        />
+      </Suspense>
     );
   }
 
   if (route === "privacy" || route === "terms" || route === "security") {
     return (
-      <LegalPage
-        page={route}
-        onSelectPage={(page) => navigate(page)}
-        onOpenDocs={() => navigate("docs")}
-        onOpenDashboard={() => navigate("app")}
-        onNavigateLanding={() => navigate("landing")}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-hm-canvas" />}>
+        <LegalPage
+          page={route}
+          onSelectPage={(page) => navigate(page)}
+          onOpenDocs={() => navigate("docs")}
+          onOpenDashboard={() => navigate("app")}
+          onNavigateLanding={() => navigate("landing")}
+        />
+      </Suspense>
     );
   }
 

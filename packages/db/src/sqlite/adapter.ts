@@ -681,7 +681,9 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
     return this.withImmediateTransaction(() => {
       const nowMs = Date.now();
       const taskId = (input.id ?? this.nextTaskIdSync(input.workspaceId)).toUpperCase();
-      const deps = input.dependsOnTaskIds ?? [];
+      const deps = Array.from(
+        new Set((input.dependsOnTaskIds ?? []).map((d) => d.toUpperCase()))
+      );
       this.syncTaskDependenciesSync(input.workspaceId, taskId, deps);
 
       let initialStatus: TaskStatus = input.status ?? (deps.length > 0 ? "backlog" : "ready");
@@ -909,13 +911,31 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
         clusterClause = " AND cluster_slug = ?";
         params.push(input.clusterSlug);
       }
+      let taskClause = "";
+      if (input.taskId) {
+        taskClause = " AND id = ?";
+        params.push(input.taskId.toUpperCase());
+      }
+      const excluded = (input.excludeTaskIds ?? []).map((id) => id.toUpperCase());
+      if (excluded.length > 0) {
+        taskClause += ` AND id NOT IN (${excluded.map(() => "?").join(", ")})`;
+        params.push(...excluded);
+      }
 
       const candidate = this.db
         .prepare(
           `SELECT * FROM tasks
            WHERE workspace_id = ?
              AND status = 'ready'
-             AND complexity IN (${placeholders})${clusterClause}
+             AND complexity IN (${placeholders})${clusterClause}${taskClause}
+             AND NOT EXISTS (
+               SELECT 1 FROM task_dependencies td
+               LEFT JOIN tasks dep
+                 ON dep.workspace_id = td.workspace_id AND dep.id = td.depends_on_task_id
+               WHERE td.workspace_id = tasks.workspace_id
+                 AND td.task_id = tasks.id
+                 AND COALESCE(dep.status, 'backlog') != 'done'
+             )
            ORDER BY created_at ASC, id ASC
            LIMIT 1`
         )
@@ -998,6 +1018,22 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
       const targetStatus = input.targetStatus ?? "ready";
       assertValidTaskTransition(currentStatus, targetStatus);
 
+      if (!input.force) {
+        const currentAssignee = existing.assignee ? String(existing.assignee) : null;
+        if (currentAssignee && currentAssignee !== input.agentId) {
+          throw new Error(
+            `Task ${taskId} is currently leased by "${currentAssignee}" (cannot be handed off by "${input.agentId}")`
+          );
+        }
+        if (
+          existing.lease_expires_at !== null &&
+          existing.lease_expires_at !== undefined &&
+          Number(existing.lease_expires_at) < nowMs
+        ) {
+          throw new Error(`Lease expired for task ${taskId}`);
+        }
+      }
+
       const nextComplexity =
         input.nextComplexity ?? (String(existing.complexity) as TaskComplexity);
 
@@ -1050,6 +1086,22 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
 
       const currentStatus = String(existing.status) as TaskStatus;
       assertValidTaskTransition(currentStatus, "done");
+
+      if (!input.force) {
+        const currentAssignee = existing.assignee ? String(existing.assignee) : null;
+        if (currentAssignee && currentAssignee !== input.agentId) {
+          throw new Error(
+            `Task ${taskId} is currently leased by "${currentAssignee}" (cannot be completed by "${input.agentId}")`
+          );
+        }
+        if (
+          existing.lease_expires_at !== null &&
+          existing.lease_expires_at !== undefined &&
+          Number(existing.lease_expires_at) < nowMs
+        ) {
+          throw new Error(`Lease expired for task ${taskId}`);
+        }
+      }
 
       this.db
         .prepare(

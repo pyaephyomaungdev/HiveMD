@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import {
   SAMPLE_DEPENDENCIES,
+  SAMPLE_SCOPES,
   SAMPLE_EDGES,
   SAMPLE_LOGS,
   SAMPLE_MARKDOWN_BY_SLUG,
@@ -19,6 +20,7 @@ import type {
   GraphNodeItem,
   HealthInfo,
   ModelItem,
+  TaskDetails,
   TaskItem,
   UpdateInfo,
   VaultAssetResult,
@@ -70,11 +72,13 @@ export interface HivemarkStore {
     mimeType: string,
     dataBase64: string
   ) => Promise<VaultAssetResult>;
-  fetchTaskDetails: (
-    taskId: string
-  ) => Promise<{ dependencies: string[]; markdown: string | null }>;
+  fetchTaskDetails: (taskId: string) => Promise<TaskDetails>;
   createTask: (payload: CreateTaskPayload) => Promise<TaskItem>;
-  claimTask: (agentId: string, currentModel: string) => Promise<TaskItem | null>;
+  claimTask: (
+    agentId: string,
+    currentModel: string,
+    taskId?: string
+  ) => Promise<TaskItem | null>;
   handoffTask: (
     taskId: string,
     notes: string,
@@ -87,6 +91,16 @@ export interface HivemarkStore {
   releaseLock: (taskId: string) => Promise<void>;
   deleteTask: (taskId: string) => Promise<void>;
   syncModels: () => Promise<void>;
+}
+
+const IS_DEMO_SITE = import.meta.env.VITE_DEMO_SITE === "true";
+
+async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+  const data = (await res.json().catch(() => ({}))) as {
+    message?: string;
+    error?: string;
+  };
+  return data.message || data.error || fallback;
 }
 
 export function useHivemark(): HivemarkStore {
@@ -112,6 +126,7 @@ export function useHivemark(): HivemarkStore {
   const [vaultTree, setVaultTree] = useState<VaultTreeEntry[]>([]);
 
   const loadLiveState = useCallback(async (): Promise<boolean> => {
+    if (IS_DEMO_SITE) return false;
     try {
       const healthRes = await fetch("/api/health", {
         credentials: "same-origin",
@@ -315,10 +330,7 @@ export function useHivemark(): HivemarkStore {
         body: JSON.stringify({ token }),
       });
       if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as {
-          message?: string;
-        };
-        throw new Error(err.message ?? "Invalid workspace token");
+        throw new Error(await readErrorMessage(res, "Invalid workspace token"));
       }
       setDemoOverride(false);
       setAuthRequired(false);
@@ -361,13 +373,16 @@ export function useHivemark(): HivemarkStore {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
       });
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => ({}))) as {
         token?: WorkspaceTokenItem;
         rawToken?: string;
         message?: string;
+        error?: string;
       };
       if (!res.ok || !json.token || !json.rawToken) {
-        throw new Error(json.message ?? "Failed to create workspace token");
+        throw new Error(
+          json.message || json.error || "Failed to create workspace token"
+        );
       }
       return { token: json.token, rawToken: json.rawToken };
     },
@@ -398,24 +413,25 @@ export function useHivemark(): HivemarkStore {
   );
 
   const fetchTaskDetails = useCallback(
-    async (
-      taskId: string
-    ): Promise<{ dependencies: string[]; markdown: string | null }> => {
+    async (taskId: string): Promise<TaskDetails> => {
       if (mode === "live") {
         const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`);
-        if (!res.ok) return { dependencies: [], markdown: null };
+        if (!res.ok) return { dependencies: [], markdown: null, scope: [] };
         const json = (await res.json()) as {
           dependencies: string[];
           markdown: string | null;
+          scope?: string[];
         };
         return {
           dependencies: json.dependencies,
           markdown: json.markdown,
+          scope: json.scope ?? [],
         };
       }
       return {
         dependencies: SAMPLE_DEPENDENCIES[taskId.toUpperCase()] ?? [],
         markdown: SAMPLE_MARKDOWN_BY_SLUG[taskId.toLowerCase()] ?? null,
+        scope: SAMPLE_SCOPES[taskId.toUpperCase()] ?? [],
       };
     },
     [mode]
@@ -466,21 +482,26 @@ export function useHivemark(): HivemarkStore {
       SAMPLE_MARKDOWN_BY_SLUG[id.toLowerCase()] =
         `## Objective\n${payload.objective}\n`;
       SAMPLE_DEPENDENCIES[id] = payload.dependsOn;
+      if (payload.scope && payload.scope.length > 0) {
+        SAMPLE_SCOPES[id] = payload.scope;
+      }
 
       setTasks((prev) => [...prev, newTask]);
-      setNodes((prev) => [
-        ...prev,
+      const nextNodes = [
+        ...nodes,
         {
           id: newTask.nodeId,
           workspaceId: "ws-local",
           slug: id.toLowerCase(),
           relPath: `tasks/${id}.md`,
-          nodeType: "task",
+          nodeType: "task" as const,
           title: payload.title,
           contentHash: id,
           wordCount: payload.objective.split(/\s+/).length,
         },
-      ]);
+      ];
+      setNodes(nextNodes);
+      setVaultTree(buildVaultTreeFromNodes(nextNodes, demoFolders));
       setLogs((prev) => [
         {
           id: `log-${Date.now()}`,
@@ -495,28 +516,41 @@ export function useHivemark(): HivemarkStore {
       ]);
       return newTask;
     },
-    [loadLiveState, mode, tasks]
+    [demoFolders, loadLiveState, mode, nodes, tasks]
   );
 
   const claimTask = useCallback(
-    async (agentId: string, currentModel: string): Promise<TaskItem | null> => {
+    async (
+      agentId: string,
+      currentModel: string,
+      taskId?: string
+    ): Promise<TaskItem | null> => {
       if (mode === "live") {
         const res = await fetch("/api/tasks/claim", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ agentId, currentModel }),
+          body: JSON.stringify({
+            agentId,
+            currentModel,
+            ...(taskId ? { taskId } : {}),
+          }),
         });
-        const data = (await res.json()) as {
+        const data = (await res.json().catch(() => ({}))) as {
           claimed: boolean;
           task?: TaskItem;
           message?: string;
+          error?: string;
         };
-        if (!res.ok) throw new Error(data.message ?? "Failed to claim task");
+        if (!res.ok) {
+          throw new Error(data.message || data.error || "Failed to claim task");
+        }
         await loadLiveState();
         return data.task ?? null;
       }
 
-      const ready = tasks.find((t) => t.status === "ready");
+      const ready = taskId
+        ? tasks.find((t) => t.id === taskId && t.status === "ready")
+        : tasks.find((t) => t.status === "ready");
       if (!ready) return null;
       const nowMs = Date.now();
       const updated: TaskItem = {
@@ -553,8 +587,7 @@ export function useHivemark(): HivemarkStore {
           }
         );
         if (!res.ok) {
-          const data = (await res.json()) as { message?: string };
-          throw new Error(data.message ?? "Failed to hand off task");
+          throw new Error(await readErrorMessage(res, "Failed to hand off task"));
         }
         await loadLiveState();
         return;
@@ -654,13 +687,22 @@ export function useHivemark(): HivemarkStore {
         },
         updatedAt: nowIso,
       };
-      const unlocked: string[] = [];
+      const doneIds = new Set(
+        tasks.filter((t) => t.status === "done").map((t) => t.id)
+      );
+      doneIds.add(taskId);
+      const unlocked = tasks
+        .filter((t) => {
+          if (t.status !== "backlog") return false;
+          const deps = SAMPLE_DEPENDENCIES[t.id] ?? [];
+          return deps.includes(taskId) && deps.every((d) => doneIds.has(d));
+        })
+        .map((t) => t.id);
+      const unlockedSet = new Set(unlocked);
       setTasks((prev) =>
         prev.map((t) => {
           if (t.id === taskId) return completed;
-          const deps = SAMPLE_DEPENDENCIES[t.id] ?? [];
-          if (t.status === "backlog" && deps.includes(taskId)) {
-            unlocked.push(t.id);
+          if (unlockedSet.has(t.id)) {
             return { ...t, status: "ready", updatedAt: nowIso };
           }
           return t;
@@ -686,11 +728,19 @@ export function useHivemark(): HivemarkStore {
   const releaseLock = useCallback(
     async (taskId: string) => {
       if (mode === "live") {
-        await fetch(`/api/tasks/${encodeURIComponent(taskId)}/release-lock`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ actorId: "dashboard" }),
-        });
+        const res = await fetch(
+          `/api/tasks/${encodeURIComponent(taskId)}/release-lock`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actorId: "dashboard" }),
+          }
+        );
+        if (!res.ok) {
+          throw new Error(
+            await readErrorMessage(res, `Failed to release lock on ${taskId}`)
+          );
+        }
         await loadLiveState();
         return;
       }
@@ -719,28 +769,28 @@ export function useHivemark(): HivemarkStore {
           credentials: "same-origin",
         });
         if (!res.ok) {
-          const data = (await res.json().catch(() => ({}))) as {
-            message?: string;
-          };
-          throw new Error(data.message ?? `Failed to delete ${taskId}`);
+          throw new Error(
+            await readErrorMessage(res, `Failed to delete ${taskId}`)
+          );
         }
         await loadLiveState();
         return;
       }
       const relPath = `tasks/${taskId.toUpperCase()}.md`;
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
-      setNodes((prev) => {
-        const next = prev.filter((n) => n.relPath !== relPath);
-        setVaultTree(buildVaultTreeFromNodes(next, demoFolders));
-        return next;
-      });
+      const nextNodes = nodes.filter((n) => n.relPath !== relPath);
+      setNodes(nextNodes);
+      setVaultTree(buildVaultTreeFromNodes(nextNodes, demoFolders));
     },
-    [demoFolders, loadLiveState, mode]
+    [demoFolders, loadLiveState, mode, nodes]
   );
 
   const syncModels = useCallback(async () => {
     if (mode === "live") {
-      await fetch("/api/models/sync", { method: "POST" });
+      const res = await fetch("/api/models/sync", { method: "POST" });
+      if (!res.ok) {
+        throw new Error(await readErrorMessage(res, "Failed to sync models"));
+      }
       await loadLiveState();
     }
   }, [loadLiveState, mode]);
@@ -751,9 +801,15 @@ export function useHivemark(): HivemarkStore {
         const res = await fetch(
           `/api/vault/file?path=${encodeURIComponent(relPath)}`
         );
-        const data = (await res.json()) as { content?: string; message?: string };
+        const data = (await res.json().catch(() => ({}))) as {
+          content?: string;
+          message?: string;
+          error?: string;
+        };
         if (!res.ok || typeof data.content !== "string") {
-          throw new Error(data.message ?? `Failed to read ${relPath}`);
+          throw new Error(
+            data.message || data.error || `Failed to read ${relPath}`
+          );
         }
         return data.content;
       }
@@ -776,8 +832,7 @@ export function useHivemark(): HivemarkStore {
           body: JSON.stringify({ relPath, content }),
         });
         if (!res.ok) {
-          const data = (await res.json()) as { message?: string };
-          throw new Error(data.message ?? `Failed to save ${relPath}`);
+          throw new Error(await readErrorMessage(res, `Failed to save ${relPath}`));
         }
         await loadLiveState();
         return;
@@ -798,8 +853,7 @@ export function useHivemark(): HivemarkStore {
           body: JSON.stringify({ relPath, content }),
         });
         if (!res.ok) {
-          const data = (await res.json()) as { message?: string };
-          throw new Error(data.message ?? `Failed to create ${relPath}`);
+          throw new Error(await readErrorMessage(res, `Failed to create ${relPath}`));
         }
         await loadLiveState();
         return;
@@ -838,8 +892,7 @@ export function useHivemark(): HivemarkStore {
           { method: "DELETE" }
         );
         if (!res.ok) {
-          const data = (await res.json()) as { message?: string };
-          throw new Error(data.message ?? `Failed to delete ${relPath}`);
+          throw new Error(await readErrorMessage(res, `Failed to delete ${relPath}`));
         }
         await loadLiveState();
         return;
@@ -860,8 +913,9 @@ export function useHivemark(): HivemarkStore {
           body: JSON.stringify({ relPath }),
         });
         if (!res.ok) {
-          const data = (await res.json()) as { message?: string };
-          throw new Error(data.message ?? `Failed to create folder ${relPath}`);
+          throw new Error(
+            await readErrorMessage(res, `Failed to create folder ${relPath}`)
+          );
         }
         await loadLiveState();
         return;
@@ -931,11 +985,14 @@ export function useHivemark(): HivemarkStore {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ fromRelPath, toRelPath }),
         });
-        const data = (await res.json()) as VaultRenameResult & {
+        const data = (await res.json().catch(() => ({}))) as VaultRenameResult & {
           message?: string;
+          error?: string;
         };
         if (!res.ok) {
-          throw new Error(data.message ?? "Failed to rename vault file");
+          throw new Error(
+            data.message || data.error || "Failed to rename vault file"
+          );
         }
         await loadLiveState();
         return data;
@@ -1031,11 +1088,14 @@ export function useHivemark(): HivemarkStore {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ filename, mimeType, dataBase64 }),
         });
-        const data = (await res.json()) as VaultAssetResult & {
+        const data = (await res.json().catch(() => ({}))) as VaultAssetResult & {
           message?: string;
+          error?: string;
         };
         if (!res.ok) {
-          throw new Error(data.message ?? "Failed to upload image asset");
+          throw new Error(
+            data.message || data.error || "Failed to upload image asset"
+          );
         }
         return data;
       }

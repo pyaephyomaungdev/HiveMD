@@ -136,10 +136,13 @@ export interface UpsertTaskFromMarkdownInput {
 export interface ClaimNextTaskInput {
   workspaceId: string;
   agentId: string;
+  taskId?: string;
   resolvedModel?: string | null;
   allowedComplexities?: TaskComplexity[];
   leaseTtlMinutes?: number;
   clusterSlug?: string;
+  /** Ready tasks that must not be claimed (e.g. blocked by a path-scope lock). */
+  excludeTaskIds?: string[];
 }
 
 export interface HandoffTaskInput {
@@ -149,6 +152,7 @@ export interface HandoffTaskInput {
   nextComplexity?: TaskComplexity;
   notes: string;
   targetStatus?: Extract<TaskStatus, "ready" | "review">;
+  force?: boolean;
 }
 
 export interface CompleteTaskInput {
@@ -157,6 +161,7 @@ export interface CompleteTaskInput {
   agentId: string;
   resolvedModel?: string | null;
   evidence: EvidencePayload;
+  force?: boolean;
 }
 
 export interface CompleteTaskResult {

@@ -98,22 +98,42 @@ function stripFrontmatterBlock(markdown: string): string {
   return normalized.slice(endIdx + 4).replace(/^\n+/, "");
 }
 
+function transformOutsideCode(
+  markdown: string,
+  transform: (segment: string) => string
+): string {
+  // Preserve fenced code blocks (```...``` or ~~~...~~~) and inline code (`...`)
+  const codePattern = /(^|\n)(```|~~~)[^\n]*\n[\s\S]*?\n\2[ \t]*(?=\n|$)|`[^`\r\n]+`/g;
+  let result = "";
+  let lastIndex = 0;
+  for (const match of markdown.matchAll(codePattern)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) {
+      result += transform(markdown.slice(lastIndex, idx));
+    }
+    result += match[0];
+    lastIndex = idx + match[0].length;
+  }
+  if (lastIndex < markdown.length) {
+    result += transform(markdown.slice(lastIndex));
+  }
+  return result;
+}
+
 function replaceObsidianEmbeds(markdown: string): string {
-  return markdown.replace(
-    /!\[\[([^[\]\r\n]+)\]\]/g,
-    (_full, inner: string) => {
+  return transformOutsideCode(markdown, (seg) =>
+    seg.replace(/!\[\[([^[\]\r\n]+)\]\]/g, (_full, inner: string) => {
       const target = inner.split("|")[0]?.trim() ?? "";
       const rel = target.startsWith("assets/") ? target : `assets/${target}`;
       const alt = rel.split("/").pop() ?? "image";
       return `![${alt}](/api/vault/asset?path=${encodeURIComponent(rel)})`;
-    }
+    })
   );
 }
 
 function replaceWikilinksWithSafeAnchors(markdown: string): string {
-  return markdown.replace(
-    /\[\[([^[\]\r\n]+)\]\]/g,
-    (_full, inner: string) => {
+  return transformOutsideCode(markdown, (seg) =>
+    seg.replace(/\[\[([^[\]\r\n]+)\]\]/g, (_full, inner: string) => {
       const [targetPart, aliasPart] = inner.split("|");
       const targetClean = (targetPart ?? inner)
         .split("#")[0]!
@@ -122,7 +142,7 @@ function replaceWikilinksWithSafeAnchors(markdown: string): string {
         .toLowerCase();
       const label = (aliasPart ?? targetPart ?? inner).trim();
       return `<a href="#node:${encodeURIComponent(targetClean)}" class="hm-wikilink">[[${label}]]</a>`;
-    }
+    })
   );
 }
 
@@ -204,12 +224,15 @@ function transformObsidianCalloutsAndHeadings(html: string): string {
 
 export async function renderSafeMarkdown(
   el: HTMLElement,
-  markdown: string
+  markdown: string,
+  isCancelled?: () => boolean
 ): Promise<void> {
   const body = stripFrontmatterBlock(markdown);
   const withEmbeds = replaceObsidianEmbeds(body);
   const withLinks = replaceWikilinksWithSafeAnchors(withEmbeds);
   const renderedHtml = await marked.parse(withLinks, { async: true });
+  if (isCancelled?.()) return;
   const enhancedHtml = transformObsidianCalloutsAndHeadings(renderedHtml);
+  if (isCancelled?.()) return;
   await safeSetHTML(el, enhancedHtml);
 }

@@ -5,6 +5,8 @@ export * from "./vault/markdown-codec.js";
 export * from "./vault/config-loader.js";
 export * from "./graph/wikilink-parser.js";
 export * from "./tasks/state-machine.js";
+export * from "./tasks/scope.js";
+export * from "./tasks/worktree.js";
 export * from "./models/catalog-types.js";
 export * from "./models/bundled-catalog.js";
 export * from "./models/pricing-sync.js";

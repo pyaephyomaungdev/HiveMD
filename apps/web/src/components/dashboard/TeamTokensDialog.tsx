@@ -70,7 +70,13 @@ export function TeamTokensDialog({
   const [connectNotice, setConnectNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open || isTeamMode || mode !== "live") return;
+    if (!open) {
+      setNewRawToken(null);
+      setError(null);
+      setConnectNotice(null);
+      return;
+    }
+    if (isTeamMode || mode !== "live") return;
     void fetch("/api/mcp/ides", { credentials: "same-origin" })
       .then((res) => (res.ok ? res.json() : null))
       .then((json: { ides?: typeof detectedIdes } | null) => {

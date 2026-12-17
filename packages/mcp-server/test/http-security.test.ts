@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { HivemarkService, handleHivemarkMcpHttpRequest } from "../src/index.js";
+import { startLocalWebServer } from "../src/web-server.js";
 
 describe("MCP HTTP Security Guards", () => {
   let tempDir = "";
@@ -123,5 +124,42 @@ describe("MCP HTTP Security Guards", () => {
       }),
     });
     expect(okRes.status).toBe(200);
+  });
+
+  it("blocks cross-origin CSRF and text/plain simple requests on local web server", async () => {
+    tempDir = await mkdtemp(path.join(os.tmpdir(), "hm-web-csrf-"));
+    service = new HivemarkService({ vaultPath: tempDir });
+    await service.initialize();
+
+    const started = await startLocalWebServer({
+      service,
+      host: "127.0.0.1",
+      port: 0,
+      repoRoot: tempDir,
+    });
+    server = started.server;
+
+    const baseUrl = `http://127.0.0.1:${started.port}`;
+
+    // Cross-origin POST -> 403
+    const csrfRes = await fetch(`${baseUrl}/api/mcp/connect`, {
+      method: "POST",
+      headers: {
+        Origin: "https://evil.example.com",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ targets: ["codex"] }),
+    });
+    expect(csrfRes.status).toBe(403);
+
+    // Non-JSON Content-Type (simple request) -> 415
+    const plainRes = await fetch(`${baseUrl}/api/tasks`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain",
+      },
+      body: JSON.stringify({ title: "x", objective: "y" }),
+    });
+    expect(plainRes.status).toBe(415);
   });
 });
