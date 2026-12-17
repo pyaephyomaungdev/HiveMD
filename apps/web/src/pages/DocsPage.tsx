@@ -25,6 +25,7 @@ export interface DocsPageProps {
   onOpenDashboard: () => void;
   onNavigateLanding: () => void;
   onOpenLegal?: (page: "privacy" | "terms" | "security") => void;
+  onOpenChangelog?: () => void;
 }
 
 type DocSectionId =
@@ -64,7 +65,7 @@ const DOC_SECTIONS: DocSectionMeta[] = [
   {
     id: "vault-graph",
     title: "Markdown Vault & Graph",
-    subtitle: "Obsidian-grade notes, [[wikilinks]], properties & assets",
+    subtitle: "Notes, [[wikilinks]], properties & assets",
     icon: BookOpen,
     keywords: "vault markdown obsidian wikilink graph properties shortcuts",
   },
@@ -126,7 +127,7 @@ function CodeSnippet({
         <button
           type="button"
           onClick={() => onCopy(label, code)}
-          className="inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 text-[11px] font-medium text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-medium text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
         >
           {isCopied ? (
             <Check className="h-3 w-3 text-hm-accent" />
@@ -160,16 +161,14 @@ function SectionCard({
       className="scroll-mt-6 rounded-[12px] border border-hm-border bg-hm-surface p-6 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hm-border pb-3">
-        <h2 className="text-[18px] font-semibold tracking-tight text-hm-ink">
+        <h2 className="text-[18px] font-medium text-hm-ink">
           {title}
         </h2>
         {badge && (
-          <Badge tone="accent" className="font-mono text-[11px]">
-            {badge}
-          </Badge>
+          <span className="font-mono text-[12px] text-hm-ink-muted">{badge}</span>
         )}
       </div>
-      <div className="space-y-4 text-[13.5px] leading-relaxed text-hm-ink-muted">
+      <div className="space-y-4 text-[14px] leading-relaxed text-hm-ink-muted">
         {children}
       </div>
     </section>
@@ -180,6 +179,7 @@ export function DocsPage({
   onOpenDashboard,
   onNavigateLanding,
   onOpenLegal,
+  onOpenChangelog,
 }: DocsPageProps) {
   const [activeId, setActiveId] = useState<DocSectionId>("quickstart");
   const [filter, setFilter] = useState("");
@@ -246,7 +246,7 @@ export function DocsPage({
           <button
             type="button"
             onClick={onNavigateLanding}
-            className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-hm-ink cursor-pointer"
+            className="flex items-center gap-2.5 text-[15px] font-medium text-hm-ink cursor-pointer"
           >
             <BrandMark className="h-6 w-6" />
             <span>HiveMD</span>
@@ -261,6 +261,11 @@ export function DocsPage({
           <Button variant="ghost" size="sm" onClick={onNavigateLanding}>
             Overview
           </Button>
+          {onOpenChangelog && (
+            <Button variant="ghost" size="sm" onClick={onOpenChangelog}>
+              Changelog
+            </Button>
+          )}
           <Button variant="primary" size="sm" onClick={onOpenDashboard}>
             Open Dashboard
             <ArrowRight className="h-3.5 w-3.5" />
@@ -280,7 +285,7 @@ export function DocsPage({
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Search docs..."
-                className="h-8 w-full rounded-[6px] border border-hm-border bg-hm-surface pl-8 pr-3 text-[12.5px] text-hm-ink placeholder:text-hm-ink-muted focus:border-hm-accent focus:outline-none"
+                className="h-8 w-full rounded-[6px] border border-hm-border bg-hm-surface pl-8 pr-3 text-[13px] text-hm-ink placeholder:text-hm-ink-muted focus:border-hm-accent focus:outline-none"
               />
             </div>
           </div>
@@ -332,7 +337,7 @@ export function DocsPage({
                   key={sec.id}
                   type="button"
                   onClick={() => jumpTo(sec.id)}
-                  className={`rounded-full border px-2.5 py-1 text-[11.5px] font-medium cursor-pointer ${
+                  className={`rounded-[6px] border px-2.5 py-1 text-[12px] font-medium cursor-pointer ${
                     activeId === sec.id
                       ? "border-hm-accent bg-hm-accent/10 text-hm-ink"
                       : "border-hm-border bg-hm-surface text-hm-ink-muted"
@@ -444,7 +449,7 @@ pnpm run dev     # open http://hivemd.localhost:4310 (or hivemd open)`}
                   >
                     <AgentLogoSvg brand={ide.id} className="h-5 w-5 shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-[12.5px] font-semibold text-hm-ink">
+                      <div className="text-[13px] font-semibold text-hm-ink">
                         {ide.name}
                       </div>
                       <div className="truncate font-mono text-[11px] text-hm-ink-muted">
@@ -476,7 +481,7 @@ pnpm run disconnect`}
             <SectionCard
               id="vault-graph"
               title="3. Built-in Markdown Vault & Wikilink Graph"
-              badge="Obsidian-Grade UX"
+              badge="Plain .md on disk"
             >
               <p>
                 Every note, cluster hub, task card, and agent log is a plain{" "}
@@ -488,10 +493,10 @@ pnpm run disconnect`}
                 callouts (<code className="font-mono text-hm-ink">&gt; [!NOTE]</code>),
                 and screenshot paste/upload.
               </p>
-              <div className="grid gap-2 text-[12.5px] sm:grid-cols-2">
+              <div className="grid gap-2 text-[13px] sm:grid-cols-2">
                 <div className="rounded-[8px] border border-hm-border bg-hm-canvas p-3">
                   <div className="font-semibold text-hm-ink">Keyboard Shortcuts</div>
-                  <ul className="mt-1.5 space-y-1 font-mono text-[11.5px]">
+                  <ul className="mt-1.5 space-y-1 font-mono text-[12px]">
                     <li>⌘K — Quick Switcher</li>
                     <li>⌘\ — Collapse / Expand Sidebar</li>
                     <li>⌘S — Save Note Now</li>
@@ -621,7 +626,7 @@ docker compose up -d`}
             <SectionCard
               id="security-rbac"
               title="7. Security Hardening & Scoped RBAC"
-              badge="Audited"
+              badge="RBAC · CSRF · rate limits"
             >
               <p>
                 Team deployments fail closed if{" "}
@@ -657,7 +662,7 @@ docker compose up -d`}
                   </div>
                 ))}
               </div>
-              <p className="text-[12.5px]">
+              <p className="text-[13px]">
                 Additional protections include SHA-256 hashed tokens,{" "}
                 <code className="font-mono text-hm-ink">HttpOnly; SameSite=Strict</code>{" "}
                 session cookies with CSRF origin checks, MCP HTTP DNS-rebinding{" "}
@@ -711,7 +716,7 @@ docker compose pull && docker compose up -d
             </SectionCard>
 
             {onOpenLegal && (
-              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-hm-border pt-6 text-[12.5px] text-hm-ink-muted">
+              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-hm-border pt-6 text-[13px] text-hm-ink-muted">
                 <span>HiveMD Documentation · Open Source (MIT)</span>
                 <div className="flex items-center gap-4">
                   <button

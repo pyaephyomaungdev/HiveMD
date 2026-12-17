@@ -270,6 +270,8 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 
 ## Changelog
 
+The dashboard also serves these notes at `/changelog` (source: `apps/web/src/data/changelog.ts`).
+
 <details open>
 <summary><strong>[Unreleased] — Path Locks, Task Worktrees & Safer Self-Update</strong></summary>
 
@@ -278,6 +280,7 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 * `complete_task` now flags commit files outside the task scope (`outOfScopeFiles`, `task.scope_violation` log).
 * Dashboard: *Scope* field in Create Task and a Scope section in the Task Inspector.
 * Fixed self-update (`hivemd update` and the dashboard Update button) so it only updates HiveMD's own checkout, never the project it is managing.
+* Added a `/changelog` page and moved landing, docs, legal and dashboard type, spacing and labels onto one scale.
 
 </details>
 

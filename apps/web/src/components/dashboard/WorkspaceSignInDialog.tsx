@@ -67,7 +67,7 @@ export function WorkspaceSignInDialog({
       }
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-hm-border bg-hm-subtle/60 p-3 text-[12.5px] text-hm-ink-muted">
+        <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-hm-border bg-hm-subtle/60 p-3 text-[13px] text-hm-ink-muted">
           <ShieldCheck className="h-4 w-4 shrink-0 text-hm-accent" />
           <span className="min-w-0 flex-1">
             This HiveMD workspace is running in Team Mode. Your token is
@@ -83,7 +83,7 @@ export function WorkspaceSignInDialog({
         <div>
           <label
             htmlFor="hm-workspace-token"
-            className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-medium text-hm-ink"
+            className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-hm-ink"
           >
             <KeyRound className="h-3.5 w-3.5 text-hm-accent" />
             Workspace / Admin Token
@@ -95,9 +95,9 @@ export function WorkspaceSignInDialog({
             value={token}
             onChange={(e) => setToken(e.target.value)}
             placeholder="hmd_admin_... / hmd_agent_... / hmd_view_..."
-            className="h-9 w-full rounded-[6px] border border-hm-border bg-hm-canvas px-3 font-mono text-[12.5px] text-hm-ink placeholder:text-hm-ink-muted focus:border-hm-accent focus:outline-none"
+            className="h-9 w-full rounded-[6px] border border-hm-border bg-hm-canvas px-3 font-mono text-[13px] text-hm-ink placeholder:text-hm-ink-muted focus:border-hm-accent focus:outline-none"
           />
-          <p className="mt-1.5 text-[11.5px] text-hm-ink-muted">
+          <p className="mt-1.5 text-[12px] text-hm-ink-muted">
             Roles: <strong className="text-hm-ink">admin</strong> (full access +
             tokens), <strong className="text-hm-ink">agent</strong> (tasks &
             knowledge), <strong className="text-hm-ink">viewer</strong>{" "}

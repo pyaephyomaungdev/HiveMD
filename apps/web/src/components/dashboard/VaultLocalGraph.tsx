@@ -92,7 +92,7 @@ export function VaultLocalGraph({
               textAnchor="middle"
               fill="var(--hm-ink)"
               fontSize="9.5"
-              fontWeight="700"
+              fontWeight="600"
               fontFamily="JetBrains Mono, monospace"
             >
               {activeNode.slug.slice(0, 18)}

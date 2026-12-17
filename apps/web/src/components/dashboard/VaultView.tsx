@@ -867,7 +867,7 @@ export function VaultView({
               }}
               onDrop={(e) => handleDropOnFolder(e, entry.relPath)}
               style={{ paddingLeft: `${8 + depth * 12}px` }}
-              className={`flex w-full min-w-0 items-center gap-1.5 rounded-[6px] py-1.5 pr-2 text-left text-[12.5px] font-medium text-hm-ink transition-colors cursor-pointer ${
+              className={`flex w-full min-w-0 items-center gap-1.5 rounded-[6px] py-1.5 pr-2 text-left text-[13px] font-medium text-hm-ink transition-colors cursor-pointer ${
                 isDragOver
                   ? "bg-hm-cobalt-tint ring-1 ring-inset ring-hm-cobalt"
                   : "hover:bg-hm-subtle"
@@ -919,7 +919,7 @@ export function VaultView({
             )
           }
           style={{ paddingLeft: `${22 + depth * 12}px` }}
-          className={`group flex min-w-0 items-center justify-between gap-1 rounded-[6px] py-1 pr-1 text-[12.5px] transition-colors ${
+          className={`group flex min-w-0 items-center justify-between gap-1 rounded-[6px] py-1 pr-1 text-[13px] transition-colors ${
             isActive
               ? "bg-hm-accent-tint text-hm-accent font-medium"
               : "text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink"
@@ -953,7 +953,7 @@ export function VaultView({
                 buildFileContextMenu(entry)
               );
             }}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
           >
             <MoreHorizontal className="h-3.5 w-3.5" />
           </button>
@@ -991,7 +991,7 @@ export function VaultView({
                         key={tab.id}
                         type="button"
                         onClick={() => setLeftPaneTab(tab.id)}
-                        className={`rounded-[5px] px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                        className={`rounded-[6px] px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                           leftPaneTab === tab.id
                             ? "bg-hm-surface text-hm-ink"
                             : "text-hm-ink-muted hover:text-hm-ink"
@@ -1083,10 +1083,10 @@ export function VaultView({
                           onClick={() => onSelectPath(res.relPath)}
                           className="flex w-full items-center justify-between gap-1 text-left cursor-pointer"
                         >
-                          <span className="truncate font-mono text-[11.5px] font-semibold text-hm-ink hover:text-hm-accent">
+                          <span className="truncate font-mono text-[12px] font-semibold text-hm-ink hover:text-hm-accent">
                             {res.relPath}
                           </span>
-                          <span className="shrink-0 font-mono text-[10px] text-hm-ink-muted">
+                          <span className="shrink-0 font-mono text-[11px] text-hm-ink-muted">
                             {res.matches.length}
                           </span>
                         </button>
@@ -1103,7 +1103,7 @@ export function VaultView({
                                     seq: (prev?.seq ?? 0) + 1,
                                   }));
                                 }}
-                                className="block w-full truncate rounded px-1.5 py-0.5 text-left font-mono text-[10.5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+                                className="block w-full truncate rounded px-1.5 py-0.5 text-left font-mono text-[11px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
                               >
                                 <span className="text-hm-accent">L{m.line}:</span>{" "}
                                 {m.text}
@@ -1142,7 +1142,7 @@ export function VaultView({
               onClick={() => setLeftPaneOpen((v) => !v)}
               aria-label={leftPaneOpen ? "Hide file explorer" : "Show file explorer"}
               title={leftPaneOpen ? "Hide file explorer" : "Show file explorer"}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
             >
               <PanelLeft className="h-3.5 w-3.5" />
             </button>
@@ -1163,7 +1163,7 @@ export function VaultView({
                 return (
                   <div
                     key={tabPath}
-                    className={`group flex h-7 max-w-[180px] shrink-0 items-center gap-1.5 rounded-[5px] border px-2 text-[11.5px] transition-colors ${
+                    className={`group flex h-7 max-w-[180px] shrink-0 items-center gap-1.5 rounded-[6px] border px-2 text-[12px] transition-colors ${
                       isTabActive
                         ? "border-hm-border bg-hm-surface font-medium text-hm-ink"
                         : "border-transparent text-hm-ink-muted hover:bg-hm-surface/70 hover:text-hm-ink"
@@ -1198,7 +1198,7 @@ export function VaultView({
                 onClick={() => setNewNoteOpen(true)}
                 aria-label="New tab note"
                 title="Create new note"
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
               >
                 <FilePlus2 className="h-3.5 w-3.5" />
               </button>
@@ -1214,7 +1214,7 @@ export function VaultView({
               }}
               aria-label="Quick Switcher"
               title="Quick Switcher (⌘K)"
-              className="hidden h-6 shrink-0 items-center gap-1 rounded-[5px] border border-hm-border bg-hm-surface px-2 font-mono text-[11px] text-hm-ink-muted hover:text-hm-ink sm:inline-flex cursor-pointer"
+              className="hidden h-6 shrink-0 items-center gap-1 rounded-[6px] border border-hm-border bg-hm-surface px-2 font-mono text-[11px] text-hm-ink-muted hover:text-hm-ink sm:inline-flex cursor-pointer"
             >
               <Command className="h-3 w-3" />
               <span>K</span>
@@ -1224,7 +1224,7 @@ export function VaultView({
               onClick={() => setRightPaneOpen((v) => !v)}
               aria-label={rightPaneOpen ? "Hide inspector pane" : "Show inspector pane"}
               title={rightPaneOpen ? "Hide inspector pane" : "Show inspector pane"}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
             >
               <PanelRight className="h-3.5 w-3.5" />
             </button>
@@ -1304,7 +1304,7 @@ export function VaultView({
                     title={tool.title}
                     disabled={!activePath || editorMode === "preview"}
                     onClick={tool.action}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink disabled:opacity-40 cursor-pointer"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink disabled:opacity-40 cursor-pointer"
                   >
                     <Icon className="h-3.5 w-3.5" />
                   </button>
@@ -1326,7 +1326,7 @@ export function VaultView({
                     key={mode}
                     type="button"
                     onClick={() => setEditorMode(mode)}
-                    className={`rounded-[5px] px-2.5 py-0.5 text-[11.5px] font-medium capitalize transition-colors cursor-pointer ${
+                    className={`rounded-[6px] px-2.5 py-0.5 text-[12px] font-medium capitalize transition-colors cursor-pointer ${
                       editorMode === mode
                         ? "bg-hm-surface text-hm-ink"
                         : "text-hm-ink-muted hover:text-hm-ink"
@@ -1479,7 +1479,7 @@ export function VaultView({
                       aria-label="Wikilink suggestions"
                       className="hm-menu-surface absolute bottom-4 left-12 z-20 w-72 overflow-hidden rounded-[8px] border border-hm-border bg-hm-surface shadow-[0_12px_28px_-12px_rgba(23,22,20,0.22)]"
                     >
-                      <div className="border-b border-hm-border bg-hm-subtle/60 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-hm-ink-muted">
+                      <div className="border-b border-hm-border bg-hm-subtle/60 px-2.5 py-1 text-[11px] font-medium text-hm-ink-muted">
                         Link Note (↑↓ · Enter)
                       </div>
                       <ScrollArea viewportClassName="max-h-48">
@@ -1492,7 +1492,7 @@ export function VaultView({
                               e.preventDefault();
                               applyWikiSuggestion(node.slug);
                             }}
-                            className={`flex w-full items-center justify-between gap-2 rounded-[5px] px-2 py-1.5 text-left text-[12px] cursor-pointer ${
+                            className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12px] cursor-pointer ${
                               idx === wikiSuggest.activeIdx
                                 ? "bg-hm-accent-tint text-hm-accent"
                                 : "text-hm-ink hover:bg-hm-subtle"
@@ -1538,7 +1538,7 @@ export function VaultView({
                         <button
                           type="button"
                           onClick={() => setPropertiesOpen((v) => !v)}
-                          className="flex w-full items-center justify-between bg-hm-subtle/50 px-3.5 py-2 text-[11.5px] font-semibold uppercase tracking-wide text-hm-ink-muted hover:text-hm-ink cursor-pointer"
+                          className="flex w-full items-center justify-between bg-hm-subtle/50 px-3.5 py-2 text-[12px] font-medium text-hm-ink-muted hover:text-hm-ink cursor-pointer"
                         >
                           <span>Properties ({properties.length})</span>
                           {propertiesOpen ? (
@@ -1554,7 +1554,7 @@ export function VaultView({
                                 key={prop.key}
                                 className="grid grid-cols-[120px_1fr] items-start gap-2 py-1.5"
                               >
-                                <dt className="truncate font-mono text-[11.5px] text-hm-ink-muted">
+                                <dt className="truncate font-mono text-[12px] text-hm-ink-muted">
                                   {prop.key}
                                 </dt>
                                 <dd className="min-w-0 flex flex-wrap gap-1.5">
@@ -1603,7 +1603,7 @@ export function VaultView({
                                       );
                                     })()
                                   ) : (
-                                    <span className="font-mono text-[11.5px] text-hm-ink break-words">
+                                    <span className="font-mono text-[12px] text-hm-ink break-words">
                                       {prop.value}
                                     </span>
                                   )}
@@ -1633,7 +1633,7 @@ export function VaultView({
             </div>
           )}
 
-          {/* Obsidian-Grade Editor Status Bar */}
+          {/* Editor status bar */}
           <footer className="flex h-7 shrink-0 items-center justify-between gap-3 border-t border-hm-border bg-hm-surface px-3 text-[11px] text-hm-ink-muted">
             <div className="flex min-w-0 items-center gap-3 font-mono">
               <span>{backlinkNodes.length} backlinks</span>
@@ -1707,7 +1707,7 @@ export function VaultView({
                         key={tab.id}
                         type="button"
                         onClick={() => setRightPaneTab(tab.id)}
-                        className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                           active
                             ? "bg-hm-surface text-hm-ink"
                             : "text-hm-ink-muted hover:text-hm-ink"
@@ -1725,7 +1725,7 @@ export function VaultView({
                     onClick={() => onOpenInGraph(activeNode.slug)}
                     aria-label="Open full graph"
                     title="Open full graph"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
                   >
                     <Network className="h-3.5 w-3.5" />
                   </button>
@@ -1737,7 +1737,7 @@ export function VaultView({
                 {rightPaneTab === "links" && (
                   <>
                     <div>
-                      <h3 className="text-[11.5px] font-semibold uppercase text-hm-ink-muted">
+                      <h3 className="text-[12px] font-medium text-hm-ink-muted">
                         Outgoing ({outgoingNodes.length})
                       </h3>
                       {outgoingNodes.length === 0 ? (
@@ -1757,7 +1757,7 @@ export function VaultView({
                               <span className="truncate font-mono text-hm-cobalt-ink">
                                 [[{n.slug}]]
                               </span>
-                              <span className="shrink-0 text-[10.5px] text-hm-ink-muted">
+                              <span className="shrink-0 text-[11px] text-hm-ink-muted">
                                 {n.nodeType}
                               </span>
                             </button>
@@ -1767,7 +1767,7 @@ export function VaultView({
                     </div>
 
                     <div>
-                      <h3 className="text-[11.5px] font-semibold uppercase text-hm-ink-muted">
+                      <h3 className="text-[12px] font-medium text-hm-ink-muted">
                         Backlinks ({backlinkNodes.length})
                       </h3>
                       {backlinkNodes.length === 0 ? (
@@ -1786,7 +1786,7 @@ export function VaultView({
                               <span className="truncate font-mono text-hm-ink">
                                 [[{n.slug}]]
                               </span>
-                              <span className="shrink-0 text-[10.5px] text-hm-ink-muted">
+                              <span className="shrink-0 text-[11px] text-hm-ink-muted">
                                 {n.nodeType}
                               </span>
                             </button>
@@ -1799,7 +1799,7 @@ export function VaultView({
 
                 {rightPaneTab === "outline" && (
                   <div>
-                    <h3 className="text-[11.5px] font-semibold uppercase text-hm-ink-muted">
+                    <h3 className="text-[12px] font-medium text-hm-ink-muted">
                       Document Outline ({headings.length})
                     </h3>
                     {headings.length === 0 ? (
@@ -1814,10 +1814,10 @@ export function VaultView({
                             type="button"
                             onClick={() => jumpToHeading(h.id, h.line)}
                             style={{ paddingLeft: `${8 + (h.level - 1) * 10}px` }}
-                            className="flex w-full min-w-0 items-center justify-between gap-2 rounded-[5px] py-1 pr-2 text-left text-[12px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
+                            className="flex w-full min-w-0 items-center justify-between gap-2 rounded-[6px] py-1 pr-2 text-left text-[12px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
                           >
                             <span className="truncate">{h.text}</span>
-                            <span className="shrink-0 font-mono text-[10px]">
+                            <span className="shrink-0 font-mono text-[11px]">
                               L{h.line}
                             </span>
                           </button>
@@ -1850,7 +1850,7 @@ export function VaultView({
         onClose={() => setQuickSwitcherOpen(false)}
         title="Quick Switcher"
         footer={
-          <div className="flex w-full items-center justify-between text-[11.5px] text-hm-ink-muted">
+          <div className="flex w-full items-center justify-between text-[12px] text-hm-ink-muted">
             <span className="font-mono">↑↓ Navigate · Enter Open/Create</span>
             <Button
               variant="outline"
@@ -1912,7 +1912,7 @@ export function VaultView({
 
           <div className="space-y-1">
             {quickSwitcherResults.length === 0 ? (
-              <div className="rounded-[6px] border border-dashed border-hm-border p-4 text-center text-[12.5px] text-hm-ink-muted">
+              <div className="rounded-[6px] border border-dashed border-hm-border p-4 text-center text-[13px] text-hm-ink-muted">
                 No matching notes. Press{" "}
                 <span className="font-mono font-semibold text-hm-ink">
                   Enter
@@ -1932,7 +1932,7 @@ export function VaultView({
                     onSelectPath(node.relPath);
                     setQuickSwitcherOpen(false);
                   }}
-                  className={`flex w-full items-center justify-between gap-3 rounded-[6px] px-3 py-2 text-left text-[12.5px] cursor-pointer ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-[6px] px-3 py-2 text-left text-[13px] cursor-pointer ${
                     idx === quickActiveIdx
                       ? "bg-hm-accent-tint text-hm-accent"
                       : "hover:bg-hm-subtle text-hm-ink"
@@ -1970,14 +1970,14 @@ export function VaultView({
         }
       >
         <div className="space-y-4">
-          <p className="text-[12.5px] text-hm-ink-muted">
+          <p className="text-[13px] text-hm-ink-muted">
             Renaming automatically updates matching{" "}
             <span className="font-mono text-hm-cobalt">[[wikilinks]]</span>{" "}
             across the vault.
           </p>
           <div className="grid grid-cols-[0.45fr_0.55fr] gap-3">
             <div>
-              <span className="block text-[12.5px] font-medium text-hm-ink">
+              <span className="block text-[13px] font-medium text-hm-ink">
                 Folder
               </span>
               <DropdownSelect
@@ -1992,7 +1992,7 @@ export function VaultView({
             <div>
               <label
                 htmlFor="hm-rename-note-name"
-                className="block text-[12.5px] font-medium text-hm-ink"
+                className="block text-[13px] font-medium text-hm-ink"
               >
                 New Filename
               </label>
@@ -2002,7 +2002,7 @@ export function VaultView({
                 autoFocus
                 value={renameName}
                 onChange={(e) => setRenameName(e.target.value)}
-                className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[12.5px] text-hm-ink"
+                className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[13px] text-hm-ink"
               />
             </div>
           </div>
@@ -2028,7 +2028,7 @@ export function VaultView({
       >
         <div className="grid grid-cols-[0.45fr_0.55fr] gap-3">
           <div>
-            <span className="block text-[12.5px] font-medium text-hm-ink">
+            <span className="block text-[13px] font-medium text-hm-ink">
               Folder
             </span>
             <DropdownSelect
@@ -2043,7 +2043,7 @@ export function VaultView({
           <div>
             <label
               htmlFor="hm-new-note-name"
-              className="block text-[12.5px] font-medium text-hm-ink"
+              className="block text-[13px] font-medium text-hm-ink"
             >
               Filename
             </label>
@@ -2054,7 +2054,7 @@ export function VaultView({
               value={newNoteName}
               onChange={(e) => setNewNoteName(e.target.value)}
               placeholder="api-rate-limit.md"
-              className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[12.5px] text-hm-ink"
+              className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[13px] text-hm-ink"
             />
           </div>
         </div>
@@ -2080,7 +2080,7 @@ export function VaultView({
         <div>
           <label
             htmlFor="hm-new-folder-name"
-            className="block text-[12.5px] font-medium text-hm-ink"
+            className="block text-[13px] font-medium text-hm-ink"
           >
             Folder Path
           </label>
@@ -2091,7 +2091,7 @@ export function VaultView({
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
             placeholder="architecture/rfc"
-            className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[12.5px] text-hm-ink"
+            className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[13px] text-hm-ink"
           />
         </div>
       </NativeDialog>

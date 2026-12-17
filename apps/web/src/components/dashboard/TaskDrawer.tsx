@@ -115,7 +115,7 @@ export function TaskDrawer({
               {task.status}
             </Badge>
           </div>
-          <h2 className="mt-1 break-words text-[15.5px] font-semibold leading-snug text-hm-ink">
+          <h2 className="mt-1 break-words text-[16px] font-semibold leading-snug text-hm-ink">
             {task.title}
           </h2>
         </div>
@@ -179,7 +179,7 @@ export function TaskDrawer({
         {/* Dependencies */}
         {dependencies.length > 0 && (
           <div className="min-w-0">
-            <h3 className="text-[12px] font-semibold text-hm-ink-muted uppercase">
+            <h3 className="text-[12px] font-medium text-hm-ink-muted">
               Depends On
             </h3>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -188,7 +188,7 @@ export function TaskDrawer({
                   key={dep}
                   type="button"
                   onClick={() => onNavigateToGraphNode(dep.toLowerCase())}
-                  className="max-w-full truncate rounded bg-hm-cobalt-tint px-2 py-0.5 font-mono text-[11.5px] text-hm-cobalt hover:underline cursor-pointer"
+                  className="max-w-full truncate rounded bg-hm-cobalt-tint px-2 py-0.5 font-mono text-[12px] text-hm-cobalt hover:underline cursor-pointer"
                 >
                   [[{dep}]]
                 </button>
@@ -200,7 +200,7 @@ export function TaskDrawer({
         {/* Path scope (path lock) */}
         {scope.length > 0 && (
           <div className="min-w-0">
-            <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-hm-ink-muted uppercase">
+            <h3 className="flex items-center gap-1.5 text-[12px] font-medium text-hm-ink-muted">
               <FolderLock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Scope
             </h3>
@@ -208,14 +208,14 @@ export function TaskDrawer({
               {scope.map((p) => (
                 <li
                   key={p}
-                  className="max-w-full truncate rounded border border-hm-border bg-hm-surface px-2 py-0.5 font-mono text-[11.5px] text-hm-ink"
+                  className="max-w-full truncate rounded border border-hm-border bg-hm-surface px-2 py-0.5 font-mono text-[12px] text-hm-ink"
                   title={p}
                 >
                   {p}
                 </li>
               ))}
             </ul>
-            <p className="mt-1.5 text-[11.5px] text-hm-ink-muted">
+            <p className="mt-1.5 text-[12px] text-hm-ink-muted">
               {task.status === "claimed" || task.status === "in_progress"
                 ? `Locked by ${task.assignee ?? "an agent"}: other tasks touching these paths wait until this one is done or released.`
                 : "Locked while this task is claimed, so agents never edit the same files at once."}
@@ -226,7 +226,7 @@ export function TaskDrawer({
         {/* Verified Evidence Card */}
         {task.evidence && (
           <div className="rounded-[8px] border border-hm-accent-border bg-hm-accent-tint/50 p-3 space-y-2 overflow-hidden">
-            <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-hm-accent">
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-hm-accent">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>Verified Evidence</span>
             </div>
@@ -262,14 +262,14 @@ export function TaskDrawer({
         {/* Markdown Body */}
         <div className="min-w-0">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="text-[12px] font-semibold text-hm-ink-muted uppercase">
+            <h3 className="text-[12px] font-medium text-hm-ink-muted">
               Markdown Source
             </h3>
             {onEditInVault && (
               <button
                 type="button"
                 onClick={() => onEditInVault(task.id.toLowerCase())}
-                className="inline-flex items-center gap-1 text-[11.5px] font-medium text-hm-cobalt hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-hm-cobalt hover:underline cursor-pointer"
               >
                 <FilePenLine className="h-3 w-3" />
                 Edit in Vault
@@ -291,7 +291,7 @@ export function TaskDrawer({
               </div>
             </ScrollArea>
           ) : (
-            <p className="text-[12.5px] text-hm-ink-muted">
+            <p className="text-[13px] text-hm-ink-muted">
               No Markdown content available.
             </p>
           )}
@@ -339,7 +339,7 @@ export function TaskDrawer({
             value={handoffNotes}
             onChange={(e) => setHandoffNotes(e.target.value)}
             placeholder="Summarize current progress and next steps..."
-            className="w-full rounded-[6px] border border-hm-border bg-hm-surface px-2.5 py-1.5 text-[12.5px] text-hm-ink"
+            className="w-full rounded-[6px] border border-hm-border bg-hm-surface px-2.5 py-1.5 text-[13px] text-hm-ink"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <DropdownSelect

@@ -109,7 +109,7 @@ export function CreateTaskDialog({
     >
       <div className="space-y-4">
         {error && (
-          <div className="rounded-[6px] border border-hm-crimson-border bg-hm-crimson-tint px-3 py-2 text-[12.5px] text-hm-crimson-ink">
+          <div className="rounded-[6px] border border-hm-crimson-border bg-hm-crimson-tint px-3 py-2 text-[13px] text-hm-crimson-ink">
             {error}
           </div>
         )}
@@ -117,7 +117,7 @@ export function CreateTaskDialog({
         <div>
           <label
             htmlFor="hm-task-title"
-            className="block text-[12.5px] font-medium text-hm-ink"
+            className="block text-[13px] font-medium text-hm-ink"
           >
             Title
           </label>
@@ -135,7 +135,7 @@ export function CreateTaskDialog({
         <div>
           <label
             htmlFor="hm-task-objective"
-            className="block text-[12.5px] font-medium text-hm-ink"
+            className="block text-[13px] font-medium text-hm-ink"
           >
             Objective
           </label>
@@ -151,7 +151,7 @@ export function CreateTaskDialog({
 
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
-            <span className="block text-[12.5px] font-medium text-hm-ink">
+            <span className="block text-[13px] font-medium text-hm-ink">
               Complexity Tier
             </span>
             <DropdownSelect
@@ -167,7 +167,7 @@ export function CreateTaskDialog({
           <div>
             <label
               htmlFor="hm-task-cluster"
-              className="block text-[12.5px] font-medium text-hm-ink"
+              className="block text-[13px] font-medium text-hm-ink"
             >
               Cluster
             </label>
@@ -177,7 +177,7 @@ export function CreateTaskDialog({
               value={cluster}
               onChange={(e) => setCluster(e.target.value)}
               placeholder="module-auth"
-              className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[12.5px] text-hm-ink"
+              className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[13px] text-hm-ink"
             />
           </div>
         </div>
@@ -185,7 +185,7 @@ export function CreateTaskDialog({
         <div>
           <label
             htmlFor="hm-task-deps"
-            className="block text-[12.5px] font-medium text-hm-ink"
+            className="block text-[13px] font-medium text-hm-ink"
           >
             Depends On (comma-separated IDs)
           </label>
@@ -195,14 +195,14 @@ export function CreateTaskDialog({
             value={dependsOn}
             onChange={(e) => setDependsOn(e.target.value)}
             placeholder="TASK-040, TASK-042"
-            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[12.5px] text-hm-ink"
+            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[13px] text-hm-ink"
           />
         </div>
 
         <div>
           <label
             htmlFor="hm-task-scope"
-            className="block text-[12.5px] font-medium text-hm-ink"
+            className="block text-[13px] font-medium text-hm-ink"
           >
             Scope (optional)
           </label>
@@ -213,9 +213,9 @@ export function CreateTaskDialog({
             onChange={(e) => setScopeText(e.target.value)}
             placeholder={"apps/web/**\npackages/db/src/sqlite/adapter.ts"}
             aria-describedby="hm-task-scope-hint"
-            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[12.5px] text-hm-ink focus:border-hm-accent"
+            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[13px] text-hm-ink focus:border-hm-accent"
           />
-          <p id="hm-task-scope-hint" className="mt-1 text-[11.5px] text-hm-ink-muted">
+          <p id="hm-task-scope-hint" className="mt-1 text-[12px] text-hm-ink-muted">
             Files or folders this task will change, one per line. While it is
             claimed, no other agent can claim a task touching the same paths.
           </p>

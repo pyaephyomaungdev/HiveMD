@@ -32,5 +32,6 @@ if (typeof globalThis.ResizeObserver === "undefined") {
 await Promise.all([
   import("@/pages/DashboardPage"),
   import("@/pages/DocsPage"),
+  import("@/pages/ChangelogPage"),
   import("@/pages/LegalPage"),
 ]);
