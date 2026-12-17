@@ -36,7 +36,7 @@ export function VaultQuickSwitcher({
       onClose={onClose}
       title="Quick Switcher"
       footer={
-        <div className="flex w-full items-center justify-between text-[11.5px] text-hm-ink-muted">
+        <div className="flex w-full items-center justify-between text-[12px] text-hm-ink-muted">
           <span className="font-mono">↑↓ Navigate · Enter Open/Create</span>
           <Button variant="outline" size="sm" onClick={onClose}>
             Close
@@ -88,7 +88,7 @@ export function VaultQuickSwitcher({
 
         <div className="space-y-1">
           {quickSwitcherResults.length === 0 ? (
-            <div className="rounded-[6px] border border-dashed border-hm-border p-4 text-center text-[12.5px] text-hm-ink-muted">
+            <div className="rounded-[6px] border border-dashed border-hm-border p-4 text-center text-[13px] text-hm-ink-muted">
               No matching notes. Press{" "}
               <span className="font-mono font-semibold text-hm-ink">Enter</span>{" "}
               to create{" "}
@@ -103,7 +103,7 @@ export function VaultQuickSwitcher({
                 key={node.id}
                 type="button"
                 onClick={() => onOpenNote(node.relPath)}
-                className={`flex w-full items-center justify-between gap-3 rounded-[6px] px-3 py-2 text-left text-[12.5px] cursor-pointer ${
+                className={`flex w-full items-center justify-between gap-3 rounded-[6px] px-3 py-2 text-left text-[13px] cursor-pointer ${
                   idx === quickActiveIdx
                     ? "bg-hm-accent-tint text-hm-accent"
                     : "hover:bg-hm-subtle text-hm-ink"

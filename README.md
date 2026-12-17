@@ -270,14 +270,30 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 
 ## Changelog
 
+The dashboard also serves these notes at `/changelog` (source: `apps/web/src/data/changelog.ts`).
+
 <details open>
-<summary><strong>[Unreleased] — Path Locks, Task Worktrees & Safer Self-Update</strong></summary>
+<summary><strong>[0.1.12] - 2026-12-17 — Path Locks, Task Worktrees & Safer Self-Update</strong></summary>
 
 * Added task `scope` path locks (local SQLite, Postgres, Cloudflare D1): overlapping tasks cannot be claimed in parallel, with race-safe back-off and `scopeConflicts` reasons.
 * Added per-task git worktrees (`use_worktrees` / `claim_next_task({ worktree: true })`) on `hivemd/<task-id>` branches, cleaned up on completion.
 * `complete_task` now flags commit files outside the task scope (`outOfScopeFiles`, `task.scope_violation` log).
 * Dashboard: *Scope* field in Create Task and a Scope section in the Task Inspector.
+* Added `get_task`, `renew_lease` and `recommend_model` MCP tools, locally and on the Cloudflare worker.
+* Added a `/changelog` page and moved landing, docs, legal and dashboard type, spacing and labels onto one scale.
 * Fixed self-update (`hivemd update` and the dashboard Update button) so it only updates HiveMD's own checkout, never the project it is managing.
+* Fixed vault paths so they are normalized before the agent `tasks/` write guard runs.
+
+</details>
+
+<details>
+<summary><strong>[0.1.11] - 2026-12-09 — Live Dashboard Sync & Automatic Model Routing</strong></summary>
+
+* Added live dashboard sync over server-sent events and a one-click self-update.
+* Added automatic model routing, auto-tier claims from the dashboard and the `/next-hivemd` workflow.
+* Added an Example Demo banner for the public demo site (`VITE_DEMO_SITE`).
+* Widened the Task Inspector panel and made audit log filters clearer, with prefix matching.
+* Fixed the vault so it opens a real file instead of an empty selection.
 
 </details>
 

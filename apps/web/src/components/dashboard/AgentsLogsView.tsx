@@ -75,7 +75,7 @@ export function AgentsLogsView({
                     brand={resolveAgentBrand(agent)}
                     className="h-4 w-4 shrink-0"
                   />
-                  <span className="min-w-0 truncate font-mono text-[12.5px] font-semibold text-hm-ink">
+                  <span className="min-w-0 truncate font-mono text-[13px] font-semibold text-hm-ink">
                     {agent}
                   </span>
                 </span>
@@ -85,7 +85,7 @@ export function AgentsLogsView({
               </div>
               {activeTask ? (
                 <div className="mt-2.5 space-y-2 min-w-0">
-                  <p className="break-words text-[12.5px] text-hm-ink">
+                  <p className="break-words text-[13px] text-hm-ink">
                     <span className="font-mono font-semibold">{activeTask.id}</span>{" "}
                     — {activeTask.title}
                   </p>
@@ -133,7 +133,7 @@ export function AgentsLogsView({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setAgentFilter(id)}
-                  className={`inline-flex h-7 items-center rounded-[6px] border px-2.5 font-mono text-[11.5px] font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex h-7 items-center rounded-[6px] border px-2.5 font-mono text-[12px] font-medium transition-colors cursor-pointer ${
                     active
                       ? "border-hm-accent bg-hm-accent text-white"
                       : "border-hm-border bg-hm-surface text-hm-ink-muted hover:border-hm-border-strong hover:text-hm-ink"
@@ -147,9 +147,9 @@ export function AgentsLogsView({
         </div>
 
         <ScrollArea orientation="both" className="min-h-0 flex-1">
-          <table className="w-full border-collapse text-left text-[12.5px]">
+          <table className="w-full border-collapse text-left text-[13px]">
             <thead className="sticky top-0 z-10">
-              <tr className="border-b border-hm-border bg-hm-canvas text-[11.5px] font-semibold text-hm-ink-muted uppercase">
+              <tr className="border-b border-hm-border bg-hm-canvas text-[12px] font-medium text-hm-ink-muted">
                 <th className="px-4 py-2.5">Time</th>
                 <th className="px-4 py-2.5">Agent</th>
                 <th className="px-4 py-2.5">Task</th>
@@ -170,7 +170,7 @@ export function AgentsLogsView({
               ) : (
                 filteredLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-hm-canvas/70">
-                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11.5px] text-hm-ink-muted tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] text-hm-ink-muted tabular-nums">
                       {new Date(log.createdAt).toLocaleTimeString()}
                     </td>
                     <td className="px-4 py-2.5 font-mono text-hm-ink">
@@ -193,7 +193,7 @@ export function AgentsLogsView({
                         {log.action}
                       </Badge>
                     </td>
-                    <td className="max-w-[340px] truncate px-4 py-2.5 font-mono text-[11.5px] text-hm-ink-muted">
+                    <td className="max-w-[340px] truncate px-4 py-2.5 font-mono text-[12px] text-hm-ink-muted">
                       {JSON.stringify(log.payload)}
                     </td>
                   </tr>

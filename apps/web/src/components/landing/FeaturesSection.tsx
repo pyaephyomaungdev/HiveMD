@@ -8,7 +8,7 @@ export function FeaturesSection() {
 
   const specs = [
     {
-      name: "Obsidian-grade Markdown vault",
+      name: "Markdown vault",
       mechanism: "Multi-tab editor · split preview · ⌘K",
       detail:
         "YAML properties, callouts, interactive checklists, image paste, and rename-with-wikilink refactoring built directly into the workspace.",
@@ -41,7 +41,7 @@ export function FeaturesSection() {
       name: "One-step IDE connect",
       mechanism: "hivemd connect (.bak backup)",
       detail:
-        "Detects Antigravity, Claude Code, Cursor, and ZCode on your machine and registers HiveMD without touching your other MCP servers.",
+        "Detects Antigravity, Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and ZCode on your machine and registers HiveMD without touching your other MCP servers.",
     },
   ];
 
@@ -68,7 +68,7 @@ export function FeaturesSection() {
       <div className="mx-auto grid max-w-[1160px] gap-12 px-6 py-20 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
         <div className="space-y-6 lg:sticky lg:top-24">
           <SectionHeading
-            title="One Markdown source of truth for notes, tasks, and verification."
+            title="One Markdown source of truth for notes, tasks and verification"
             subtitle="No separate desktop notes app, no ad-hoc prompt files, no manual status sync across IDEs."
           />
 
@@ -80,7 +80,7 @@ export function FeaturesSection() {
                   key={key}
                   type="button"
                   onClick={() => setActiveLink(key)}
-                  className={`rounded-[5px] px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${activeLink === key
+                  className={`rounded-[6px] px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${activeLink === key
                     ? "bg-hm-accent text-hm-surface"
                     : "bg-hm-subtle text-hm-ink-muted hover:text-hm-ink"
                     }`}
@@ -106,13 +106,13 @@ export function FeaturesSection() {
               key={spec.name}
               className="grid gap-2 py-5 sm:grid-cols-[1fr_auto] sm:items-baseline sm:gap-x-6"
             >
-              <dt className="text-[15px] font-semibold tracking-tight text-hm-ink">
+              <dt className="text-[15px] font-medium text-hm-ink">
                 {spec.name}
               </dt>
-              <dd className="font-mono text-[11.5px] text-hm-accent sm:text-right">
+              <dd className="font-mono text-[12px] text-hm-accent sm:text-right">
                 {spec.mechanism}
               </dd>
-              <dd className="text-[13.5px] leading-[1.6] text-hm-ink-muted sm:col-span-2">
+              <dd className="text-[14px] leading-[1.6] text-hm-ink-muted sm:col-span-2">
                 {spec.detail}
               </dd>
             </div>

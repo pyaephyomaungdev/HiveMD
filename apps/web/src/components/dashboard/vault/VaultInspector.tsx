@@ -57,7 +57,7 @@ export function VaultInspector({
                 key={tab.id}
                 type="button"
                 onClick={() => onTabChange(tab.id)}
-                className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                   active
                     ? "bg-hm-surface text-hm-ink"
                     : "text-hm-ink-muted hover:text-hm-ink"
@@ -75,7 +75,7 @@ export function VaultInspector({
             onClick={() => onOpenInGraph(activeNode.slug)}
             aria-label="Open full graph"
             title="Open full graph"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
           >
             <Network className="h-3.5 w-3.5" />
           </button>
@@ -87,7 +87,7 @@ export function VaultInspector({
           {rightPaneTab === "links" && (
             <>
               <div>
-                <h3 className="text-[11.5px] font-semibold uppercase text-hm-ink-muted">
+                <h3 className="text-[12px] font-medium text-hm-ink-muted">
                   Outgoing ({outgoingNodes.length})
                 </h3>
                 {outgoingNodes.length === 0 ? (
@@ -107,7 +107,7 @@ export function VaultInspector({
                         <span className="truncate font-mono text-hm-cobalt-ink">
                           [[{n.slug}]]
                         </span>
-                        <span className="shrink-0 text-[10.5px] text-hm-ink-muted">
+                        <span className="shrink-0 text-[11px] text-hm-ink-muted">
                           {n.nodeType}
                         </span>
                       </button>
@@ -117,7 +117,7 @@ export function VaultInspector({
               </div>
 
               <div>
-                <h3 className="text-[11.5px] font-semibold uppercase text-hm-ink-muted">
+                <h3 className="text-[12px] font-medium text-hm-ink-muted">
                   Backlinks ({backlinkNodes.length})
                 </h3>
                 {backlinkNodes.length === 0 ? (
@@ -136,7 +136,7 @@ export function VaultInspector({
                         <span className="truncate font-mono text-hm-ink">
                           [[{n.slug}]]
                         </span>
-                        <span className="shrink-0 text-[10.5px] text-hm-ink-muted">
+                        <span className="shrink-0 text-[11px] text-hm-ink-muted">
                           {n.nodeType}
                         </span>
                       </button>
@@ -149,7 +149,7 @@ export function VaultInspector({
 
           {rightPaneTab === "outline" && (
             <div>
-              <h3 className="text-[11.5px] font-semibold uppercase text-hm-ink-muted">
+              <h3 className="text-[12px] font-medium text-hm-ink-muted">
                 Document Outline ({headings.length})
               </h3>
               {headings.length === 0 ? (
@@ -164,10 +164,10 @@ export function VaultInspector({
                       type="button"
                       onClick={() => onJumpToHeading(h.id, h.line)}
                       style={{ paddingLeft: `${8 + (h.level - 1) * 10}px` }}
-                      className="flex w-full min-w-0 items-center justify-between gap-2 rounded-[5px] py-1 pr-2 text-left text-[12px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
+                      className="flex w-full min-w-0 items-center justify-between gap-2 rounded-[6px] py-1 pr-2 text-left text-[12px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
                     >
                       <span className="truncate">{h.text}</span>
-                      <span className="shrink-0 font-mono text-[10px]">
+                      <span className="shrink-0 font-mono text-[11px]">
                         L{h.line}
                       </span>
                     </button>

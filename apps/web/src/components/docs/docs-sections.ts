@@ -39,7 +39,7 @@ export const DOC_SECTIONS: DocSectionMeta[] = [
   {
     id: "auto-connect",
     title: "Auto-Connect IDEs",
-    subtitle: "Detect & register Antigravity, Claude Code, Cursor, ZCode",
+    subtitle: "Detect & register all 7 supported coding agents",
     icon: PlugZap,
     keywords:
       "auto detect connect hivemd mcp_config.json claude.json cursor zcode antigravity codex gemini-cli opencode config.toml settings.json opencode.json",
@@ -47,7 +47,7 @@ export const DOC_SECTIONS: DocSectionMeta[] = [
   {
     id: "vault-graph",
     title: "Markdown Vault & Graph",
-    subtitle: "Obsidian-grade notes, [[wikilinks]], properties & assets",
+    subtitle: "Notes, [[wikilinks]], properties & assets",
     icon: BookOpen,
     keywords: "vault markdown obsidian wikilink graph properties shortcuts",
   },
@@ -105,19 +105,14 @@ export const DOCS_IDE_CONFIGS: Array<{
     path: "~/.claude.json · .mcp.json",
   },
   {
-    id: "cursor",
-    name: "Cursor",
-    path: "~/.cursor/mcp.json · .cursor/mcp.json",
-  },
-  {
-    id: "zcode",
-    name: "ZCode",
-    path: "~/.zcode/mcp.json · .zcode/mcp.json",
-  },
-  {
     id: "codex",
     name: "Codex",
     path: "~/.codex/config.toml · .codex/config.toml",
+  },
+  {
+    id: "cursor",
+    name: "Cursor",
+    path: "~/.cursor/mcp.json · .cursor/mcp.json",
   },
   {
     id: "gemini-cli",
@@ -128,6 +123,11 @@ export const DOCS_IDE_CONFIGS: Array<{
     id: "opencode",
     name: "OpenCode",
     path: "~/.config/opencode/opencode.json · opencode.json",
+  },
+  {
+    id: "zcode",
+    name: "ZCode",
+    path: "~/.zcode/mcp.json · .zcode/mcp.json",
   },
 ];
 

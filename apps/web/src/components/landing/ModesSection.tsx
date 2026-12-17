@@ -26,7 +26,7 @@ export function ModesSection({
       className="scroll-mt-16 mx-auto max-w-[1160px] px-6 py-20"
     >
       <SectionHeading
-        title="Start solo. Switch to a team lane only when you need it."
+        title="Start solo, switch to a team lane when you need it"
         subtitle="Team infrastructure stays strictly opt-in. Personal Mode never asks for credentials or cloud bindings."
       />
 
@@ -36,7 +36,7 @@ export function ModesSection({
             <div className="flex items-center justify-between border-b border-hm-border pb-4">
               <div className="flex items-center gap-2.5">
                 <HardDrive className="h-4 w-4 text-hm-accent" />
-                <h3 className="text-[16.5px] font-semibold tracking-tight text-hm-ink">
+                <h3 className="text-[16px] font-medium text-hm-ink">
                   Personal Mode
                 </h3>
               </div>
@@ -46,7 +46,7 @@ export function ModesSection({
               {personal.map((item) => (
                 <li
                   key={item}
-                  className="flex items-start gap-2.5 text-[13.5px] text-hm-ink"
+                  className="flex items-start gap-2.5 text-[14px] text-hm-ink"
                 >
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-hm-accent" />
                   <span>{item}</span>
@@ -64,7 +64,7 @@ export function ModesSection({
             <div className="flex items-center justify-between border-b border-hm-border pb-4">
               <div className="flex items-center gap-2.5">
                 <Users className="h-4 w-4 text-hm-cobalt" />
-                <h3 className="text-[16.5px] font-semibold tracking-tight text-hm-ink">
+                <h3 className="text-[16px] font-medium text-hm-ink">
                   Team Mode
                 </h3>
               </div>
@@ -74,7 +74,7 @@ export function ModesSection({
               {team.map((item) => (
                 <li
                   key={item}
-                  className="flex items-start gap-2.5 text-[13.5px] text-hm-ink"
+                  className="flex items-start gap-2.5 text-[14px] text-hm-ink"
                 >
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-hm-cobalt" />
                   <span>{item}</span>

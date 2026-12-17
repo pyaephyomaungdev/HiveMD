@@ -79,7 +79,7 @@ export function DashboardHeader({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Filter tasks..."
                 aria-label="Filter tasks"
-                className="h-8 w-44 rounded-[6px] border border-hm-border bg-hm-canvas pl-8 pr-2.5 text-[12.5px] text-hm-ink"
+                className="h-8 w-44 rounded-[6px] border border-hm-border bg-hm-canvas pl-8 pr-2.5 text-[13px] text-hm-ink"
               />
             </div>
             <DropdownSelect
@@ -107,7 +107,7 @@ export function DemoBanner() {
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hm-amber-border bg-hm-amber-tint px-5 py-2 text-[12px] text-hm-amber-ink">
       <span>
         <strong>Example Demo:</strong> In-browser preview only. Run{" "}
-        <code className="rounded bg-hm-surface/70 px-1.5 py-0.5 font-mono text-[11.5px] text-hm-ink">
+        <code className="rounded bg-hm-surface/70 px-1.5 py-0.5 font-mono text-[12px] text-hm-ink">
           npx -y hivemd@latest init
         </code>{" "}
         in your project terminal to launch your real local vault.
@@ -121,7 +121,7 @@ export function DemoBanner() {
           setDemoCliCopied(true);
           window.setTimeout(() => setDemoCliCopied(false), 1800);
         }}
-        className="inline-flex shrink-0 items-center gap-1 rounded-[5px] border border-hm-amber-border bg-hm-surface px-2 py-0.5 text-[11px] font-medium text-hm-ink hover:bg-hm-subtle cursor-pointer"
+        className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-hm-amber-border bg-hm-surface px-2 py-0.5 text-[11px] font-medium text-hm-ink hover:bg-hm-subtle cursor-pointer"
       >
         {demoCliCopied ? "Copied CLI" : "Copy CLI"}
       </button>

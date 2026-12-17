@@ -12,12 +12,14 @@ export interface DocsPageProps {
   onOpenDashboard: () => void;
   onNavigateLanding: () => void;
   onOpenLegal?: (page: "privacy" | "terms" | "security") => void;
+  onOpenChangelog?: () => void;
 }
 
 export function DocsPage({
   onOpenDashboard,
   onNavigateLanding,
   onOpenLegal,
+  onOpenChangelog,
 }: DocsPageProps) {
   const [activeId, setActiveId] = useState<DocSectionId>("quickstart");
   const [filter, setFilter] = useState("");
@@ -84,7 +86,7 @@ export function DocsPage({
           <button
             type="button"
             onClick={onNavigateLanding}
-            className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-hm-ink cursor-pointer"
+            className="flex items-center gap-2.5 text-[15px] font-medium text-hm-ink cursor-pointer"
           >
             <BrandMark className="h-6 w-6" />
             <span>HiveMD</span>
@@ -99,6 +101,11 @@ export function DocsPage({
           <Button variant="ghost" size="sm" onClick={onNavigateLanding}>
             Overview
           </Button>
+          {onOpenChangelog && (
+            <Button variant="ghost" size="sm" onClick={onOpenChangelog}>
+              Changelog
+            </Button>
+          )}
           <Button variant="primary" size="sm" onClick={onOpenDashboard}>
             Open Dashboard
             <ArrowRight className="h-3.5 w-3.5" />
@@ -118,7 +125,7 @@ export function DocsPage({
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Search docs..."
-                className="h-8 w-full rounded-[6px] border border-hm-border bg-hm-surface pl-8 pr-3 text-[12.5px] text-hm-ink placeholder:text-hm-ink-muted focus:border-hm-accent focus:outline-none"
+                className="h-8 w-full rounded-[6px] border border-hm-border bg-hm-surface pl-8 pr-3 text-[13px] text-hm-ink placeholder:text-hm-ink-muted focus:border-hm-accent focus:outline-none"
               />
             </div>
           </div>
@@ -170,7 +177,7 @@ export function DocsPage({
                   key={sec.id}
                   type="button"
                   onClick={() => jumpTo(sec.id)}
-                  className={`rounded-full border px-2.5 py-1 text-[11.5px] font-medium cursor-pointer ${
+                  className={`rounded-[6px] border px-2.5 py-1 text-[12px] font-medium cursor-pointer ${
                     activeId === sec.id
                       ? "border-hm-accent bg-hm-accent/10 text-hm-ink"
                       : "border-hm-border bg-hm-surface text-hm-ink-muted"
@@ -184,7 +191,7 @@ export function DocsPage({
             <DocsSectionContent copiedKey={copiedKey} onCopy={handleCopy} />
 
             {onOpenLegal && (
-              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-hm-border pt-6 text-[12.5px] text-hm-ink-muted">
+              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-hm-border pt-6 text-[13px] text-hm-ink-muted">
                 <span>HiveMD Documentation · Open Source (MIT)</span>
                 <div className="flex items-center gap-4">
                   <button

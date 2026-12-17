@@ -119,7 +119,7 @@ export function VaultEditorToolbar({
               title={tool.title}
               disabled={!activePath || editorMode === "preview"}
               onClick={tool.action}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink disabled:opacity-40 cursor-pointer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink disabled:opacity-40 cursor-pointer"
             >
               <Icon className="h-3.5 w-3.5" />
             </button>
@@ -141,7 +141,7 @@ export function VaultEditorToolbar({
               key={mode}
               type="button"
               onClick={() => onEditorModeChange(mode)}
-              className={`rounded-[5px] px-2.5 py-0.5 text-[11.5px] font-medium capitalize transition-colors cursor-pointer ${
+              className={`rounded-[6px] px-2.5 py-0.5 text-[12px] font-medium capitalize transition-colors cursor-pointer ${
                 editorMode === mode
                   ? "bg-hm-surface text-hm-ink"
                   : "text-hm-ink-muted hover:text-hm-ink"

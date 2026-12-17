@@ -65,9 +65,10 @@ pnpm run dev     # open http://hivemd.localhost:4310 (or hivemd open)`}
         badge="One-Command Registration"
       >
         <p>
-          AI coding agents (Antigravity, Claude Code, Cursor, ZCode) do not
-          scan arbitrary running ports for security reasons — they only load
-          MCP servers listed in their config files. HiveMD includes{" "}
+          AI coding agents (Antigravity, Claude Code, Codex, Cursor, Gemini
+          CLI, OpenCode, ZCode) do not scan arbitrary running ports for
+          security reasons — they only load MCP servers listed in their
+          config files. HiveMD includes{" "}
           <code className="font-mono text-hm-ink">hivemd connect</code> (plus
           a 1-click button inside <strong className="text-hm-ink">Dashboard → MCP &amp; Keys</strong>)
           to detect installed IDEs on your machine, back up existing configs (
@@ -84,7 +85,7 @@ pnpm run dev     # open http://hivemd.localhost:4310 (or hivemd open)`}
             >
               <AgentLogoSvg brand={ide.id} className="h-5 w-5 shrink-0" />
               <div className="min-w-0">
-                <div className="text-[12.5px] font-semibold text-hm-ink">
+                <div className="text-[13px] font-semibold text-hm-ink">
                   {ide.name}
                 </div>
                 <div className="truncate font-mono text-[11px] text-hm-ink-muted">
@@ -116,7 +117,7 @@ pnpm run disconnect`}
       <SectionCard
         id="vault-graph"
         title="3. Built-in Markdown Vault & Wikilink Graph"
-        badge="Obsidian-Grade UX"
+        badge="Plain .md on disk"
       >
         <p>
           Every note, cluster hub, task card, and agent log is a plain{" "}
@@ -128,10 +129,10 @@ pnpm run disconnect`}
           callouts (<code className="font-mono text-hm-ink">&gt; [!NOTE]</code>),
           and screenshot paste/upload.
         </p>
-        <div className="grid gap-2 text-[12.5px] sm:grid-cols-2">
+        <div className="grid gap-2 text-[13px] sm:grid-cols-2">
           <div className="rounded-[8px] border border-hm-border bg-hm-canvas p-3">
             <div className="font-semibold text-hm-ink">Keyboard Shortcuts</div>
-            <ul className="mt-1.5 space-y-1 font-mono text-[11.5px]">
+            <ul className="mt-1.5 space-y-1 font-mono text-[12px]">
               <li>⌘K — Quick Switcher</li>
               <li>⌘\ — Collapse / Expand Sidebar</li>
               <li>⌘S — Save Note Now</li>
@@ -246,7 +247,7 @@ docker compose up -d`}
       <SectionCard
         id="security-rbac"
         title="7. Security Hardening & Scoped RBAC"
-        badge="Audited"
+        badge="RBAC · CSRF · rate limits"
       >
         <p>
           Team deployments fail closed if{" "}
@@ -269,7 +270,7 @@ docker compose up -d`}
             </div>
           ))}
         </div>
-        <p className="text-[12.5px]">
+        <p className="text-[13px]">
           Additional protections include SHA-256 hashed tokens,{" "}
           <code className="font-mono text-hm-ink">HttpOnly; SameSite=Strict</code>{" "}
           session cookies with CSRF origin checks, MCP HTTP DNS-rebinding{" "}

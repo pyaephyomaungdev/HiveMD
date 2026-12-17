@@ -5,11 +5,11 @@ export type LegalKind = "privacy" | "terms" | "security";
 export const AGENTS: Array<{ id: AgentBrandId; label: string }> = [
   { id: "antigravity", label: "Antigravity" },
   { id: "claude-code", label: "Claude Code" },
-  { id: "cursor", label: "Cursor" },
-  { id: "zcode", label: "ZCode" },
   { id: "codex", label: "Codex" },
+  { id: "cursor", label: "Cursor" },
   { id: "gemini-cli", label: "Gemini CLI" },
   { id: "opencode", label: "OpenCode" },
+  { id: "zcode", label: "ZCode" },
 ];
 
 export function SectionHeading({
@@ -21,7 +21,7 @@ export function SectionHeading({
 }) {
   return (
     <div className="max-w-[58ch]">
-      <h2 className="text-balance text-[28px] font-bold leading-[1.14] tracking-[-0.025em] text-hm-ink">
+      <h2 className="text-balance text-[28px] font-medium leading-[1.2] tracking-[-0.01em] text-hm-ink">
         {title}
       </h2>
       {subtitle && (
@@ -33,4 +33,4 @@ export function SectionHeading({
   );
 }
 
-/** Install command pill + "Works with" logo row shown under the hero CTA. */
+/** Copyable install command, the hero's secondary action. */

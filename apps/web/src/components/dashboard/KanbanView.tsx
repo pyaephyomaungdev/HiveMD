@@ -165,7 +165,7 @@ export function KanbanView({
               className="flex h-full min-h-[280px] w-[276px] shrink-0 flex-col rounded-[10px] border border-hm-border bg-hm-subtle/70 p-2.5"
             >
               <header className="mb-2.5 flex items-center justify-between px-1">
-                <span className="truncate text-[12px] font-semibold tracking-wide text-hm-ink-muted uppercase">
+                <span className="truncate text-[12px] font-medium text-hm-ink-muted">
                   {col.label}
                 </span>
                 <span className="shrink-0 rounded border border-hm-border bg-hm-surface px-1.5 py-0.5 font-mono text-[11px] font-medium text-hm-ink-muted tabular-nums">
@@ -221,7 +221,7 @@ export function KanbanView({
                                 e.stopPropagation();
                                 onSelectTask(task);
                               }}
-                              className="min-w-0 truncate font-mono text-[11.5px] font-semibold text-hm-ink hover:text-hm-accent cursor-pointer"
+                              className="min-w-0 truncate font-mono text-[12px] font-semibold text-hm-ink hover:text-hm-accent cursor-pointer"
                             >
                               {task.id}
                             </button>
@@ -240,7 +240,7 @@ export function KanbanView({
                                     buildMenuItems(task)
                                   );
                                 }}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink cursor-pointer"
                               >
                                 <MoreHorizontal className="h-3.5 w-3.5" />
                               </button>
@@ -257,7 +257,7 @@ export function KanbanView({
                           <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5">
                             {task.clusterSlug && (
                               <span
-                                className="max-w-full truncate rounded bg-hm-cobalt-tint px-1.5 py-0.5 font-mono text-[10.5px] text-hm-cobalt-ink"
+                                className="max-w-full truncate rounded bg-hm-cobalt-tint px-1.5 py-0.5 font-mono text-[11px] text-hm-cobalt-ink"
                                 title={`[[${task.clusterSlug}]]`}
                               >
                                 [[{task.clusterSlug}]]
@@ -278,7 +278,7 @@ export function KanbanView({
                           </div>
 
                           {task.assignee && (
-                            <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2 border-t border-hm-border pt-2 text-[11.5px] text-hm-ink-muted">
+                            <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2 border-t border-hm-border pt-2 text-[12px] text-hm-ink-muted">
                               <span
                                 className="inline-flex min-w-0 flex-1 items-center gap-1.5 font-medium text-hm-ink"
                                 title={task.assignee}

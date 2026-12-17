@@ -131,7 +131,7 @@ export function VaultEditorSurface({
                   aria-label="Wikilink suggestions"
                   className="hm-menu-surface absolute bottom-4 left-12 z-20 w-72 overflow-hidden rounded-[8px] border border-hm-border bg-hm-surface shadow-[0_12px_28px_-12px_rgba(23,22,20,0.22)]"
                 >
-                  <div className="border-b border-hm-border bg-hm-subtle/60 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-hm-ink-muted">
+                  <div className="border-b border-hm-border bg-hm-subtle/60 px-2.5 py-1 text-[11px] font-medium text-hm-ink-muted">
                     Link Note (↑↓ · Enter)
                   </div>
                   <ScrollArea viewportClassName="max-h-48">
@@ -144,7 +144,7 @@ export function VaultEditorSurface({
                             e.preventDefault();
                             onApplyWikiSuggestion(node.slug);
                           }}
-                          className={`flex w-full items-center justify-between gap-2 rounded-[5px] px-2 py-1.5 text-left text-[12px] cursor-pointer ${
+                          className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12px] cursor-pointer ${
                             idx === wikiSuggest.activeIdx
                               ? "bg-hm-accent-tint text-hm-accent"
                               : "text-hm-ink hover:bg-hm-subtle"

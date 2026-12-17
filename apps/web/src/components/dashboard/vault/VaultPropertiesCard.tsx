@@ -20,7 +20,7 @@ export function VaultPropertiesCard({
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-center justify-between bg-hm-subtle/50 px-3.5 py-2 text-[11.5px] font-semibold uppercase tracking-wide text-hm-ink-muted hover:text-hm-ink cursor-pointer"
+        className="flex w-full items-center justify-between bg-hm-subtle/50 px-3.5 py-2 text-[12px] font-medium text-hm-ink-muted hover:text-hm-ink cursor-pointer"
       >
         <span>Properties ({properties.length})</span>
         {propertiesOpen ? (
@@ -36,7 +36,7 @@ export function VaultPropertiesCard({
               key={prop.key}
               className="grid grid-cols-[120px_1fr] items-start gap-2 py-1.5"
             >
-              <dt className="truncate font-mono text-[11.5px] text-hm-ink-muted">
+              <dt className="truncate font-mono text-[12px] text-hm-ink-muted">
                 {prop.key}
               </dt>
               <dd className="min-w-0 flex flex-wrap gap-1.5">
@@ -82,7 +82,7 @@ export function VaultPropertiesCard({
                     );
                   })()
                 ) : (
-                  <span className="font-mono text-[11.5px] text-hm-ink break-words">
+                  <span className="font-mono text-[12px] text-hm-ink break-words">
                     {prop.value}
                   </span>
                 )}

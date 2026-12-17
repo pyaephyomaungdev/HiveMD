@@ -42,7 +42,7 @@ export function TrustSection({
       <div className="mx-auto max-w-[1160px] px-6">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <SectionHeading
-            title="Your notes never leave your machine unless you say so."
+            title="Your notes stay on your machine unless you say so"
             subtitle="Every trust boundary is enforced in code and covered by automated security regression tests."
           />
           {onOpenLegal && (
@@ -78,10 +78,10 @@ export function TrustSection({
               key={row.boundary}
               className="grid gap-2 py-4 sm:grid-cols-[200px_1fr] sm:items-baseline sm:gap-8"
             >
-              <dt className="font-mono text-[12.5px] font-semibold text-hm-ink">
+              <dt className="font-mono text-[13px] font-semibold text-hm-ink">
                 {row.boundary}
               </dt>
-              <dd className="text-[13.5px] leading-[1.6] text-hm-ink-muted">
+              <dd className="text-[14px] leading-[1.6] text-hm-ink-muted">
                 {row.control}
               </dd>
             </div>

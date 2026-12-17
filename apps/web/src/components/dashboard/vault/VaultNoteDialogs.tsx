@@ -45,14 +45,14 @@ export function RenameNoteDialog({
       }
     >
       <div className="space-y-4">
-        <p className="text-[12.5px] text-hm-ink-muted">
+        <p className="text-[13px] text-hm-ink-muted">
           Renaming automatically updates matching{" "}
           <span className="font-mono text-hm-cobalt">[[wikilinks]]</span>{" "}
           across the vault.
         </p>
         <div className="grid grid-cols-[0.45fr_0.55fr] gap-3">
           <div>
-            <span className="block text-[12.5px] font-medium text-hm-ink">
+            <span className="block text-[13px] font-medium text-hm-ink">
               Folder
             </span>
             <DropdownSelect
@@ -67,7 +67,7 @@ export function RenameNoteDialog({
           <div>
             <label
               htmlFor="hm-rename-note-name"
-              className="block text-[12.5px] font-medium text-hm-ink"
+              className="block text-[13px] font-medium text-hm-ink"
             >
               New Filename
             </label>
@@ -77,7 +77,7 @@ export function RenameNoteDialog({
               autoFocus
               value={name}
               onChange={(e) => onNameChange(e.target.value)}
-              className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[12.5px] text-hm-ink"
+              className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[13px] text-hm-ink"
             />
           </div>
         </div>
@@ -126,7 +126,7 @@ export function NewNoteDialog({
     >
       <div className="grid grid-cols-[0.45fr_0.55fr] gap-3">
         <div>
-          <span className="block text-[12.5px] font-medium text-hm-ink">
+          <span className="block text-[13px] font-medium text-hm-ink">
             Folder
           </span>
           <DropdownSelect
@@ -141,7 +141,7 @@ export function NewNoteDialog({
         <div>
           <label
             htmlFor="hm-new-note-name"
-            className="block text-[12.5px] font-medium text-hm-ink"
+            className="block text-[13px] font-medium text-hm-ink"
           >
             Filename
           </label>
@@ -152,7 +152,7 @@ export function NewNoteDialog({
             value={name}
             onChange={(e) => onNameChange(e.target.value)}
             placeholder="api-rate-limit.md"
-            className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[12.5px] text-hm-ink"
+            className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[13px] text-hm-ink"
           />
         </div>
       </div>
@@ -195,7 +195,7 @@ export function NewFolderDialog({
       <div>
         <label
           htmlFor="hm-new-folder-name"
-          className="block text-[12.5px] font-medium text-hm-ink"
+          className="block text-[13px] font-medium text-hm-ink"
         >
           Folder Path
         </label>
@@ -206,7 +206,7 @@ export function NewFolderDialog({
           value={name}
           onChange={(e) => onNameChange(e.target.value)}
           placeholder="architecture/rfc"
-          className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[12.5px] text-hm-ink"
+          className="mt-1 h-9 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 font-mono text-[13px] text-hm-ink"
         />
       </div>
     </NativeDialog>

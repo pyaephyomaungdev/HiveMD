@@ -39,7 +39,7 @@ export function VaultEditorTabs({
         onClick={onToggleLeftPane}
         aria-label={leftPaneOpen ? "Hide file explorer" : "Show file explorer"}
         title={leftPaneOpen ? "Hide file explorer" : "Show file explorer"}
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
       >
         <PanelLeft className="h-3.5 w-3.5" />
       </button>
@@ -58,7 +58,7 @@ export function VaultEditorTabs({
             return (
               <div
                 key={tabPath}
-                className={`group flex h-7 max-w-[180px] shrink-0 items-center gap-1.5 rounded-[5px] border px-2 text-[11.5px] transition-colors ${
+                className={`group flex h-7 max-w-[180px] shrink-0 items-center gap-1.5 rounded-[6px] border px-2 text-[12px] transition-colors ${
                   isTabActive
                     ? "border-hm-border bg-hm-surface font-medium text-hm-ink"
                     : "border-transparent text-hm-ink-muted hover:bg-hm-surface/70 hover:text-hm-ink"
@@ -93,7 +93,7 @@ export function VaultEditorTabs({
             onClick={onNewNote}
             aria-label="New tab note"
             title="Create new note"
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
           >
             <FilePlus2 className="h-3.5 w-3.5" />
           </button>
@@ -105,7 +105,7 @@ export function VaultEditorTabs({
         onClick={onOpenQuickSwitcher}
         aria-label="Quick Switcher"
         title="Quick Switcher (⌘K)"
-        className="hidden h-6 shrink-0 items-center gap-1 rounded-[5px] border border-hm-border bg-hm-surface px-2 font-mono text-[11px] text-hm-ink-muted hover:text-hm-ink sm:inline-flex cursor-pointer"
+        className="hidden h-6 shrink-0 items-center gap-1 rounded-[6px] border border-hm-border bg-hm-surface px-2 font-mono text-[11px] text-hm-ink-muted hover:text-hm-ink sm:inline-flex cursor-pointer"
       >
         <Command className="h-3 w-3" />
         <span>K</span>
@@ -115,7 +115,7 @@ export function VaultEditorTabs({
         onClick={onToggleRightPane}
         aria-label={rightPaneOpen ? "Hide inspector pane" : "Show inspector pane"}
         title={rightPaneOpen ? "Hide inspector pane" : "Show inspector pane"}
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
       >
         <PanelRight className="h-3.5 w-3.5" />
       </button>

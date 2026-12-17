@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 function FaqItem({ q, children }: { q: string; children: ReactNode }) {
   return (
     <details className="hm-faq-details rounded-[8px] border border-hm-border bg-hm-surface open:border-hm-border-strong">
-      <summary className="flex cursor-pointer items-center gap-2.5 px-4 py-3.5 text-[14.5px] font-medium text-hm-ink">
+      <summary className="flex cursor-pointer items-center gap-2.5 px-4 py-3.5 text-[15px] font-medium text-hm-ink">
         <ChevronDown className="hm-faq-chevron h-4 w-4 shrink-0 text-hm-ink-muted" />
         <span>{q}</span>
       </summary>
-      <div className="pl-10 pr-5 pb-4 text-[13.5px] leading-[1.65] text-hm-ink-muted">
+      <div className="pl-10 pr-5 pb-4 text-[14px] leading-[1.65] text-hm-ink-muted">
         {children}
       </div>
     </details>
@@ -26,9 +26,9 @@ export function FaqSection() {
         <div className="max-w-[44ch]">
           <h2
             id="faq-heading"
-            className="text-balance text-[28px] font-bold leading-[1.14] tracking-[-0.025em] text-hm-ink"
+            className="text-balance text-[28px] font-medium leading-[1.2] tracking-[-0.01em] text-hm-ink"
           >
-            Questions people ask first.
+            Questions people ask first
           </h2>
           <p className="mt-3 text-[15px] leading-[1.6] text-hm-ink-muted">
             Still stuck? The docs cover setup, MCP tools, and team deployment in
@@ -38,8 +38,8 @@ export function FaqSection() {
         <div className="space-y-2.5">
           <FaqItem q="Do my IDE agents find HiveMD automatically?">
             Not on their own — IDEs only load MCP servers listed in their config
-            files. HiveMD detects Antigravity, Claude Code, Cursor, and ZCode,
-            then registers itself with{" "}
+            files. HiveMD detects Antigravity, Claude Code, Codex, Cursor,
+            Gemini CLI, OpenCode, and ZCode, then registers itself with{" "}
             <code className="font-mono text-hm-ink">pnpm run connect</code> or
             the setup wizard. Existing servers are kept and a{" "}
             <code className="font-mono text-hm-ink">.bak</code> is saved first.

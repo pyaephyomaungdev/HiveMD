@@ -3,9 +3,11 @@
 export { FaqSection } from "./FaqSection";
 export { FeaturesSection } from "./FeaturesSection";
 export { FinalCta } from "./FinalCta";
-export { HeroExtras } from "./HeroExtras";
+export { HeroBoardPreview } from "./HeroBoardPreview";
 export { HowItWorksSection } from "./HowItWorksSection";
+export { InstallCommand } from "./HeroExtras";
 export { LandingFooter } from "./LandingFooter";
 export { ModesSection } from "./ModesSection";
 export { TrustSection } from "./TrustSection";
+export { WorksWithRow } from "./HeroExtras";
 export type { LegalKind } from "./landing-shared";

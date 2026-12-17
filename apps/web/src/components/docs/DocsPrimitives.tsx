@@ -1,6 +1,5 @@
 import { Check, Copy } from "lucide-react";
 import type { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
 
 export function CodeSnippet({
   label,
@@ -23,7 +22,7 @@ export function CodeSnippet({
         <button
           type="button"
           onClick={() => onCopy(label, code)}
-          className="inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 text-[11px] font-medium text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-medium text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
         >
           {isCopied ? (
             <Check className="h-3 w-3 text-hm-accent" />
@@ -57,16 +56,14 @@ export function SectionCard({
       className="scroll-mt-6 rounded-[12px] border border-hm-border bg-hm-surface p-6 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hm-border pb-3">
-        <h2 className="text-[18px] font-semibold tracking-tight text-hm-ink">
+        <h2 className="text-[18px] font-medium text-hm-ink">
           {title}
         </h2>
         {badge && (
-          <Badge tone="accent" className="font-mono text-[11px]">
-            {badge}
-          </Badge>
+          <span className="font-mono text-[12px] text-hm-ink-muted">{badge}</span>
         )}
       </div>
-      <div className="space-y-4 text-[13.5px] leading-relaxed text-hm-ink-muted">
+      <div className="space-y-4 text-[14px] leading-relaxed text-hm-ink-muted">
         {children}
       </div>
     </section>

@@ -110,7 +110,7 @@ export function VaultFilePane({
               }}
               onDrop={(e) => onDropOnFolder(e, entry.relPath)}
               style={{ paddingLeft: `${8 + depth * 12}px` }}
-              className={`flex w-full min-w-0 items-center gap-1.5 rounded-[6px] py-1.5 pr-2 text-left text-[12.5px] font-medium text-hm-ink transition-colors cursor-pointer ${
+              className={`flex w-full min-w-0 items-center gap-1.5 rounded-[6px] py-1.5 pr-2 text-left text-[13px] font-medium text-hm-ink transition-colors cursor-pointer ${
                 isDragOver
                   ? "bg-hm-cobalt-tint ring-1 ring-inset ring-hm-cobalt"
                   : "hover:bg-hm-subtle"
@@ -153,7 +153,7 @@ export function VaultFilePane({
           }}
           onContextMenu={(e) => onFileContextMenu(e, entry)}
           style={{ paddingLeft: `${22 + depth * 12}px` }}
-          className={`group flex min-w-0 items-center justify-between gap-1 rounded-[6px] py-1 pr-1 text-[12.5px] transition-colors ${
+          className={`group flex min-w-0 items-center justify-between gap-1 rounded-[6px] py-1 pr-1 text-[13px] transition-colors ${
             isActive
               ? "bg-hm-accent-tint text-hm-accent font-medium"
               : "text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink"
@@ -182,7 +182,7 @@ export function VaultFilePane({
               e.stopPropagation();
               onFileActionsMenu(e.currentTarget, entry);
             }}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
           >
             <MoreHorizontal className="h-3.5 w-3.5" />
           </button>
@@ -210,7 +210,7 @@ export function VaultFilePane({
                 key={tab.id}
                 type="button"
                 onClick={() => onTabChange(tab.id)}
-                className={`rounded-[5px] px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`rounded-[6px] px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                   leftPaneTab === tab.id
                     ? "bg-hm-surface text-hm-ink"
                     : "text-hm-ink-muted hover:text-hm-ink"
@@ -298,10 +298,10 @@ export function VaultFilePane({
                     onClick={() => onSelectPath(res.relPath)}
                     className="flex w-full items-center justify-between gap-1 text-left cursor-pointer"
                   >
-                    <span className="truncate font-mono text-[11.5px] font-semibold text-hm-ink hover:text-hm-accent">
+                    <span className="truncate font-mono text-[12px] font-semibold text-hm-ink hover:text-hm-accent">
                       {res.relPath}
                     </span>
-                    <span className="shrink-0 font-mono text-[10px] text-hm-ink-muted">
+                    <span className="shrink-0 font-mono text-[11px] text-hm-ink-muted">
                       {res.matches.length}
                     </span>
                   </button>
@@ -312,7 +312,7 @@ export function VaultFilePane({
                           key={`${res.relPath}-${m.line}-${idx}`}
                           type="button"
                           onClick={() => onOpenSearchMatch(res.relPath, m.line)}
-                          className="block w-full truncate rounded px-1.5 py-0.5 text-left font-mono text-[10.5px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
+                          className="block w-full truncate rounded px-1.5 py-0.5 text-left font-mono text-[11px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
                         >
                           <span className="text-hm-accent">L{m.line}:</span>{" "}
                           {m.text}

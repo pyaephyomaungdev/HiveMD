@@ -7,11 +7,13 @@ import {
   FaqSection,
   FeaturesSection,
   FinalCta,
-  HeroExtras,
+  HeroBoardPreview,
   HowItWorksSection,
+  InstallCommand,
   LandingFooter,
   ModesSection,
   TrustSection,
+  WorksWithRow,
   type LegalKind,
 } from "@/components/landing/LandingSections";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -21,6 +23,7 @@ export interface LandingPageProps {
   onOpenDashboard: () => void;
   onOpenDocs?: () => void;
   onOpenLegal?: (page: LegalKind) => void;
+  onOpenChangelog?: () => void;
 }
 
 type EngineTab = "subgraph" | "autotier" | "evidence";
@@ -74,6 +77,7 @@ export function LandingPage({
   onOpenDashboard,
   onOpenDocs,
   onOpenLegal,
+  onOpenChangelog,
 }: LandingPageProps) {
   const [activeTab, setActiveTab] = useState<EngineTab>("subgraph");
 
@@ -84,11 +88,11 @@ export function LandingPage({
       {/* Header */}
       <header className="fixed top-0 inset-x-0 z-50 h-16 border-b border-hm-border bg-hm-surface">
         <div className="mx-auto flex h-full max-w-[1160px] items-center justify-between px-6">
-          <a href="/" className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-hm-ink">
+          <a href="/" className="flex items-center gap-2.5 text-[15px] font-medium text-hm-ink">
             <BrandMark className="h-6 w-6" />
             <span>HiveMD</span>
           </a>
-          <nav className="hidden items-center gap-7 text-[13.5px] font-medium text-hm-ink-muted md:flex">
+          <nav className="hidden items-center gap-7 text-[14px] font-medium text-hm-ink-muted md:flex">
             <a href="#features" className="hover:text-hm-ink">
               Features
             </a>
@@ -126,48 +130,32 @@ export function LandingPage({
         </div>
       </header>
 
-      {/* Screen 1: Centered Hero */}
-      <section className="relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--hm-accent) 8%, transparent), transparent 58%), radial-gradient(color-mix(in srgb, var(--hm-ink) 10%, transparent) 1px, transparent 1px)",
-            backgroundSize: "100% 100%, 24px 24px",
-            maskImage:
-              "radial-gradient(ellipse 78% 72% at 50% 42%, #000 45%, transparent 100%)",
-            WebkitMaskImage:
-              "radial-gradient(ellipse 78% 72% at 50% 42%, #000 45%, transparent 100%)",
-          }}
-        />
-        <div className="relative mx-auto flex min-h-[calc(100dvh-4rem)] max-w-[840px] flex-col items-center justify-center px-6 py-16 text-center">
-          <div className="hm-hero-enter w-full space-y-7">
-            <h1 className="text-balance text-[clamp(2.5rem,4.9vw,3.85rem)] font-bold leading-[1.05] tracking-[-0.035em] text-hm-ink">
-              Built-in Markdown vault for every coding agent.
+      {/* Screen 1: split hero, copy left and the board with evidence right */}
+      <section className="flex min-h-[calc(100dvh-4rem)] flex-col">
+        <div className="mx-auto grid w-full max-w-[1160px] flex-1 items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:gap-14">
+          <div className="hm-hero-enter">
+            <h1 className="text-balance text-[clamp(2.5rem,4.2vw,3.5rem)] font-medium leading-[1.06] tracking-[-0.03em] text-hm-ink">
+              Built-in Markdown vault for every coding agent
             </h1>
-            <p className="mx-auto max-w-[58ch] text-[16.5px] leading-[1.65] text-hm-ink-muted">
-              HiveMD gives Antigravity, Claude Code, Cursor, ZCode, Codex,
-              Gemini CLI, and OpenCode a self-contained local Markdown vault
-              with split editor/preview, backlinks, atomic task locks, and
-              verified completion gates.
+            <p className="mt-6 max-w-[36rem] text-[18px] leading-[1.6] text-hm-ink-muted">
+              One local vault where your agents claim tasks with atomic locks,
+              read only the notes linked to their task, and finish with a
+              verified commit and passing tests.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <Button variant="primary" size="md" onClick={onOpenDashboard}>
+            <div className="mt-10 flex flex-wrap items-center gap-3">
+              <Button variant="primary" size="lg" onClick={onOpenDashboard}>
                 {import.meta.env.VITE_DEMO_SITE === "true"
                   ? "Try Live Example"
                   : "Open Dashboard"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
-              <a
-                href="#architecture"
-                className="inline-flex h-9 items-center rounded-[6px] border border-hm-border bg-hm-surface px-4 text-[13px] font-medium text-hm-ink transition-colors hover:border-hm-border-strong hover:bg-hm-subtle active:translate-y-px"
-              >
-                View Architecture
-              </a>
+              <InstallCommand />
             </div>
-            <HeroExtras centered />
           </div>
+          <HeroBoardPreview />
+        </div>
+        <div className="border-t border-hm-border px-6 py-6">
+          <WorksWithRow />
         </div>
       </section>
 
@@ -177,8 +165,8 @@ export function LandingPage({
       <section id="architecture" className="scroll-mt-16 border-y border-hm-border bg-hm-surface py-20">
         <div className="mx-auto max-w-[1160px] px-6">
           <div className="max-w-[58ch]">
-            <h2 className="text-[28px] font-bold tracking-[-0.02em] text-hm-ink">
-              Seven coding agents, one Markdown source of truth.
+            <h2 className="text-[28px] font-medium leading-[1.2] tracking-[-0.01em] text-hm-ink">
+              Seven coding agents, one Markdown source of truth
             </h2>
             <p className="mt-2.5 text-[15px] leading-[1.6] text-hm-ink-muted">
               Every agent connects over MCP with its own identity. HiveMD
@@ -199,11 +187,11 @@ export function LandingPage({
                 [
                   { y: 16, brand: "antigravity", label: "Antigravity" },
                   { y: 62, brand: "claude-code", label: "Claude Code" },
-                  { y: 108, brand: "cursor", label: "Cursor" },
-                  { y: 154, brand: "zcode", label: "ZCode" },
-                  { y: 200, brand: "codex", label: "Codex" },
-                  { y: 246, brand: "gemini-cli", label: "Gemini CLI" },
-                  { y: 292, brand: "opencode", label: "OpenCode" },
+                  { y: 108, brand: "codex", label: "Codex" },
+                  { y: 154, brand: "cursor", label: "Cursor" },
+                  { y: 200, brand: "gemini-cli", label: "Gemini CLI" },
+                  { y: 246, brand: "opencode", label: "OpenCode" },
+                  { y: 292, brand: "zcode", label: "ZCode" },
                 ] satisfies Array<{
                   y: number;
                   brand: AgentBrandId;
@@ -260,7 +248,7 @@ export function LandingPage({
                 textAnchor="middle"
                 fill="var(--hm-ink)"
                 fontSize="14"
-                fontWeight="700"
+                fontWeight="600"
                 fontFamily="Plus Jakarta Sans, sans-serif"
               >
                 HiveMD MCP
@@ -353,7 +341,7 @@ export function LandingPage({
                     x="712"
                     y={out.y + 41}
                     fill="var(--hm-ink-muted)"
-                    fontSize="10.5"
+                    fontSize="11"
                     fontFamily="JetBrains Mono, monospace"
                   >
                     {out.sub}
@@ -395,7 +383,7 @@ export function LandingPage({
                 orientation="horizontal"
                 className="mt-4 rounded-[8px] border border-hm-border bg-hm-canvas"
               >
-                <pre className="p-4 font-mono text-[12.5px] leading-[1.6] text-hm-ink">
+                <pre className="p-4 font-mono text-[13px] leading-[1.6] text-hm-ink">
                   <code>{currentEngine.code}</code>
                 </pre>
               </ScrollArea>
@@ -403,8 +391,8 @@ export function LandingPage({
           </div>
 
           <div className="space-y-5 pt-2">
-            <h2 className="text-[28px] font-bold tracking-[-0.02em] text-hm-ink">
-              Built for deterministic handoffs, not prompt chaos.
+            <h2 className="text-[28px] font-medium leading-[1.2] tracking-[-0.01em] text-hm-ink">
+              Deterministic handoffs between agents
             </h2>
             <p className="text-[15px] leading-[1.65] text-hm-ink-muted">
               Every task claim takes an atomic lock with a 30-minute lease. If an
@@ -425,7 +413,11 @@ export function LandingPage({
       <TrustSection onOpenLegal={onOpenLegal} />
       <FaqSection />
       <FinalCta onOpenDashboard={onOpenDashboard} onOpenDocs={onOpenDocs} />
-      <LandingFooter onOpenDocs={onOpenDocs} onOpenLegal={onOpenLegal} />
+      <LandingFooter
+        onOpenDocs={onOpenDocs}
+        onOpenLegal={onOpenLegal}
+        onOpenChangelog={onOpenChangelog}
+      />
     </div>
   );
 }

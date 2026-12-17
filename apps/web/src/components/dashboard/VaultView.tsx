@@ -407,7 +407,7 @@ export function VaultView({
             }
           />
 
-          {/* Obsidian-Grade Editor Status Bar */}
+          {/* Editor status bar */}
           <VaultStatusBar
             backlinkCount={backlinkNodes.length}
             outgoingCount={outgoingNodes.length}
