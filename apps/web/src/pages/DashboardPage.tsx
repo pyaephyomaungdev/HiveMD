@@ -1,21 +1,3 @@
-import {
-  Activity,
-  ArrowLeft,
-  ArrowUpCircle,
-  BookOpen,
-  Check,
-  Cpu,
-  FolderGit2,
-  Kanban,
-  KeyRound,
-  Menu,
-  Network,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  RefreshCw,
-  Search,
-} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AgentsLogsView } from "@/components/dashboard/AgentsLogsView";
 import { CompleteTaskDialog } from "@/components/dashboard/CompleteTaskDialog";
@@ -27,28 +9,21 @@ import { TaskDrawer } from "@/components/dashboard/TaskDrawer";
 import { TeamTokensDialog } from "@/components/dashboard/TeamTokensDialog";
 import { VaultView } from "@/components/dashboard/VaultView";
 import { WorkspaceSignInDialog } from "@/components/dashboard/WorkspaceSignInDialog";
-import { Badge } from "@/components/ui/badge";
-import { BrandMark } from "@/components/ui/brand-mark";
-import { Button } from "@/components/ui/button";
 import {
-  DropdownSelect,
-  type DropdownOption,
-} from "@/components/ui/dropdown-menu";
+  DashboardHeader,
+  DemoBanner,
+} from "@/components/dashboard/shell/DashboardHeader";
+import { DashboardSidebar } from "@/components/dashboard/shell/DashboardSidebar";
+import {
+  DASHBOARD_HEADING_ID,
+  type DashboardTab,
+} from "@/components/dashboard/shell/dashboard-tabs";
+import { useSelfUpdate } from "@/components/dashboard/shell/useSelfUpdate";
+import type { DropdownOption } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import type { TaskItem } from "@/data/types";
 import { useHivemark } from "@/data/use-hivemark";
 import { runViewTransition } from "@/lib/view-transition";
-
-type DashboardTab = "board" | "vault" | "graph" | "agents" | "models";
-
-const TAB_LABELS: Record<DashboardTab, string> = {
-  board: "Task Board",
-  vault: "Markdown Vault",
-  graph: "Wikilink Graph",
-  agents: "Agents & Audit Logs",
-  models: "Model Auto-Tiering",
-};
 
 export interface DashboardPageProps {
   onNavigateLanding: () => void;
@@ -74,13 +49,10 @@ export function DashboardPage({
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [selectedVaultPath, setSelectedVaultPath] = useState<string | null>(null);
   const [selectedGraphSlug, setSelectedGraphSlug] = useState<string | null>(null);
-  const [demoCliCopied, setDemoCliCopied] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [completeTarget, setCompleteTarget] = useState<TaskItem | null>(null);
   const [tokensOpen, setTokensOpen] = useState(false);
-  const [updateState, setUpdateState] = useState<
-    "idle" | "updating" | "restarting" | "copied"
-  >("idle");
+  const { updateState, handleSelfUpdate } = useSelfUpdate(store);
 
   const resolveDashboardClaimModel = (task: TaskItem): string => {
     if (task.preferredModel?.trim()) return task.preferredModel.trim();
@@ -88,57 +60,6 @@ export function DashboardPage({
       .filter((m) => m.tier === task.complexity)
       .sort((a, b) => a.inputPricePerM - b.inputPricePerM);
     return tierMatches[0]?.modelId ?? "google/gemini-2.5-flash";
-  };
-
-  const handleSelfUpdate = async () => {
-    if (updateState === "updating" || updateState === "restarting") return;
-    setUpdateState("updating");
-    try {
-      const res = await fetch("/api/system/update", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          updated?: boolean;
-          restarting?: boolean;
-        };
-        if (data.restarting) {
-          setUpdateState("restarting");
-          const deadline = Date.now() + 15_000;
-          const poll = async () => {
-            while (Date.now() < deadline) {
-              await new Promise((r) => window.setTimeout(r, 800));
-              try {
-                const h = await fetch("/api/health", {
-                  credentials: "same-origin",
-                });
-                if (h.ok) {
-                  window.location.reload();
-                  return;
-                }
-              } catch {
-                // Server is still restarting
-              }
-            }
-            setUpdateState("idle");
-          };
-          void poll();
-          return;
-        }
-        await store.refresh();
-        setUpdateState("idle");
-        return;
-      }
-    } catch {
-      // Fall back to copying the CLI update command
-    }
-
-    const cmd =
-      store.updateInfo?.updateCommand ?? "npm install -g hivemd@latest";
-    void navigator.clipboard?.writeText(cmd).catch(() => undefined);
-    setUpdateState("copied");
-    window.setTimeout(() => setUpdateState("idle"), 2000);
   };
 
   useEffect(() => {
@@ -256,14 +177,14 @@ export function DashboardPage({
     runViewTransition(() => {
       setActiveTab(tab);
       setMobileNavOpen(false);
-    }, "dashboard-view-heading");
+    }, DASHBOARD_HEADING_ID);
   };
 
   const handleNavigateToGraphNode = (slug: string) => {
     runViewTransition(() => {
       setSelectedGraphSlug(slug.toLowerCase());
       setActiveTab("graph");
-    }, "dashboard-view-heading");
+    }, DASHBOARD_HEADING_ID);
   };
 
   const handleOpenInVault = (relPathOrSlug: string) => {
@@ -277,7 +198,7 @@ export function DashboardPage({
     runViewTransition(() => {
       setSelectedVaultPath(targetPath);
       setActiveTab("vault");
-    }, "dashboard-view-heading");
+    }, DASHBOARD_HEADING_ID);
   };
 
   return (
@@ -291,345 +212,42 @@ export function DashboardPage({
       )}
 
       {/* Left Sidebar (Independent Scroll & Collapsible) */}
-      <aside
-        aria-label="Workspace sidebar"
-        className={`${
-          mobileNavOpen ? "fixed inset-y-0 left-0 z-30 flex w-[232px]" : "hidden"
-        } h-full shrink-0 flex-col overflow-hidden border-r border-hm-border bg-hm-subtle transition-[width] duration-150 lg:static lg:flex ${
-          sidebarCollapsed ? "lg:w-[60px]" : "lg:w-[232px]"
-        }`}
-      >
-        <div
-          className={`flex h-14 shrink-0 items-center border-b border-hm-border ${
-            sidebarCollapsed ? "justify-center px-2" : "justify-between px-4"
-          }`}
-        >
-          <button
-            type="button"
-            onClick={onNavigateLanding}
-            title="HiveMD Overview"
-            aria-label="HiveMD Overview"
-            className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold text-hm-ink cursor-pointer"
-          >
-            <BrandMark className="h-5 w-5 shrink-0" />
-            {!sidebarCollapsed && <span className="truncate">HiveMD</span>}
-          </button>
-          {!sidebarCollapsed && (
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed(true)}
-              aria-label="Collapse sidebar"
-              title="Collapse sidebar (⌘\)"
-              className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink lg:inline-flex cursor-pointer"
-            >
-              <PanelLeftClose className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-
-        <ScrollArea
-          className="flex-1 min-h-0"
-          viewportClassName={sidebarCollapsed ? "p-2" : "p-3"}
-        >
-          <div className="space-y-5">
-            <nav className="space-y-1" aria-label="Dashboard sections">
-            {[
-              { id: "board" as const, label: "Board", icon: Kanban },
-              { id: "vault" as const, label: "Vault", icon: BookOpen },
-              { id: "graph" as const, label: "Graph", icon: Network },
-              { id: "agents" as const, label: "Agents & Logs", icon: Activity },
-              { id: "models" as const, label: "Models", icon: Cpu },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-label={item.label}
-                  title={item.label}
-                  onClick={() => switchTab(item.id)}
-                  className={`flex w-full min-w-0 items-center rounded-[6px] text-[13px] font-medium transition-colors cursor-pointer ${
-                    sidebarCollapsed
-                      ? "justify-center px-0 py-2"
-                      : "gap-2.5 px-3 py-2"
-                  } ${
-                    active
-                      ? "bg-hm-surface text-hm-ink border border-hm-border"
-                      : "text-hm-ink-muted hover:bg-hm-surface/60 hover:text-hm-ink border border-transparent"
-                  }`}
-                >
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${active ? "text-hm-accent" : "text-hm-ink-muted"}`}
-                  />
-                  {!sidebarCollapsed && (
-                    <span className="truncate">{item.label}</span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Sidebar Clusters Quick-Filter */}
-          {!sidebarCollapsed && clusters.length > 1 && (
-            <div className="border-t border-hm-border pt-4">
-              <div className="px-3 pb-1.5 text-[11px] font-medium text-hm-ink-muted">
-                Clusters
-              </div>
-              <div className="space-y-0.5">
-                {clusters.map((c) => {
-                  const active = clusterFilter === c;
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => {
-                        setClusterFilter(c);
-                        if (activeTab !== "board") switchTab("board");
-                      }}
-                      className={`flex w-full min-w-0 items-center gap-2 rounded-[6px] px-3 py-1.5 text-[12px] transition-colors cursor-pointer ${
-                        active
-                          ? "bg-hm-cobalt-tint text-hm-cobalt-ink font-medium"
-                          : "text-hm-ink-muted hover:bg-hm-surface/60 hover:text-hm-ink"
-                      }`}
-                    >
-                      <FolderGit2 className="h-3.5 w-3.5 shrink-0" />
-                      <span
-                        className={`truncate ${c !== "all" ? "font-mono text-[12px]" : ""}`}
-                        title={c === "all" ? "All clusters" : `[[${c}]]`}
-                      >
-                        {c === "all" ? "All clusters" : `[[${c}]]`}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-          </div>
-        </ScrollArea>
-
-        <div
-          className={`shrink-0 border-t border-hm-border ${
-            sidebarCollapsed
-              ? "flex flex-col items-center gap-2 p-2"
-              : "p-3 space-y-2.5"
-          }`}
-        >
-          {sidebarCollapsed ? (
-            <>
-              <span
-                title={
-                  store.mode === "live"
-                    ? `Live · ${store.health?.dialect ?? "sqlite"}`
-                    : "Preview Vault"
-                }
-                className={`h-2.5 w-2.5 rounded-full ${
-                  store.mode === "live" ? "bg-hm-accent" : "bg-hm-border-strong"
-                }`}
-              />
-              <button
-                type="button"
-                onClick={() => void store.refresh()}
-                aria-label="Refresh workspace state"
-                title="Refresh workspace state"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setTokensOpen(true)}
-                aria-label="MCP & Team Keys"
-                title="MCP & Team Keys"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-              </button>
-              <ThemeToggle className="h-7 w-7 border-transparent bg-transparent" />
-              <button
-                type="button"
-                onClick={onNavigateLanding}
-                aria-label="Back to Overview"
-                title="Back to Overview"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </button>
-            </>
-          ) : (
-            <>
-              {store.updateInfo?.updateAvailable && store.updateInfo.latestVersion && (
-                <button
-                  type="button"
-                  disabled={updateState === "updating" || updateState === "restarting"}
-                  onClick={() => void handleSelfUpdate()}
-                  title={`Click to update to v${store.updateInfo.latestVersion} (${store.updateInfo.updateCommand})`}
-                  className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-hm-accent/30 bg-hm-accent/10 px-2.5 py-1.5 text-[12px] font-medium text-hm-accent hover:bg-hm-accent/15 disabled:opacity-70 cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-1.5 truncate">
-                    {updateState === "copied" ? (
-                      <Check className="h-3.5 w-3.5 shrink-0" />
-                    ) : updateState === "updating" || updateState === "restarting" ? (
-                      <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                    ) : (
-                      <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />
-                    )}
-                    <span className="truncate">
-                      {updateState === "copied"
-                        ? "Copied update cmd"
-                        : updateState === "updating"
-                          ? "Updating..."
-                          : updateState === "restarting"
-                            ? "Restarting..."
-                            : `Update v${store.updateInfo.latestVersion}`}
-                    </span>
-                  </span>
-                </button>
-              )}
-              <div className="flex items-center justify-between gap-2">
-                <Badge tone={store.mode === "live" ? "accent" : "neutral"} className="truncate">
-                  {store.mode === "live" && import.meta.env.VITE_DEMO_SITE !== "true"
-                    ? `Live · ${store.health?.dialect ?? "sqlite"}`
-                    : store.loading
-                      ? "Connecting..."
-                      : "Example Demo"}
-                </Badge>
-                <div className="flex items-center gap-1">
-                  <ThemeToggle className="h-7 w-7 border-transparent bg-transparent" />
-                  <button
-                    type="button"
-                    onClick={() => void store.refresh()}
-                    aria-label="Refresh workspace state"
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTokensOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-[12px] text-hm-ink-muted hover:text-hm-ink cursor-pointer"
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  MCP & Keys
-                </button>
-                <div className="flex items-center gap-2.5">
-                  {onOpenDocs && (
-                    <button
-                      type="button"
-                      onClick={onOpenDocs}
-                      className="text-[12px] text-hm-ink-muted hover:text-hm-ink cursor-pointer"
-                    >
-                      Docs
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={onNavigateLanding}
-                    className="text-[12px] text-hm-ink-muted hover:text-hm-ink cursor-pointer"
-                  >
-                    ← Overview
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      </aside>
+      <DashboardSidebar
+        store={store}
+        mobileNavOpen={mobileNavOpen}
+        collapsed={sidebarCollapsed}
+        onCollapse={() => setSidebarCollapsed(true)}
+        activeTab={activeTab}
+        onSwitchTab={switchTab}
+        clusters={clusters}
+        clusterFilter={clusterFilter}
+        onSelectCluster={(c) => {
+          setClusterFilter(c);
+          if (activeTab !== "board") switchTab("board");
+        }}
+        updateState={updateState}
+        onSelfUpdate={() => void handleSelfUpdate()}
+        onOpenTokens={() => setTokensOpen(true)}
+        onNavigateLanding={onNavigateLanding}
+        onOpenDocs={onOpenDocs}
+      />
 
       {/* Right Content Panel (Independent Scroll) */}
       <div className="flex min-w-0 flex-1 h-full flex-col overflow-hidden">
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hm-border bg-hm-surface px-5 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <button
-              type="button"
-              aria-label="Toggle navigation"
-              onClick={() => setMobileNavOpen((o) => !o)}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-hm-border lg:hidden cursor-pointer"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            {sidebarCollapsed && (
-              <button
-                type="button"
-                aria-label="Expand sidebar"
-                title="Expand sidebar (⌘\)"
-                onClick={() => setSidebarCollapsed(false)}
-                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-hm-border text-hm-ink-muted hover:bg-hm-subtle hover:text-hm-ink lg:inline-flex cursor-pointer"
-              >
-                <PanelLeftOpen className="h-4 w-4" />
-              </button>
-            )}
-            <h1
-              id="dashboard-view-heading"
-              tabIndex={-1}
-              className="truncate text-[18px] font-semibold text-hm-ink outline-none"
-            >
-              {TAB_LABELS[activeTab]}
-            </h1>
-          </div>
+        <DashboardHeader
+          activeTab={activeTab}
+          sidebarCollapsed={sidebarCollapsed}
+          onExpandSidebar={() => setSidebarCollapsed(false)}
+          onToggleMobileNav={() => setMobileNavOpen((o) => !o)}
+          search={search}
+          onSearchChange={setSearch}
+          clusterFilter={clusterFilter}
+          onClusterFilterChange={setClusterFilter}
+          clusterOptions={clusterOptions}
+          onCreateTask={() => setCreateOpen(true)}
+        />
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {activeTab === "board" && (
-              <>
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-hm-ink-muted" />
-                  <input
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter tasks..."
-                    aria-label="Filter tasks"
-                    className="h-8 w-44 rounded-[6px] border border-hm-border bg-hm-canvas pl-8 pr-2.5 text-[13px] text-hm-ink"
-                  />
-                </div>
-                <DropdownSelect
-                  value={clusterFilter}
-                  onChange={setClusterFilter}
-                  options={clusterOptions}
-                  ariaLabel="Filter by cluster"
-                  className="w-44"
-                />
-              </>
-            )}
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setCreateOpen(true)}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New Task
-            </Button>
-          </div>
-        </header>
-
-        {isExampleDemo && (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hm-amber-border bg-hm-amber-tint px-5 py-2 text-[12px] text-hm-amber-ink">
-            <span>
-              <strong>Example Demo:</strong> In-browser preview only. Run{" "}
-              <code className="rounded bg-hm-surface/70 px-1.5 py-0.5 font-mono text-[12px] text-hm-ink">
-                npx -y hivemd@latest init
-              </code>{" "}
-              in your project terminal to launch your real local vault.
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard
-                  ?.writeText("npx -y hivemd@latest init")
-                  .catch(() => undefined);
-                setDemoCliCopied(true);
-                window.setTimeout(() => setDemoCliCopied(false), 1800);
-              }}
-              className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-hm-amber-border bg-hm-surface px-2 py-0.5 text-[11px] font-medium text-hm-ink hover:bg-hm-subtle cursor-pointer"
-            >
-              {demoCliCopied ? "Copied CLI" : "Copy CLI"}
-            </button>
-          </div>
-        )}
+        {isExampleDemo && <DemoBanner />}
 
         <main className="flex min-h-0 flex-1 overflow-hidden">
           {activeTab === "board" && (
