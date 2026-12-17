@@ -57,7 +57,7 @@ const DOC_SECTIONS: DocSectionMeta[] = [
   {
     id: "auto-connect",
     title: "Auto-Connect IDEs",
-    subtitle: "Detect & register Antigravity, Claude Code, Cursor, ZCode",
+    subtitle: "Detect & register all 7 supported coding agents",
     icon: PlugZap,
     keywords:
       "auto detect connect hivemd mcp_config.json claude.json cursor zcode antigravity codex gemini-cli opencode config.toml settings.json opencode.json",
@@ -394,9 +394,10 @@ pnpm run dev     # open http://hivemd.localhost:4310 (or hivemd open)`}
               badge="One-Command Registration"
             >
               <p>
-                AI coding agents (Antigravity, Claude Code, Cursor, ZCode) do not
-                scan arbitrary running ports for security reasons — they only load
-                MCP servers listed in their config files. HiveMD includes{" "}
+                AI coding agents (Antigravity, Claude Code, Codex, Cursor, Gemini
+                CLI, OpenCode, ZCode) do not scan arbitrary running ports for
+                security reasons — they only load MCP servers listed in their
+                config files. HiveMD includes{" "}
                 <code className="font-mono text-hm-ink">hivemd connect</code> (plus
                 a 1-click button inside <strong className="text-hm-ink">Dashboard → MCP &amp; Keys</strong>)
                 to detect installed IDEs on your machine, back up existing configs (
