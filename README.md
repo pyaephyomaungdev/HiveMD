@@ -303,6 +303,7 @@ The dashboard also serves these notes at `/changelog` (source: `apps/web/src/dat
 * The Task Inspector shows the saved PR status, CI summary, and last checked time when opened.
 * Vault wikilinks open note headings and show aliases. Suggestions match note paths and prefer exact matches.
 * Modal dialogs softly blur the workspace behind them.
+* The Board's **Needs attention** filter shows expired leases, resumable checkpoints, CI failures and review requests. Use **Resume available** to open the checkpoint's copyable instruction.
 * The Task Inspector shows cross-machine resume readiness and lets you copy an instruction for the selected checkpoint.
 * The mobile Board header grows to fit wrapped controls.
 * Landing, Docs, Legal and Changelog share a fixed header. The content scrollbar starts below it, and app scroll regions use shadcn `ScrollArea`.

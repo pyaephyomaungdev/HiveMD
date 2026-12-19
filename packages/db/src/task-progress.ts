@@ -5,7 +5,7 @@ import {
   type TaskCheckpoint,
   type TaskGitActivity,
 } from "@hivemark/core";
-import type { AgentLogRecord, HivemarkRepository } from "./repository.js";
+import type { AgentLogRecord, HivemarkRepository, TaskRecord } from "./repository.js";
 
 const PROGRESS_ACTION = "task.progress";
 
@@ -80,4 +80,41 @@ export function reportedTaskGit(checkpoints: TaskCheckpoint[]): TaskGitActivity 
     files: latest.changed_files ?? [],
     commits: [...commits.values()],
   };
+}
+
+
+export async function withTaskRecovery(
+  repo: HivemarkRepository,
+  workspaceId: string,
+  tasks: TaskRecord[]
+) {
+  const checkpoints = new Map<string, string>();
+  const leaseActions = new Map<string, string>();
+  const candidates = tasks.filter((task) => ["ready", "claimed", "in_progress"].includes(task.status));
+  // D1 limits the number of bound parameters per statement.
+  for (let offset = 0; offset < candidates.length; offset += 80) {
+    const batch = candidates.slice(offset, offset + 80);
+    const [progress, leases] = await Promise.all([
+      repo.listLatestTaskLogs(workspaceId, batch.map((task) => task.id), [PROGRESS_ACTION]),
+      repo.listLatestTaskLogs(
+        workspaceId,
+        batch.filter((task) => task.status === "ready").map((task) => task.id),
+        ["task.claimed", "task.handed_off", "task.completed", "task.unlocked", "lock.expired", "lock.released"]
+      ),
+    ]);
+    for (const log of progress) {
+      if (log.taskId && TaskProgressSchema.safeParse(log.payload).success) checkpoints.set(log.taskId, log.id);
+    }
+    for (const log of leases) {
+      if (log.taskId) leaseActions.set(log.taskId, log.action);
+    }
+  }
+
+  return tasks.map((task) => ({
+    ...task,
+    recovery: {
+      checkpointId: checkpoints.get(task.id) ?? null,
+      leaseExpired: leaseActions.get(task.id) === "lock.expired",
+    },
+  }));
 }

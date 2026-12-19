@@ -1104,14 +1104,15 @@ async function handleApiRequest(
         const clusterParam = url.searchParams.get("cluster");
         const assigneeParam = url.searchParams.get("assignee");
 
-        const tasks = await service.listTasks({
+        const filter = {
           status: statusParam ? TaskStatusSchema.parse(statusParam) : undefined,
           complexity: complexityParam
             ? TaskComplexitySchema.parse(complexityParam)
             : undefined,
           clusterSlug: clusterParam ? normalizeSlug(clusterParam) : undefined,
           assignee: assigneeParam || undefined,
-        });
+        };
+        const tasks = await (url.searchParams.get("attention") === "1" ? service.listBoardTasks(filter) : service.listTasks(filter));
         const countsByStatus: Record<string, number> = {
           backlog: 0,
           ready: 0,

@@ -62,6 +62,7 @@ import {
   describeScopeConflicts,
   getResumeCheckpoint,
   listTaskCheckpoints,
+  withTaskRecovery,
   findTaskPullRequest,
   getTaskPullRequestSnapshot,
   linkTaskPullRequest,
@@ -1013,6 +1014,10 @@ export class HivemarkService {
     this.ensureInitialized();
     await this.reapAndSyncExpiredLocks();
     return this.repo.listTasks(this.workspace.id, filter);
+  }
+
+  async listBoardTasks(filter?: ListTasksFilter) {
+    return withTaskRecovery(this.repo, this.workspace.id, await this.listTasks(filter));
   }
 
   async getTask(taskId: string): Promise<{

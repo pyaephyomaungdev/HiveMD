@@ -1273,6 +1273,23 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
       ));
   }
 
+  async listLatestTaskLogs(workspaceId: string, taskIds: string[], actions: string[]): Promise<AgentLogRecord[]> {
+    if (!taskIds.length || !actions.length) return [];
+    return this.db.selectDistinctOn([schema.agentLogs.taskId])
+      .from(schema.agentLogs)
+      .where(and(
+        eq(schema.agentLogs.workspaceId, workspaceId),
+        inArray(schema.agentLogs.taskId, taskIds),
+        inArray(schema.agentLogs.action, actions)
+      ))
+      .orderBy(
+        schema.agentLogs.taskId,
+        desc(schema.agentLogs.createdAt),
+        sql`CASE WHEN ${schema.agentLogs.action} = 'lock.expired' THEN 1 ELSE 0 END`,
+        desc(schema.agentLogs.id)
+      );
+  }
+
   async listLogs(
     workspaceId: string,
     options: ListLogsOptions = {}

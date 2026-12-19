@@ -41,6 +41,7 @@ export interface TaskItem {
   assignee: string | null;
   claimedAt: string | null;
   leaseExpiresAt: string | null;
+  recovery?: { checkpointId: string | null; leaseExpired: boolean };
   evidenceRequired: ("git_commit" | "test_output")[];
   evidence: EvidencePayload | null;
   version: number;

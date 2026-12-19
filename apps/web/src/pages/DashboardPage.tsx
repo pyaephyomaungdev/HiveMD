@@ -48,12 +48,18 @@ export function DashboardPage({
   const [search, setSearch] = useState("");
   const [clusterFilter, setClusterFilter] = useState("all");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [resumeRequest, setResumeRequest] = useState<number>();
   const [selectedVaultPath, setSelectedVaultPath] = useState<string | null>(null);
   const [selectedGraphSlug, setSelectedGraphSlug] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [completeTarget, setCompleteTarget] = useState<TaskItem | null>(null);
   const [tokensOpen, setTokensOpen] = useState(false);
   const { updateState, handleSelfUpdate } = useSelfUpdate(store);
+
+  const selectTask = (taskId: string | null) => {
+    setResumeRequest(undefined);
+    setSelectedTaskId(taskId);
+  };
 
   const resolveDashboardClaimModel = (task: TaskItem): string => {
     if (task.preferredModel?.trim()) return task.preferredModel.trim();
@@ -263,14 +269,18 @@ export function DashboardPage({
                   tasks={filteredTasks}
                   live={store.mode === "live"}
                   selectedTaskId={selectedTaskId}
-                  onSelectTask={(t) => setSelectedTaskId(t.id)}
+                  onSelectTask={(task) => selectTask(task.id)}
+                  onOpenResume={(task) => {
+                    setSelectedTaskId(task.id);
+                    setResumeRequest((previous) => (previous ?? 0) + 1);
+                  }}
                   onClaimTask={async (task) => {
                     await store.claimTask(
                       "dashboard",
                       resolveDashboardClaimModel(task),
                       task.id
                     );
-                    setSelectedTaskId(task.id);
+                    selectTask(task.id);
                   }}
                   onOpenComplete={(task) => setCompleteTarget(task)}
                   onReleaseLock={store.releaseLock}
@@ -283,17 +293,18 @@ export function DashboardPage({
                   <TaskDrawer
                     key={selectedTask.id}
                     task={selectedTask}
+                    resumeRequest={resumeRequest}
                     fetchTaskDetails={store.fetchTaskDetails}
                     fetchTaskGitDiff={store.fetchTaskGitDiff}
                     fetchTaskPullRequest={store.fetchTaskPullRequest}
-                    onClose={() => setSelectedTaskId(null)}
+                    onClose={() => selectTask(null)}
                     onClaim={async (task) => {
                       await store.claimTask(
                         "dashboard",
                         resolveDashboardClaimModel(task),
                         task.id
                       );
-                      setSelectedTaskId(task.id);
+                      selectTask(task.id);
                     }}
                     onHandoff={store.handoffTask}
                     onOpenComplete={(task) => setCompleteTarget(task)}
@@ -325,7 +336,7 @@ export function DashboardPage({
                 uploadVaultAsset={store.uploadVaultAsset}
                 onOpenInGraph={handleNavigateToGraphNode}
                 onOpenTaskOnBoard={(taskId) => {
-                  setSelectedTaskId(taskId);
+                  selectTask(taskId);
                   switchTab("board");
                 }}
               />
@@ -372,7 +383,7 @@ export function DashboardPage({
         onClose={() => setCreateOpen(false)}
         onCreate={async (payload) => {
           const created = await store.createTask(payload);
-          setSelectedTaskId(created.id);
+          selectTask(created.id);
         }}
       />
 

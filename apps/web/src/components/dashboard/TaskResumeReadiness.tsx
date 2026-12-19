@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { getTaskRecoveryState } from "@/data/task-recovery";
 import type { TaskCheckpoint, TaskItem } from "@/data/types";
 
 function describeReadiness(git: TaskCheckpoint["git"]) {
@@ -35,18 +36,25 @@ function describeReadiness(git: TaskCheckpoint["git"]) {
   } as const;
 }
 
-export function TaskResumeReadiness({ task, checkpoints }: { task: TaskItem; checkpoints: TaskCheckpoint[] }) {
-  const [open, setOpen] = useState(false);
+export function TaskResumeReadiness({ task, checkpoints, openRequest }: {
+  task: TaskItem; checkpoints: TaskCheckpoint[]; openRequest?: number;
+}) {
+  const [open, setOpen] = useState(openRequest !== undefined);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (openRequest === undefined) return;
+    setOpen(true);
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: "start" });
+  }, [openRequest]);
   const [checkpointId, setCheckpointId] = useState("");
   const [stopped, setStopped] = useState(false);
   const selected = checkpoints.find((item) => item.id === checkpointId) ?? checkpoints[0];
   if (!selected) return null;
   const { git } = selected;
   const readiness = describeReadiness(git);
-  const active = task.status === "claimed" || task.status === "in_progress";
-  const expired = Boolean(task.leaseExpiresAt && Date.parse(task.leaseExpiresAt) <= Date.now());
-  const available = task.status === "ready" || (active && expired);
-  const claimNote = available ? null
+  const { active, claimable } = getTaskRecoveryState(task);
+  const claimNote = claimable ? null
     : active ? "Wait for the current lease to be released or expire."
       : "The task must be ready before another agent can claim it.";
   const args = {
@@ -74,7 +82,7 @@ export function TaskResumeReadiness({ task, checkpoints }: { task: TaskItem; che
   return (
     <section aria-label="Resume readiness" className="space-y-2 border-t border-hm-border pt-3 text-[12px] text-hm-ink-muted">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="font-semibold text-hm-ink">Resume readiness</h4>
+        <h4 ref={heading} tabIndex={-1} className="font-semibold text-hm-ink">Resume readiness</h4>
         <Badge tone={readiness.tone}>{readiness.label}</Badge>
       </div>
       <p>{readiness.note}</p>

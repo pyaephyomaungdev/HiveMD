@@ -90,7 +90,7 @@ export function useHivemark(): HivemarkStore {
       setAuthRequired(false);
 
       const [tasksRes, graphRes, modelsRes, logsRes, treeRes] = await Promise.all([
-        fetch("/api/tasks", { credentials: "same-origin" }),
+        fetch("/api/tasks?attention=1", { credentials: "same-origin" }),
         fetch("/api/graph", { credentials: "same-origin" }),
         fetch("/api/models", { credentials: "same-origin" }),
         fetch("/api/logs?limit=100", { credentials: "same-origin" }),

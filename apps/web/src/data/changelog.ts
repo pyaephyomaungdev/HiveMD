@@ -62,6 +62,10 @@ export const CHANGELOG: ChangelogRelease[] = [
         text: "The Task Inspector shows the last saved GitHub PR status, CI summary and last checked time when opened",
       },
       {
+        kind: "added",
+        text: "The Board's Needs attention filter shows expired leases, resumable checkpoints, CI failures and review requests. Resume available opens the copyable instruction in the Task Inspector",
+      },
+      {
         kind: "changed",
         text: "Vault wikilinks open note headings and display aliases. Suggestions match note paths and prefer exact matches",
       },

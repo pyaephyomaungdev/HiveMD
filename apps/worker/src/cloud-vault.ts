@@ -35,6 +35,7 @@ import {
   describeScopeConflicts,
   getResumeCheckpoint,
   listTaskCheckpoints,
+  withTaskRecovery,
   findTaskPullRequest,
   getTaskPullRequestSnapshot,
   linkTaskPullRequest,
@@ -529,6 +530,10 @@ export class CloudHivemarkService {
   async listTasks(filter?: ListTasksFilter): Promise<TaskRecord[]> {
     await this.repo.reapExpiredLocks(this.workspace.id);
     return this.repo.listTasks(this.workspace.id, filter);
+  }
+
+  async listBoardTasks(filter?: ListTasksFilter) {
+    return withTaskRecovery(this.repo, this.workspace.id, await this.listTasks(filter));
   }
 
   async createTask(input: {
