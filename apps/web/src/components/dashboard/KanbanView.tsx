@@ -1,4 +1,5 @@
 import {
+  Bell,
   CheckCircle2,
   Clock,
   Copy,
@@ -13,12 +14,14 @@ import {
 import { useEffect, useState } from "react";
 import { TaskReviewBadges, useTaskReviews } from "./TaskReviewBadges";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   ContextMenuSurface,
   useContextMenu,
   type ContextMenuEntry,
 } from "@/components/ui/context-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { getTaskRecoveryState } from "@/data/task-recovery";
 import type { TaskComplexity, TaskItem, TaskStatus } from "@/data/types";
 
 const COLUMNS: Array<{ status: TaskStatus; label: string }> = [
@@ -57,6 +60,7 @@ export interface KanbanViewProps {
   live: boolean;
   selectedTaskId: string | null;
   onSelectTask: (task: TaskItem) => void;
+  onOpenResume?: (task: TaskItem) => void;
   onClaimTask: (task: TaskItem) => Promise<void>;
   onOpenComplete: (task: TaskItem) => void;
   onReleaseLock: (taskId: string) => Promise<void>;
@@ -69,17 +73,33 @@ export function KanbanView({
   live,
   selectedTaskId,
   onSelectTask,
+  onOpenResume,
   onClaimTask,
   onOpenComplete,
   onReleaseLock,
   onNavigateToGraphNode,
   onEditInVault,
 }: KanbanViewProps) {
+  const [attentionOnly, setAttentionOnly] = useState(false);
   const [mobileStatus, setMobileStatus] = useState("all");
   const [hoveredCluster, setHoveredCluster] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const contextMenu = useContextMenu<TaskItem>();
-  const reviews = useTaskReviews(tasks, live);
+  const { reviews, checked, checking } = useTaskReviews(tasks, live);
+  const attentionByTask = new Map(tasks.map((task) => {
+    const { leaseExpired, claimable } = getTaskRecoveryState(task, nowMs);
+    const resume = claimable && Boolean(task.recovery?.checkpointId);
+    const review = checked[task.id] === task.version ? reviews[task.id] : undefined;
+    const manualReview = task.status === "review" && (!live || checked[task.id] === task.version) && !review;
+    const reviewNeeded = task.status === "review" && (
+      manualReview || review?.review === "needed" || review?.review === "changes_requested"
+    );
+    const ciFailed = task.status === "review" && review?.ci === "failed";
+    return [task.id, { leaseExpired, resume, review, manualReview, needsAttention: leaseExpired || resume || reviewNeeded || ciFailed }];
+  }));
+  const attentionTasks = tasks.filter((task) => attentionByTask.get(task.id)?.needsAttention);
+  const visibleTasks = attentionOnly ? attentionTasks : tasks;
+  const missingReview = live && tasks.some((task) => task.status === "review" && checked[task.id] !== task.version);
 
   useEffect(() => {
     const hasLeases = tasks.some((t) => Boolean(t.leaseExpiresAt));
@@ -159,26 +179,45 @@ export function KanbanView({
   };
 
   return (
-    <>
-      <div className="mb-3 flex items-center gap-2 lg:hidden">
-        <label htmlFor="board-status" className="text-[13px] font-medium text-hm-ink">Status</label>
-        <select
-          id="board-status"
-          value={mobileStatus}
-          onChange={(event) => setMobileStatus(event.target.value)}
-          className="min-h-9 min-w-0 flex-1 rounded-md border border-hm-border bg-hm-surface px-2.5 text-[13px] text-hm-ink"
-        >
-          <option value="all">All statuses ({tasks.length})</option>
-          {COLUMNS.map((column) => (
-            <option key={column.status} value={column.status}>
-              {column.label} ({tasks.filter((task) => task.status === column.status).length})
-            </option>
-          ))}
-        </select>
+    <div className="flex min-w-0 flex-col gap-3 lg:h-full lg:min-w-max">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:sticky lg:left-0 lg:w-fit">
+        <Button type="button" size="sm" variant={attentionOnly ? "secondary" : "outline"}
+          aria-pressed={attentionOnly} onClick={() => {
+            setAttentionOnly((value) => !value);
+            setMobileStatus("all");
+          }}>
+          <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+          Needs attention
+          <span className="font-mono tabular-nums" aria-hidden="true">{attentionTasks.length}</span>
+        </Button>
+        <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+          <label htmlFor="board-status" className="text-[13px] font-medium text-hm-ink">Status</label>
+          <select
+            id="board-status"
+            value={mobileStatus}
+            onChange={(event) => setMobileStatus(event.target.value)}
+            className="min-h-9 min-w-0 flex-1 rounded-md border border-hm-border bg-hm-surface px-2.5 text-[13px] text-hm-ink"
+          >
+            <option value="all">All statuses ({visibleTasks.length})</option>
+            {COLUMNS.map((column) => (
+              <option key={column.status} value={column.status}>
+                {column.label} ({visibleTasks.filter((task) => task.status === column.status).length})
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
-      <div className="flex min-w-0 flex-col gap-3.5 lg:h-full lg:min-w-max lg:flex-row lg:items-stretch">
+      {attentionOnly && !visibleTasks.some((task) => mobileStatus === "all" || task.status === mobileStatus) && (
+        <p role="status" className="rounded-md border border-dashed border-hm-border p-5 text-center text-[13px] text-hm-ink-muted">
+          {missingReview && checking ? "Checking pull request status…"
+            : missingReview ? "Review status is unavailable for some tasks."
+              : "No tasks need attention in this view."}
+        </p>
+      )}
+      <div className="flex min-w-0 flex-col gap-3.5 lg:min-h-0 lg:flex-1 lg:flex-row lg:items-stretch">
         {COLUMNS.map((col) => {
-          const colTasks = tasks.filter((t) => t.status === col.status);
+          const colTasks = visibleTasks.filter((t) => t.status === col.status);
+          if (attentionOnly && !colTasks.length) return null;
           return (
             <section
               key={col.status}
@@ -208,7 +247,8 @@ export function KanbanView({
                       task.leaseExpiresAt,
                       nowMs
                     );
-                    const review = reviews[task.id];
+                    const attention = attentionByTask.get(task.id);
+                    const review = attention?.review;
                     const isDimmed =
                       hoveredCluster !== null &&
                       task.clusterSlug !== hoveredCluster;
@@ -291,6 +331,19 @@ export function KanbanView({
                                 Blocked
                               </span>
                             )}
+                            {attention?.leaseExpired && <Badge tone="amber">Lease expired</Badge>}
+                            {attention?.resume && (
+                              <button type="button"
+                                className="rounded-md focus-visible:outline-2 focus-visible:outline-hm-accent"
+                                aria-label={`Open resume instructions for ${task.id}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  (onOpenResume ?? onSelectTask)(task);
+                                }}>
+                                <Badge tone="accent" className="underline underline-offset-2">Resume available</Badge>
+                              </button>
+                            )}
+                            {attention?.manualReview && <Badge tone="amber">Review needed</Badge>}
                             {task.status === "done" && task.evidence && (
                               <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-hm-accent">
                                 <CheckCircle2 className="h-3 w-3" />
@@ -312,7 +365,7 @@ export function KanbanView({
                                 <span className="h-2 w-2 shrink-0 rounded-full bg-hm-amber" />
                                 <span className="truncate">{task.assignee}</span>
                               </span>
-                              {leaseText && (
+                              {leaseText && !attention?.leaseExpired && (
                                 <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-hm-amber">
                                   <Clock className="h-3 w-3" />
                                   {leaseText}
@@ -333,6 +386,6 @@ export function KanbanView({
       </div>
 
       <ContextMenuSurface state={contextMenu.state} onClose={contextMenu.close} />
-    </>
+    </div>
   );
 }

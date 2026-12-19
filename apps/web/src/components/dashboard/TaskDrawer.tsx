@@ -23,6 +23,7 @@ import type { TaskComplexity, TaskDetails, TaskGitDiff, TaskItem, TaskPullReques
 
 export interface TaskDrawerProps {
   task: TaskItem | null;
+  resumeRequest?: number;
   fetchTaskDetails: (taskId: string) => Promise<TaskDetails>;
   fetchTaskGitDiff: (taskId: string) => Promise<TaskGitDiff>;
   fetchTaskPullRequest: (taskId: string, linkId: string) => Promise<TaskPullRequestDetails>;
@@ -42,6 +43,7 @@ export interface TaskDrawerProps {
 
 export function TaskDrawer({
   task,
+  resumeRequest,
   fetchTaskDetails,
   fetchTaskGitDiff,
   fetchTaskPullRequest,
@@ -286,6 +288,7 @@ export function TaskDrawer({
         {details && (
           <TaskActivity
             task={task}
+            resumeRequest={resumeRequest}
             checkpoints={details.checkpoints}
             git={details.git}
             fetchDiff={fetchTaskGitDiff}

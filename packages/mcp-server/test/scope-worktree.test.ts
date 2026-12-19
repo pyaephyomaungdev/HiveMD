@@ -114,6 +114,11 @@ describe("path-scope locks + task worktrees", () => {
 
       const repo = service.getRepository();
       await repo.reapExpiredLocks(service.getWorkspace().id, new Date(Date.now() + 31 * 60_000));
+      expect(await service.listBoardTasks()).toMatchObject([{
+        id: task.id,
+        status: "ready",
+        recovery: { checkpointId: saved.data.checkpoint.id, leaseExpired: true },
+      }]);
       expect((await call("report_progress", report)).error).toBe(true);
       expect((await call("link_task_pull_request", pr)).error).toBe(true);
       const resumeArgs = { task_id: task.id, checkpoint_id: saved.data.checkpoint.id, agent_id: "agent-b" };
@@ -126,6 +131,11 @@ describe("path-scope locks + task worktrees", () => {
         worktree: { path: checkout, created: false },
         checkpoint: { id: saved.data.checkpoint.id, context: report.context },
       });
+      expect(await service.listBoardTasks()).toMatchObject([{
+        id: task.id,
+        status: "claimed",
+        recovery: { checkpointId: saved.data.checkpoint.id, leaseExpired: false },
+      }]);
       expect(await readFile(path.join(checkout, "README.md"), "utf8")).toContain("Uncommitted detail");
 
       const current = await service.getTask(task.id);

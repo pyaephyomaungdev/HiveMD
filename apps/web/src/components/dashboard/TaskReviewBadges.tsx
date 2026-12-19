@@ -4,35 +4,41 @@ import type { TaskItem, TaskPullRequestReview } from "@/data/types";
 
 type Reviews = Record<string, TaskPullRequestReview>;
 
-export function useTaskReviews(tasks: TaskItem[], live: boolean): Reviews {
+export function useTaskReviews(tasks: TaskItem[], live: boolean) {
   const [reviews, setReviews] = useState<Reviews>({});
-  const ids = live ? tasks.filter((task) => task.status === "review").map((task) => task.id).sort().join(",") : "";
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState<Record<string, number>>({});
+  const key = live ? JSON.stringify(tasks.filter((task) => task.status === "review")
+    .map((task) => [task.id, task.version] as const).sort(([a], [b]) => a.localeCompare(b))) : "[]";
   useEffect(() => {
-    if (!ids) return;
-    const taskIds = ids.split(",");
+    const entries = JSON.parse(key) as [string, number][];
+    if (!entries.length) return;
     const controller = new AbortController();
     let loading = false;
     const refresh = async () => {
       if (loading || document.visibilityState === "hidden") return;
       loading = true;
+      setChecking(true);
       try {
-        for (let offset = 0; offset < taskIds.length; offset += 8) {
-          const batch = taskIds.slice(offset, offset + 8);
-          const params = new URLSearchParams({ tasks: batch.join(",") });
+        for (let offset = 0; offset < entries.length; offset += 8) {
+          const batch = entries.slice(offset, offset + 8);
+          const params = new URLSearchParams({ tasks: batch.map(([id]) => id).join(",") });
           const response = await fetch(`/api/tasks/review-status?${params}`, { signal: controller.signal });
           if (!response.ok) continue;
           const result = await response.json() as { reviews: Reviews };
           if (controller.signal.aborted) return;
           setReviews((previous) => {
             const next = { ...previous };
-            for (const id of batch) delete next[id];
+            for (const [id] of batch) delete next[id];
             return { ...next, ...result.reviews };
           });
+          setChecked((previous) => ({ ...previous, ...Object.fromEntries(batch) }));
         }
       } catch {
         // Preserve the last view during a request failure.
       } finally {
         loading = false;
+        if (!controller.signal.aborted) setChecking(false);
       }
     };
     void refresh();
@@ -41,8 +47,8 @@ export function useTaskReviews(tasks: TaskItem[], live: boolean): Reviews {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [ids]);
-  return ids ? reviews : {};
+  }, [key]);
+  return { reviews: live ? reviews : {}, checked, checking };
 }
 
 const PR_LABELS = {

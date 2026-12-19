@@ -143,6 +143,54 @@ describe("Hivemark Web App", () => {
     expect(tasks.every((task) => task.status === "review")).toBe(true);
   });
 
+  it("filters recovery and review blockers and opens resume instructions from the Board", async () => {
+    const task = SAMPLE_TASKS[0]!;
+    const checkpoint = {
+      id: "c3303fde-de05-484e-85d2-6b739e9810df",
+      agentId: "agent-a",
+      stage: "testing" as const,
+      createdAt: "2026-12-19T12:00:00Z",
+      summary: "Saved changes",
+      next_step: "Rerun the tests",
+    };
+    const recover = { ...task, id: "TASK-001", title: "Recover checkpoint", status: "ready" as const,
+      recovery: { checkpointId: checkpoint.id, leaseExpired: true } };
+    const expiry = { ...task, id: "TASK-002", title: "Expired active lease", status: "claimed" as const,
+      leaseExpiresAt: "2000-01-01T00:00:00Z", recovery: { checkpointId: null, leaseExpired: false } };
+    const ci = { ...task, id: "TASK-003", title: "Fix failing checks", status: "review" as const };
+    const review = { ...task, id: "TASK-004", title: "Request approval", status: "review" as const };
+    const approved = { ...task, id: "TASK-005", title: "Already approved", status: "review" as const };
+    const ready = { ...task, id: "TASK-006", title: "Unstarted work", status: "ready" as const };
+    const tasks = [recover, expiry, ci, review, approved, ready];
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ reviews: {
+      [ci.id]: { status: "open", ci: "failed", review: "approval_recorded", url: "https://github.com/example/project/pull/42" },
+      [review.id]: { status: "open", ci: "passed", review: "needed", url: "https://github.com/example/project/pull/43" },
+      [approved.id]: { status: "open", ci: "passed", review: "approval_recorded", url: "https://github.com/example/project/pull/44" },
+    } }));
+    const openResume = vi.fn();
+    render(<KanbanView tasks={tasks} live selectedTaskId={null} onSelectTask={vi.fn()}
+      onOpenResume={openResume} onClaimTask={vi.fn()} onOpenComplete={vi.fn()}
+      onReleaseLock={vi.fn()} onNavigateToGraphNode={vi.fn()} />);
+    expect(await screen.findByText("CI failed")).toBeInTheDocument();
+    const filter = screen.getByRole("button", { name: "Needs attention" });
+    fireEvent.click(filter);
+    expect(filter).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Recover checkpoint")).toBeInTheDocument();
+    expect(screen.getAllByText("Lease expired")).toHaveLength(2);
+    expect(screen.getByText("Fix failing checks")).toBeInTheDocument();
+    expect(screen.getByText("Review needed")).toBeInTheDocument();
+    expect(screen.queryByText("Already approved")).not.toBeInTheDocument();
+    expect(screen.queryByText("Unstarted work")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open resume instructions for TASK-001" }));
+    expect(openResume).toHaveBeenCalledWith(recover);
+
+    render(<TaskActivity task={recover} checkpoints={[checkpoint]} resumeRequest={1}
+      fetchDiff={vi.fn()} fetchPullRequest={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Resume readiness" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Copy resume instruction" })).toBeVisible();
+    expect(screen.getByText(/Call HiveMD's resume_task/)).toHaveTextContent(checkpoint.id);
+  });
+
   it("reports clipboard failure and only shows success after a successful retry", async () => {
     const writeText = vi.fn()
       .mockRejectedValueOnce(new Error("Clipboard permission denied"))

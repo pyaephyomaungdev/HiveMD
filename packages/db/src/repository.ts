@@ -298,6 +298,7 @@ export interface HivemarkRepository {
   appendLog(input: AppendLogInput): Promise<AgentLogRecord>;
 
   savePullRequestSnapshot(workspaceId: string, linkId: string, snapshot: TaskPullRequestSnapshot): Promise<void>;
+  listLatestTaskLogs(workspaceId: string, taskIds: string[], actions: string[]): Promise<AgentLogRecord[]>;
   listLogs(workspaceId: string, options?: ListLogsOptions): Promise<AgentLogRecord[]>;
 
   upsertModelCatalog(models: Omit<ModelCatalogRecord, "syncedAt">[]): Promise<void>;

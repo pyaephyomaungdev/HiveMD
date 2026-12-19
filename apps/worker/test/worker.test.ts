@@ -246,6 +246,12 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     const progressBody = await progressRes.text();
     expect(progressBody).toContain("Cloud checkpoint");
     expect(progressBody).not.toContain('"isError":true');
+    const attentionList = await worker.fetch(new Request("https://hivemd.example/api/tasks?attention=1", {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    }), env);
+    expect(await attentionList.json()).toMatchObject({
+      tasks: [{ id: claimed.task.id, recovery: { checkpointId: expect.any(String), leaseExpired: false } }],
+    });
     const pullUrl = "https://github.com/example/project/pull/42";
     const linkRes = await worker.fetch(new Request("https://hivemd.example/api/mcp", {
       method: "POST",

@@ -85,19 +85,22 @@ export class TasksController {
     @Query("status") status?: string,
     @Query("complexity") complexity?: string,
     @Query("cluster") cluster?: string,
-    @Query("assignee") assignee?: string
+    @Query("assignee") assignee?: string,
+    @Query("attention") attention?: string
   ) {
     const parsedStatus = status ? TaskStatusSchema.parse(status) : undefined;
     const parsedComplexity = complexity
       ? TaskComplexitySchema.parse(complexity)
       : undefined;
 
-    const tasks = await this.runtime.service.listTasks({
+    const filter = {
       status: parsedStatus,
       complexity: parsedComplexity,
       clusterSlug: cluster ? normalizeSlug(cluster) : undefined,
       assignee: assignee || undefined,
-    });
+    };
+    const service = this.runtime.service;
+    const tasks = await (attention === "1" ? service.listBoardTasks(filter) : service.listTasks(filter));
 
     const countsByStatus: Record<string, number> = {
       backlog: 0,

@@ -7,6 +7,7 @@ import type { TaskActivityEvent, TaskCheckpoint, TaskGitActivity, TaskGitDiff, T
 
 interface TaskActivityProps {
   task: TaskItem;
+  resumeRequest?: number;
   checkpoints: TaskCheckpoint[];
   git?: TaskGitActivity;
   fetchDiff: (taskId: string) => Promise<TaskGitDiff>;
@@ -15,7 +16,7 @@ interface TaskActivityProps {
   fetchPullRequest: (taskId: string, linkId: string) => Promise<TaskPullRequestDetails>;
 }
 
-export function TaskActivity({ task, checkpoints, git, fetchDiff, pullRequests = [], events = [], fetchPullRequest }: TaskActivityProps) {
+export function TaskActivity({ task, resumeRequest, checkpoints, git, fetchDiff, pullRequests = [], events = [], fetchPullRequest }: TaskActivityProps) {
   const latest = checkpoints[0];
   const [diff, setDiff] = useState<TaskGitDiff | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
@@ -52,7 +53,7 @@ export function TaskActivity({ task, checkpoints, git, fetchDiff, pullRequests =
                 </ol>
               </details>
             )}
-            <TaskResumeReadiness task={task} checkpoints={checkpoints} />
+            <TaskResumeReadiness task={task} checkpoints={checkpoints} openRequest={resumeRequest} />
           </>
         ) : <p className="text-[12px] text-hm-ink-muted">No checkpoints yet. Agents can save one with <code>report_progress</code>.</p>}
         {events.length > 0 && (

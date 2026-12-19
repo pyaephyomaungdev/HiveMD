@@ -1218,6 +1218,23 @@ export class D1HivemarkRepository implements HivemarkRepository {
       [JSON.stringify(snapshot), workspaceId, linkId, snapshot.checkedAt]);
   }
 
+  async listLatestTaskLogs(workspaceId: string, taskIds: string[], actions: string[]): Promise<AgentLogRecord[]> {
+    if (!taskIds.length || !actions.length) return [];
+    await this.ensureReady();
+    const sql = `SELECT * FROM (
+      SELECT agent_logs.*, ROW_NUMBER() OVER (
+        PARTITION BY task_id ORDER BY created_at DESC,
+        CASE WHEN action = 'lock.expired' THEN 1 ELSE 0 END, id DESC
+      ) AS rank
+      FROM agent_logs
+      WHERE workspace_id = ?
+        AND task_id IN (${taskIds.map(() => "?").join(", ")})
+        AND action IN (${actions.map(() => "?").join(", ")})
+    ) WHERE rank = 1`;
+    const rows = await this.executor.query<D1Row>(sql, [workspaceId, ...taskIds, ...actions]);
+    return rows.map(mapLog);
+  }
+
   async listLogs(
     workspaceId: string,
     options: ListLogsOptions = {}
