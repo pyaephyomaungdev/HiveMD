@@ -381,6 +381,7 @@ export class HivemarkService {
     this.ensureInitialized();
 
     const agentId = input.agentId?.trim() || this.defaultAgentId;
+    const useWorktree = input.worktree ?? this.config.use_worktrees;
     const allowedComplexities = resolveAllowedComplexitiesForModel(
       input.currentModel,
       this.catalog
@@ -391,6 +392,7 @@ export class HivemarkService {
       agentId,
       taskId: input.taskId,
       resolvedModel: input.currentModel,
+      preserveResolvedModel: useWorktree,
       allowedComplexities,
       leaseTtlMinutes: this.config.lease_ttl_minutes,
       clusterSlug: input.clusterSlug
@@ -409,6 +411,25 @@ export class HivemarkService {
           : `No ready tasks matching complexities [${allowedComplexities.join(", ")}]`,
         scopeConflicts,
       };
+    }
+
+    let worktree: TaskWorktreeInfo | undefined;
+    if (useWorktree) {
+      try {
+        worktree = await ensureTaskWorktree({
+          repoRoot: this.defaultRepoRoot,
+          taskId: claimed.id,
+        });
+      } catch (error) {
+        const worktreeError = error instanceof Error ? error.message : String(error);
+        await this.repo.releaseLock(this.workspace.id, claimed.id, agentId, claimed.version);
+        return {
+          claimed: false,
+          reason: `Could not create a worktree for ${claimed.id}: ${worktreeError}`,
+          worktreeError,
+          scopeConflicts,
+        };
+      }
     }
 
     const routing = resolveModelForTask({
@@ -433,19 +454,6 @@ export class HivemarkService {
 
     const relPath = await this.updateTaskMarkdownFile(finalTask);
 
-    let worktree: TaskWorktreeInfo | undefined;
-    let worktreeError: string | undefined;
-    if (input.worktree ?? this.config.use_worktrees) {
-      try {
-        worktree = await ensureTaskWorktree({
-          repoRoot: this.defaultRepoRoot,
-          taskId: finalTask.id,
-        });
-      } catch (err) {
-        worktreeError = err instanceof Error ? err.message : String(err);
-      }
-    }
-
     return {
       claimed: true,
       task: finalTask,
@@ -454,7 +462,6 @@ export class HivemarkService {
       scope: guarded.scope,
       ...(scopeConflicts ? { scopeConflicts } : {}),
       ...(worktree ? { worktree } : {}),
-      ...(worktreeError ? { worktreeError } : {}),
     };
   }
 

@@ -22,7 +22,7 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0F6B54?style=for-the-badge" alt="License: MIT" /></a>
-    <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D22.5.0-171614?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js >= 22.5.0" /></a>
+    <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D22.13.0-171614?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js >= 22.13.0" /></a>
     <a href="https://pnpm.io/"><img src="https://img.shields.io/badge/pnpm-10.12-F69220?style=for-the-badge&logo=pnpm&logoColor=white" alt="pnpm 10" /></a>
     <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.9-1D4ED8?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" /></a>
     <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Stdio%20%2B%20Streamable%20HTTP-0F6B54?style=for-the-badge" alt="MCP Stdio + Streamable HTTP" /></a>
@@ -275,12 +275,19 @@ The dashboard also serves these notes at `/changelog` (source: `apps/web/src/dat
 <details open>
 <summary><strong>[Unreleased] — Path Locks, Task Worktrees & Safer Self-Update</strong></summary>
 
-* Added task `scope` path locks (local SQLite, Postgres, Cloudflare D1): overlapping tasks cannot be claimed in parallel, with race-safe back-off and `scopeConflicts` reasons.
+* Added task `scope` path locks for SQLite, PostgreSQL and Cloudflare D1. Claims check current holders in the database, including simultaneous claims and cases where directory scopes intersect wildcard patterns. Skipped tasks include a reason in `scopeConflicts`.
 * Added per-task git worktrees (`use_worktrees` / `claim_next_task({ worktree: true })`) on `hivemd/<task-id>` branches, cleaned up on completion.
 * `complete_task` now flags commit files outside the task scope (`outOfScopeFiles`, `task.scope_violation` log).
 * Dashboard: *Scope* field in Create Task and a Scope section in the Task Inspector.
 * Fixed self-update (`hivemd update` and the dashboard Update button) so it only updates HiveMD's own checkout, never the project it is managing.
 * Added a `/changelog` page and moved landing, docs, legal and dashboard type, spacing and labels onto one scale.
+* Failed worktree requests release the task lease so another agent can claim the task.
+* Landing, Docs, Legal and Changelog share a fixed header. The content scrollbar starts below it, and app scroll regions use shadcn `ScrollArea`.
+* On narrow screens, Vault uses a full-width editor with a file drawer, the Board stacks columns with a status filter, and Docs keeps the Dashboard action visible.
+* Improved dark-mode primary button contrast and corrected clipboard feedback. Copy controls report success after the clipboard write completes.
+* Standardized the public demo label to **Try Demo**, trimmed repeated landing copy and removed the unverified 94% estimate.
+* Raised the minimum Node.js version for the CLI and source builds to 22.13.0.
+* Split dashboard integration coverage into shorter tests to reduce timeouts on cold runs.
 
 </details>
 

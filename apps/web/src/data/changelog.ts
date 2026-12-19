@@ -58,6 +58,38 @@ export const CHANGELOG: ChangelogRelease[] = [
         text: "Landing, docs, legal and dashboard type, spacing and labels follow one scale",
       },
       {
+        kind: "changed",
+        text: "Landing, Docs, Legal and Changelog share a fixed header. The content scrollbar starts below it, and app scroll regions use shadcn `ScrollArea`",
+      },
+      {
+        kind: "changed",
+        text: "The public demo uses the same Try Demo label throughout. The landing page keeps the task handoff example, trims repeated explanations and drops the unverified 94% estimate",
+      },
+      {
+        kind: "changed",
+        text: "The CLI and source builds require Node.js 22.13.0 or later",
+      },
+      {
+        kind: "fixed",
+        text: "Overlapping task scopes are checked at claim time on SQLite, PostgreSQL and D1, including simultaneous claims and directory scopes that intersect wildcard patterns",
+      },
+      {
+        kind: "fixed",
+        text: "A failed worktree request releases the task lease so another agent can claim the task",
+      },
+      {
+        kind: "fixed",
+        text: "On narrow screens, Vault opens a full-width editor with a file drawer, the Board stacks columns with a status filter, and Docs keeps the Dashboard action visible",
+      },
+      {
+        kind: "fixed",
+        text: "Primary buttons have higher contrast in dark mode, and copy controls report success only after the clipboard write completes",
+      },
+      {
+        kind: "fixed",
+        text: "Dashboard integration coverage is split into shorter tests to reduce timeouts on cold runs",
+      },
+      {
         kind: "fixed",
         text: "`hivemd update` and the dashboard Update button only update HiveMD's own checkout, never the project it manages",
       },

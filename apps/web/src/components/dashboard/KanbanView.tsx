@@ -72,6 +72,7 @@ export function KanbanView({
   onNavigateToGraphNode,
   onEditInVault,
 }: KanbanViewProps) {
+  const [mobileStatus, setMobileStatus] = useState("all");
   const [hoveredCluster, setHoveredCluster] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const contextMenu = useContextMenu<TaskItem>();
@@ -155,14 +156,30 @@ export function KanbanView({
 
   return (
     <>
-      <div className="flex h-full min-w-max items-stretch gap-3.5">
+      <div className="mb-3 flex items-center gap-2 lg:hidden">
+        <label htmlFor="board-status" className="text-[13px] font-medium text-hm-ink">Status</label>
+        <select
+          id="board-status"
+          value={mobileStatus}
+          onChange={(event) => setMobileStatus(event.target.value)}
+          className="min-h-9 min-w-0 flex-1 rounded-md border border-hm-border bg-hm-surface px-2.5 text-[13px] text-hm-ink"
+        >
+          <option value="all">All statuses ({tasks.length})</option>
+          {COLUMNS.map((column) => (
+            <option key={column.status} value={column.status}>
+              {column.label} ({tasks.filter((task) => task.status === column.status).length})
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex min-w-0 flex-col gap-3.5 lg:h-full lg:min-w-max lg:flex-row lg:items-stretch">
         {COLUMNS.map((col) => {
           const colTasks = tasks.filter((t) => t.status === col.status);
           return (
             <section
               key={col.status}
               aria-label={`${col.label} column`}
-              className="flex h-full min-h-[280px] w-[276px] shrink-0 flex-col rounded-[10px] border border-hm-border bg-hm-subtle/70 p-2.5"
+              className={`w-full min-w-0 shrink-0 flex-col rounded-[10px] border border-hm-border bg-hm-subtle/70 p-2.5 lg:flex lg:h-full lg:min-h-[280px] lg:w-[276px] ${mobileStatus === "all" || mobileStatus === col.status ? "flex" : "hidden"}`}
             >
               <header className="mb-2.5 flex items-center justify-between px-1">
                 <span className="truncate text-[12px] font-medium text-hm-ink-muted">
@@ -173,7 +190,7 @@ export function KanbanView({
                 </span>
               </header>
 
-              <ScrollArea className="min-h-0 flex-1">
+              <ScrollArea className="min-h-0 lg:flex-1" viewportClassName="h-auto lg:h-full">
                 <div className="flex min-h-full flex-col gap-2 p-0.5">
                 {colTasks.length === 0 ? (
                   <div className="flex flex-1 items-center justify-center rounded-[6px] border border-dashed border-hm-border px-3 py-6 text-center text-[12px] text-hm-ink-muted">

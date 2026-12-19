@@ -128,7 +128,7 @@ async function main() {
       "sqlite",
     ],
     engines: {
-      node: ">=22.5.0",
+      node: rootPkg.engines?.node ?? ">=22.13.0",
     },
     bin: {
       hivemd: "./cli.js",

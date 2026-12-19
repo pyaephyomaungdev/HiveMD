@@ -1,15 +1,41 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
+import { CopyButton } from "@/components/ui/copy-button";
 import { NativeDialog } from "@/components/ui/native-dialog";
 import { safeSetHTML } from "@/lib/sanitize";
 
 afterEach(() => {
   window.history.pushState({}, "", "/");
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
+async function renderOfflineDashboard() {
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+  window.history.pushState({}, "", "/app");
+  render(<App />);
+  await screen.findByText("TASK-042");
+}
+
 describe("Hivemark Web App", () => {
+  it("reports clipboard failure and only shows success after a successful retry", async () => {
+    const writeText = vi.fn()
+      .mockRejectedValueOnce(new Error("Clipboard permission denied"))
+      .mockResolvedValueOnce(undefined);
+    vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: { writeText } } }));
+    render(<CopyButton text="npx -y hivemd@latest init" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(await screen.findByRole("button", { name: "Retry copy" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Copy failed");
+    expect(screen.queryByText("Copied", { exact: true })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry copy" }));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(writeText).toHaveBeenLastCalledWith("npx -y hivemd@latest init");
+  });
+
   it("strips unsafe XSS payloads in safeSetHTML while keeping allowed tags", async () => {
     const container = document.createElement("div");
     await safeSetHTML(
@@ -31,7 +57,7 @@ describe("Hivemark Web App", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /Built-in Markdown vault for every coding agent/i,
+        name: /One Markdown workspace for your coding agents/i,
       })
     ).toBeInTheDocument();
     expect(screen.getAllByText("Codex")).toHaveLength(2);
@@ -57,15 +83,8 @@ describe("Hivemark Web App", () => {
     });
   });
 
-  it("switches across Board, Graph, Agents & Logs, and Models views and creates a task", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
-    window.history.pushState({}, "", "/app");
-
-    render(<App />);
-
-    await waitFor(() => {
-      expect(screen.getByText("TASK-042")).toBeInTheDocument();
-    });
+  it("creates a task and submits a handoff from the inspector", async () => {
+    await renderOfflineDashboard();
 
     // Open New Task dialog and create TASK-045
     fireEvent.click(screen.getByRole("button", { name: /New Task/i }));
@@ -93,6 +112,10 @@ describe("Hivemark Web App", () => {
       target: { value: "Passing to Antigravity for final check." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Send Handoff" }));
+  });
+
+  it("filters the board and opens a task in the graph", async () => {
+    await renderOfflineDashboard();
 
     // Test custom DropdownSelect cluster filter
     const clusterTrigger = screen.getByRole("button", {
@@ -125,6 +148,10 @@ describe("Hivemark Web App", () => {
       screen.getByRole("button", { name: "Expand sidebar" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+  });
+
+  it("edits, searches and renames notes in the vault", async () => {
+    await renderOfflineDashboard();
 
     // Switch to Built-in Vault view, edit a note, and create a new note
     fireEvent.click(screen.getByRole("button", { name: "Vault" }));
@@ -196,8 +223,11 @@ describe("Hivemark Web App", () => {
     await waitFor(() => {
       expect(screen.getAllByText("rate-limit-v2.md").length).toBeGreaterThan(0);
     });
+  }, 20_000);
 
-    // Switch to Graph view
+  it("opens Graph, Agents & Logs, and Models from the dashboard navigation", async () => {
+    await renderOfflineDashboard();
+
     const nav = screen.getByRole("navigation", { name: "Dashboard sections" });
     fireEvent.click(within(nav).getByRole("button", { name: "Graph" }));
     expect(
@@ -217,7 +247,7 @@ describe("Hivemark Web App", () => {
       screen.getByRole("heading", { name: "Model Auto-Tiering" })
     ).toBeInTheDocument();
     expect(screen.getByText("Tier 1 · Low")).toBeInTheDocument();
-  }, 20_000); // walks four views + a form; ~2s alone, slower when CI runs every package in parallel
+  });
 
   it("opens the task inspector when clicking anywhere on a Kanban card", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));

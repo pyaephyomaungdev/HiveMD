@@ -21,4 +21,4 @@ body:
     id: env
     attributes:
       label: Environment
-      placeholder: "macOS / Node v22.5+ / SQLite WAL or PostgreSQL"
+      placeholder: "macOS / Node v22.13+ / SQLite WAL or PostgreSQL"

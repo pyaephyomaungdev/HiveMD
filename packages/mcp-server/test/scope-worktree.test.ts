@@ -26,13 +26,15 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((d) => rm(d, { recursive: true, force: true })));
 });
 
-async function setup() {
+async function setup(initialCommit = true) {
   const repo = await mkdtemp(path.join(os.tmpdir(), "hm-scope-repo-"));
   tempDirs.push(repo);
   git(repo, "init", "-q", "-b", "main");
-  await writeFile(path.join(repo, "README.md"), "hi\n");
-  git(repo, "add", ".");
-  git(repo, "commit", "-q", "-m", "init");
+  if (initialCommit) {
+    await writeFile(path.join(repo, "README.md"), "hi\n");
+    git(repo, "add", ".");
+    git(repo, "commit", "-q", "-m", "init");
+  }
   const vault = path.join(repo, ".hivemd", "vault");
   await mkdir(path.join(vault, "tasks"), { recursive: true });
   const service = new HivemarkService({
@@ -138,6 +140,44 @@ describe("path-scope locks + task worktrees", () => {
       await expect(
         service.createTask({ title: "bad", objective: "bad", scope: ["../outside"] })
       ).rejects.toThrow(/inside the repository/);
+    } finally {
+      await service.close();
+    }
+  });
+
+  it("leaves the task ready when a requested worktree cannot be created", async () => {
+    const { vault, service } = await setup(false);
+    try {
+      const { task, relPath } = await service.createTask({
+        title: "Worktree test",
+        objective: "Edit the web app",
+        complexity: "low",
+        scope: ["apps/web"],
+      });
+      const original = await readFile(path.join(vault, relPath), "utf8");
+      const failed = await service.claimNextTask({
+        agentId: "agent-a",
+        currentModel: "auto",
+        taskId: task.id,
+        worktree: true,
+      });
+      expect(failed).toMatchObject({ claimed: false, worktreeError: expect.any(String) });
+      expect(failed.reason).toContain(task.id);
+      expect((await service.getTask(task.id)).task).toMatchObject({
+        status: "ready",
+        assignee: null,
+        leaseExpiresAt: null,
+        resolvedModel: task.resolvedModel,
+      });
+      expect(await readFile(path.join(vault, relPath), "utf8")).toBe(original);
+
+      const retry = await service.claimNextTask({
+        agentId: "agent-b",
+        currentModel: "auto",
+        taskId: task.id,
+        worktree: false,
+      });
+      expect(retry).toMatchObject({ claimed: true, task: { id: task.id, assignee: "agent-b" } });
     } finally {
       await service.close();
     }

@@ -138,11 +138,22 @@ export interface ClaimNextTaskInput {
   agentId: string;
   taskId?: string;
   resolvedModel?: string | null;
+  /** Keep the task's model while provisioning resources for the claim. */
+  preserveResolvedModel?: boolean;
   allowedComplexities?: TaskComplexity[];
   leaseTtlMinutes?: number;
   clusterSlug?: string;
   /** Ready tasks that must not be claimed (e.g. blocked by a path-scope lock). */
   excludeTaskIds?: string[];
+  /** Scope decisions from the preflight read, validated by the claim statement. */
+  scopeSnapshot?: ClaimScopeSnapshot;
+}
+
+export interface ClaimScopeSnapshot {
+  nodes: Record<string, { type: NodeType; scope: unknown }>;
+  tasks: Record<string, string>;
+  active: Record<string, string>;
+  blocked: Record<string, true>;
 }
 
 export interface HandoffTaskInput {
@@ -245,7 +256,12 @@ export interface HivemarkRepository {
   ): Promise<void>;
   handoffTask(input: HandoffTaskInput): Promise<TaskRecord>;
   completeTask(input: CompleteTaskInput): Promise<CompleteTaskResult>;
-  releaseLock(workspaceId: string, taskId: string, actorId: string): Promise<TaskRecord>;
+  releaseLock(
+    workspaceId: string,
+    taskId: string,
+    actorId: string,
+    expectedVersion?: number
+  ): Promise<TaskRecord>;
   /**
    * Extends the lease of a claimed/in_progress task held by `agentId`.
    * Throws if the task is missing, not held by the agent, or already expired.

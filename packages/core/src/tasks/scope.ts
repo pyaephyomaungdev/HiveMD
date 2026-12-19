@@ -125,6 +125,35 @@ function globCoversLiteral(glob: string, literal: string): boolean {
   return false;
 }
 
+/** Can a glob match a descendant of this literal path? */
+function literalCanContainGlobMatch(literal: string[], glob: string): boolean {
+  const segments = glob.split("/");
+  // Embedded double stars can span separators too. Reserve the subtree when
+  // its prefix is compatible but segment-by-segment matching cannot decide.
+  if (segments.some((segment) => segment !== "**" && segment.includes("**"))) {
+    return true;
+  }
+
+  let positions = new Set([0]);
+  for (const part of literal) {
+    const next = new Set<number>();
+    for (const start of positions) {
+      let index = start;
+      while (segments[index] === "**") {
+        next.add(index); // Consume the segment and let ** match more.
+        index += 1; // Or let ** match zero segments.
+      }
+      const pattern = segments[index];
+      if (pattern !== undefined && globToRegExp(pattern).test(part)) {
+        next.add(index + 1);
+      }
+    }
+    if (next.size === 0) return false;
+    positions = next;
+  }
+  return true;
+}
+
 /** True when two normalized patterns may refer to a common path. */
 export function scopePatternsOverlap(a: string, b: string): boolean {
   if (a === b) return true;
@@ -143,9 +172,11 @@ export function scopePatternsOverlap(a: string, b: string): boolean {
   const [glob, literal, globBase, litSegs] = aGlob
     ? [a, b, aBase, bBase]
     : [b, a, bBase, aBase];
-  // The literal is a directory that contains the glob's root, or the glob
-  // matches the literal (or one of its parent directories).
-  return isSegmentPrefix(litSegs, globBase) || globCoversLiteral(glob, literal);
+  return (
+    isSegmentPrefix(litSegs, globBase) ||
+    globCoversLiteral(glob, literal) ||
+    (isSegmentPrefix(globBase, litSegs) && literalCanContainGlobMatch(litSegs, glob))
+  );
 }
 
 /** Returns the overlapping pairs between two scopes (empty when disjoint). */

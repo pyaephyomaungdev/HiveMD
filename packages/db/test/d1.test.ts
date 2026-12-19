@@ -4,6 +4,7 @@ import {
   D1HivemarkRepository,
   HttpD1RestExecutor,
   WorkerD1BindingExecutor,
+  claimNextTaskWithScopeGuard,
   parseD1ConnectionConfig,
   sanitizeLogPayload,
   validateCloudflareResourceId,
@@ -52,6 +53,42 @@ function createSqliteBackedD1Mock(): D1DatabaseLike {
 }
 
 describe("Cloudflare D1 adapter & security", () => {
+  it("claims only one overlapping task when concurrent agents target different rows", async () => {
+    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
+    await repo.initialize();
+    const ws = await repo.ensureWorkspace({ slug: "scopes", name: "Scopes", vaultPath: "cloudflare-d1://vault" });
+    const tasks = [
+      ["TASK-001", "apps/*/src/**"],
+      ["TASK-002", "apps/web"],
+      ["TASK-003", "packages/db"],
+    ] as const;
+    for (const [id, scope] of tasks) {
+      const node = await repo.upsertNode({
+        workspaceId: ws.id,
+        slug: id.toLowerCase(),
+        relPath: `tasks/${id}.md`,
+        nodeType: "task",
+        title: id,
+        contentHash: id,
+        frontmatter: { scope: [scope] },
+        wordCount: 1,
+        mtimeMs: 1,
+      });
+      await repo.createTask({ workspaceId: ws.id, id, nodeId: node.id, title: id, complexity: "low" });
+    }
+
+    const [first, second, disjoint] = await Promise.all(
+      tasks.map(([taskId]) =>
+        claimNextTaskWithScopeGuard(repo, { workspaceId: ws.id, agentId: taskId, taskId })
+      )
+    );
+    expect([first?.task, second?.task].filter(Boolean)).toHaveLength(1);
+    expect(first?.task ? second?.conflicts[0]?.blockedBy : first?.conflicts[0]?.blockedBy)
+      .toBe(first?.task?.id ?? second?.task?.id);
+    expect(disjoint?.task?.id).toBe("TASK-003");
+    await repo.close();
+  });
+
   it("supports atomic claimNextTask, dependency unlock, and token lifecycle", async () => {
     const mockD1 = createSqliteBackedD1Mock();
     const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(mockD1));

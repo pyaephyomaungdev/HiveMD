@@ -1,18 +1,11 @@
-import { ArrowRight, FileText, Lock, ShieldCheck } from "lucide-react";
+import { FileText, Lock, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { BrandMark } from "@/components/ui/brand-mark";
-import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export type LegalPageKind = "privacy" | "terms" | "security";
 
 export interface LegalPageProps {
   page: LegalPageKind;
   onSelectPage: (page: LegalPageKind) => void;
-  onOpenDocs: () => void;
-  onOpenDashboard: () => void;
-  onNavigateLanding: () => void;
 }
 
 const LEGAL_TABS: Array<{
@@ -28,40 +21,9 @@ const LEGAL_TABS: Array<{
 export function LegalPage({
   page,
   onSelectPage,
-  onOpenDocs,
-  onOpenDashboard,
-  onNavigateLanding,
 }: LegalPageProps) {
   return (
-    <div className="flex h-dvh w-screen flex-col overflow-hidden bg-hm-canvas text-hm-ink">
-      {/* Top Navbar */}
-      <header className="flex h-16 shrink-0 items-center justify-between border-b border-hm-border bg-hm-surface px-6">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onNavigateLanding}
-            className="flex items-center gap-2.5 text-[15px] font-medium text-hm-ink cursor-pointer"
-          >
-            <BrandMark className="h-6 w-6" />
-            <span>HiveMD</span>
-          </button>
-          <Badge tone="neutral" className="font-mono text-[11px]">
-            Trust &amp; Legal
-          </Badge>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <ThemeToggle />
-          <Button variant="ghost" size="sm" onClick={onOpenDocs}>
-            Docs
-          </Button>
-          <Button variant="primary" size="sm" onClick={onOpenDashboard}>
-            Open Dashboard
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </header>
-
+    <div className="w-full bg-hm-canvas text-hm-ink">
       {/* Sub-navigation Tabs */}
       <div className="shrink-0 border-b border-hm-border bg-hm-subtle/60 px-6 py-2.5">
         <div className="mx-auto flex max-w-[860px] flex-wrap items-center gap-2">
@@ -91,8 +53,7 @@ export function LegalPage({
         </div>
       </div>
 
-      {/* Scrollable Legal Content */}
-      <ScrollArea className="flex-1 min-h-0" viewportClassName="p-6 lg:p-10">
+      <main className="px-4 py-6 sm:px-6 lg:py-10">
         <article className="mx-auto max-w-[860px] space-y-6 pb-12 text-[14px] leading-relaxed text-hm-ink-muted">
           {page === "privacy" && (
             <div className="rounded-[12px] border border-hm-border bg-hm-surface p-6 space-y-5">
@@ -410,7 +371,7 @@ export function LegalPage({
             </div>
           )}
         </article>
-      </ScrollArea>
+      </main>
     </div>
   );
 }

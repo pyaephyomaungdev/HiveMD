@@ -3,7 +3,6 @@ import {
   Check,
   ChevronDown,
   Coffee,
-  Copy,
   HardDrive,
   Heart,
   ShieldCheck,
@@ -15,6 +14,8 @@ import { AgentLogoSvg, type AgentBrandId } from "@/components/ui/agent-logos";
 import { Badge } from "@/components/ui/badge";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { INSTALL_COMMAND, WORKSPACE_LABEL } from "@/data/site";
 
 export type LegalKind = "privacy" | "terms" | "security";
 
@@ -51,34 +52,12 @@ function SectionHeading({
 
 /** Copyable install command, the hero's secondary action. */
 export function InstallCommand() {
-  const [copied, setCopied] = useState(false);
-  const command = "npx -y hivemd@latest init";
-
-  const handleCopy = () => {
-    void navigator.clipboard?.writeText(command).catch(() => undefined);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
-  };
-
   return (
-    <div className="inline-flex h-11 max-w-full items-center gap-3 rounded-[8px] border border-hm-border bg-hm-surface pl-4 pr-1.5 transition-colors hover:border-hm-border-strong">
-      <span aria-hidden="true" className="font-mono text-[13px] text-hm-ink-muted">
-        $
-      </span>
-      <code className="truncate font-mono text-[13px] text-hm-ink">{command}</code>
-      <button
-        type="button"
-        onClick={handleCopy}
-        aria-label="Copy setup command"
-        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium text-hm-ink-muted transition-colors hover:bg-hm-subtle hover:text-hm-ink active:translate-y-px"
-      >
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-hm-accent" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" />
-        )}
-        {copied ? "Copied" : "Copy"}
-      </button>
+    <div className="flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-hm-border bg-hm-surface px-2.5 py-1">
+      <code className="min-w-0 break-words px-1 font-mono text-[12px] text-hm-ink sm:text-[13px]">
+        {INSTALL_COMMAND}
+      </code>
+      <CopyButton text={INSTALL_COMMAND} label="Copy" />
     </div>
   );
 }
@@ -173,10 +152,10 @@ export function HeroBoardPreview() {
   return (
     <figure
       aria-label="HiveMD task board with verified evidence for TASK-042"
-      className="overflow-hidden rounded-[14px] border border-hm-border bg-hm-surface shadow-[0_8px_24px_rgba(23,22,20,0.06)]"
+      className="min-w-0 overflow-hidden rounded-[14px] border border-hm-border bg-hm-surface"
     >
       <div className="flex h-11 items-center justify-between border-b border-hm-border px-4">
-        <span className="text-[13px] font-medium text-hm-ink">Task Board</span>
+        <span className="text-[13px] font-medium text-hm-ink">Example task board</span>
         <span className="font-mono text-[12px] text-hm-ink-muted">vault/tasks</span>
       </div>
 
@@ -193,13 +172,12 @@ export function HeroBoardPreview() {
             {column.tasks.map((task) => (
               <div
                 key={task.id}
-                className={`rounded-[8px] border bg-hm-surface p-3 ${
-                  task.tone === "done" ? "border-hm-accent-border" : "border-hm-border"
-                }`}
+                className={`border-t bg-hm-surface px-2 py-3 ${task.tone === "done" ? "border-hm-accent-border" : "border-hm-border"
+                  }`}
               >
-                <div className="font-mono text-[11px] text-hm-ink-muted">{task.id}</div>
+                <div className="font-mono text-[12px] text-hm-ink-muted">{task.id}</div>
                 <p className="mt-1 text-[13px] leading-[1.4] text-hm-ink">{task.title}</p>
-                <div className="mt-3 text-[11px] text-hm-ink-muted font-mono">{task.meta}</div>
+                <div className="mt-3 text-[12px] text-hm-ink-muted font-mono">{task.meta}</div>
               </div>
             ))}
           </div>
@@ -215,7 +193,7 @@ export function HeroBoardPreview() {
           {EVIDENCE_ROWS.map((row) => (
             <div
               key={row.check}
-              className="grid grid-cols-[16px_96px_1fr] items-center gap-3 px-3 py-2.5 font-mono text-[12px] sm:grid-cols-[16px_104px_1fr_auto]"
+              className="grid grid-cols-[16px_minmax(0,0.8fr)_minmax(0,1fr)] items-center gap-3 px-3 py-2.5 font-mono text-[12px] sm:grid-cols-[16px_104px_1fr_auto]"
             >
               <Check className="h-4 w-4 text-hm-accent" aria-hidden="true" />
               <dt className="text-hm-ink-muted">{row.check}</dt>
@@ -274,7 +252,7 @@ export function FeaturesSection() {
       name: "One-step IDE connect",
       mechanism: "hivemd connect (.bak backup)",
       detail:
-        "Detects Antigravity, Claude Code, Cursor, and ZCode on your machine and registers HiveMD without touching your other MCP servers.",
+        "Connects detected coding tools and backs up their existing MCP configuration.",
     },
   ];
 
@@ -296,7 +274,7 @@ export function FeaturesSection() {
   return (
     <section
       id="features"
-      className="scroll-mt-16 border-t border-hm-border bg-hm-canvas"
+      className="scroll-mt-6 border-t border-hm-border bg-hm-canvas"
     >
       <div className="mx-auto grid max-w-[1160px] gap-12 px-6 py-20 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
         <div className="space-y-6 lg:sticky lg:top-24">
@@ -358,21 +336,7 @@ export function FeaturesSection() {
 
 /** Unified 2-pane CLI + Browser Workflow Workbench (replaces 01/02/03 card row). */
 export function HowItWorksSection() {
-  const [copied, setCopied] = useState(false);
-  const terminalText = [
-    "$ pnpm run setup",
-    "? Choose workspace lane:  ❯ Personal Mode (Offline SQLite WAL)",
-    "? Select IDEs to connect: ◉ Antigravity  ◉ Claude Code  ◉ Cursor  ◉ ZCode",
-    "✓ Connected 4 IDEs (.bak backups saved)",
-    "$ pnpm run open",
-    "Opening HiveMD in browser: http://hivemd.localhost:4310",
-  ].join("\n");
-
-  const handleCopy = () => {
-    void navigator.clipboard?.writeText("pnpm run setup && pnpm run open").catch(() => undefined);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
-  };
+  const terminalText = "pnpm run setup\npnpm run connect\npnpm run open";
 
   const rows = [
     {
@@ -392,12 +356,12 @@ export function HowItWorksSection() {
   return (
     <section
       id="how-it-works"
-      className="scroll-mt-16 border-y border-hm-border bg-hm-surface py-20"
+      className="scroll-mt-6 border-y border-hm-border bg-hm-surface py-20"
     >
       <div className="mx-auto max-w-[1160px] px-6">
         <SectionHeading
-          title="Three commands from clone to first claimed task"
-          subtitle="IDE agents do not scan open ports on their own; HiveMD detects their config files and registers itself safely."
+          title="Set up HiveMD from source"
+          subtitle="Run these commands from a cloned HiveMD repository."
         />
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
@@ -408,18 +372,7 @@ export function HowItWorksSection() {
                 <Terminal className="h-3.5 w-3.5 text-hm-accent" />
                 <span>hivemd-setup</span>
               </div>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-medium text-hm-ink-muted transition-colors hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
-              >
-                {copied ? (
-                  <Check className="h-3 w-3 text-hm-accent" />
-                ) : (
-                  <Copy className="h-3 w-3" />
-                )}
-                {copied ? "Copied" : "Copy commands"}
-              </button>
+              <CopyButton text={terminalText} label="Copy commands" />
             </div>
             <pre className="p-4 font-mono text-[12px] leading-[1.7] text-hm-ink whitespace-pre-wrap break-words">
               <code>{terminalText}</code>
@@ -466,7 +419,7 @@ export function ModesSection({
   return (
     <section
       id="modes"
-      className="scroll-mt-16 mx-auto max-w-[1160px] px-6 py-20"
+      className="scroll-mt-6 mx-auto max-w-[1160px] px-6 py-20"
     >
       <SectionHeading
         title="Start solo, switch to a team lane when you need it"
@@ -583,7 +536,7 @@ export function TrustSection({
   return (
     <section
       id="trust"
-      className="scroll-mt-16 border-y border-hm-border bg-hm-surface py-20"
+      className="scroll-mt-6 border-y border-hm-border bg-hm-surface py-20"
     >
       <div className="mx-auto max-w-[1160px] px-6">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -657,7 +610,7 @@ export function FaqSection() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="scroll-mt-16 mx-auto max-w-[1160px] px-6 py-20"
+      className="scroll-mt-6 mx-auto max-w-[1160px] px-6 py-20"
     >
       <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="max-w-[44ch]">
@@ -719,16 +672,15 @@ export function FinalCta({
       <div className="mx-auto flex max-w-[1160px] flex-col items-start justify-between gap-6 px-6 py-16 md:flex-row md:items-center">
         <div className="max-w-[52ch]">
           <h2 className="text-balance text-[28px] font-medium leading-[1.2] tracking-[-0.01em] text-hm-ink">
-            Give your coding agents a shared memory
+            Open a workspace
           </h2>
           <p className="mt-2.5 text-[15px] leading-[1.6] text-hm-ink-muted">
-            Open the live dashboard, or read the docs and connect your IDEs in
-            about a minute.
+            Explore the board and vault or connect your coding tools using the setup guide.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary" size="md" onClick={onOpenDashboard}>
-            Open Dashboard
+            {WORKSPACE_LABEL}
             <ArrowRight className="h-4 w-4" />
           </Button>
           {onOpenDocs && (
@@ -886,21 +838,6 @@ export function LandingFooter({
               Buy Me a Coffee
             </a>
           </div>
-        </div>
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none overflow-hidden px-6 pt-4 text-center"
-        style={{
-          maskImage:
-            "linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%)",
-          WebkitMaskImage:
-            "linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%)",
-        }}
-      >
-        <div className="mx-auto mb-0 sm:-mb-2 max-w-[1160px] whitespace-nowrap text-[clamp(1.55rem,7.6vw,6.85rem)] font-medium leading-[0.9] tracking-[-0.03em] text-hm-ink/[0.13]">
-          Pyae Phyo Maung
         </div>
       </div>
     </footer>

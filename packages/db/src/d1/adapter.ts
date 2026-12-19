@@ -36,6 +36,7 @@ import type {
 } from "../repository.js";
 import { assertRenewableLease } from "../repository.js";
 import { sanitizeLogPayload } from "../sanitize.js";
+import { sqliteScopeSnapshotCondition } from "../scope-guard.js";
 import type { D1Executor } from "./client.js";
 
 type D1Row = Record<string, unknown>;
@@ -789,6 +790,10 @@ export class D1HivemarkRepository implements HivemarkRepository {
       subClauses.push(`t.id NOT IN (${excluded.map(() => "?").join(", ")})`);
       subParams.push(...excluded);
     }
+    if (input.scopeSnapshot) {
+      subClauses.push(sqliteScopeSnapshotCondition);
+      subParams.push(JSON.stringify(input.scopeSnapshot), nowMs);
+    }
 
     subClauses.push(
       `NOT EXISTS (
@@ -834,7 +839,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
 
     const params: unknown[] = [
       input.agentId,
-      input.resolvedModel ?? null,
+      input.preserveResolvedModel ? null : input.resolvedModel ?? null,
       nowMs,
       leaseExpiresMs,
       nowMs,
@@ -1027,13 +1032,17 @@ export class D1HivemarkRepository implements HivemarkRepository {
   async releaseLock(
     workspaceId: string,
     taskId: string,
-    actorId: string
+    actorId: string,
+    expectedVersion?: number
   ): Promise<TaskRecord> {
     await this.ensureReady();
     const id = taskId.toUpperCase();
     const existing = await this.getTask(workspaceId, id);
     if (!existing) {
       throw new Error(`Task not found: ${id}`);
+    }
+    if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+      throw new Error(`Concurrent modification on task ${id}`);
     }
     assertValidTaskTransition(existing.status, "ready");
     const nowMs = Date.now();

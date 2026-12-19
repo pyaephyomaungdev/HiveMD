@@ -1,8 +1,8 @@
 import { findScopeOverlaps, parseTaskScope } from "@hivemark/core";
 import type {
   ClaimNextTaskInput,
+  ClaimScopeSnapshot,
   HivemarkRepository,
-  NodeRecord,
   TaskRecord,
 } from "./repository.js";
 
@@ -26,27 +26,6 @@ const MAX_CLAIM_ATTEMPTS = 5;
 function isActive(task: TaskRecord, nowMs: number): boolean {
   if (task.status !== "claimed" && task.status !== "in_progress") return false;
   return !task.leaseExpiresAt || task.leaseExpiresAt.getTime() > nowMs;
-}
-
-/** Deterministic "who claimed first" order, so racing agents agree on a winner. */
-function claimedBefore(a: TaskRecord, b: TaskRecord): boolean {
-  const am = a.claimedAt?.getTime() ?? 0;
-  const bm = b.claimedAt?.getTime() ?? 0;
-  return am !== bm ? am < bm : a.id < b.id;
-}
-
-async function loadScopes(
-  repo: HivemarkRepository,
-  workspaceId: string
-): Promise<Map<string, string[]>> {
-  const nodes: NodeRecord[] = await repo.listNodes(workspaceId);
-  const byNode = new Map<string, string[]>();
-  for (const node of nodes) {
-    if (node.nodeType !== "task") continue;
-    const scope = parseTaskScope(node.frontmatter);
-    if (scope.length > 0) byNode.set(node.id, scope);
-  }
-  return byNode;
 }
 
 function scopeOf(task: TaskRecord, scopes: Map<string, string[]>): string[] {
@@ -75,93 +54,88 @@ function conflictsFor(
   return null;
 }
 
+/** SQLite and D1 share the same JSON representation for the scope snapshot. */
+export const sqliteScopeSnapshotCondition = `
+  EXISTS (
+    SELECT 1 FROM (SELECT json(?) AS snapshot) AS guard
+    JOIN nodes AS candidate_node ON candidate_node.id = t.node_id
+    WHERE guard.snapshot -> '$.blocked' -> t.id IS NULL
+      AND guard.snapshot -> '$.tasks' ->> t.id = t.node_id
+      AND guard.snapshot -> '$.nodes' -> candidate_node.id ->> 'type' = candidate_node.node_type
+      AND guard.snapshot -> '$.nodes' -> candidate_node.id -> 'scope'
+          = COALESCE(candidate_node.frontmatter_json -> 'scope', 'null')
+      AND NOT EXISTS (
+        SELECT 1 FROM tasks AS holder
+        JOIN nodes AS holder_node ON holder_node.id = holder.node_id
+        WHERE holder.workspace_id = t.workspace_id
+          AND holder.status IN ('claimed', 'in_progress')
+          AND (holder.lease_expires_at IS NULL OR holder.lease_expires_at > ?)
+          AND (
+            (guard.snapshot -> '$.active' ->> holder.id) IS NOT holder.node_id
+            OR (guard.snapshot -> '$.nodes' -> holder_node.id ->> 'type') IS NOT holder_node.node_type
+            OR (guard.snapshot -> '$.nodes' -> holder_node.id -> 'scope')
+               IS NOT COALESCE(holder_node.frontmatter_json -> 'scope', 'null')
+          )
+      )
+  )
+`;
+
 /**
- * Claims the next ready task while honouring task path scopes ("path locks"):
- * a ready task whose `scope` overlaps the scope of a claimed/in_progress task
- * is skipped.
- *
- * Works on every repository dialect without schema changes. The pre-check is
- * not atomic with the claim, so after claiming we re-check: if another agent
- * concurrently claimed an overlapping task *earlier*, we release ours and try
- * the next candidate. Both agents use the same ordering, so exactly one wins.
+ * Evaluate path patterns in JS, then let the repository claim only if every
+ * current holder and the selected candidate still match the evaluated scopes.
+ * A competing claim can invalidate the snapshot without publishing a claim
+ * that would need to be rolled back.
  */
 export async function claimNextTaskWithScopeGuard(
   repo: HivemarkRepository,
   input: ClaimNextTaskInput
 ): Promise<ScopedClaimResult> {
-  const excluded = new Set((input.excludeTaskIds ?? []).map((id) => id.toUpperCase()));
-  const conflicts = new Map<string, ScopeConflict>();
+  let previousSnapshot: string | undefined;
+  let conflicts: ScopeConflict[] = [];
 
   for (let attempt = 0; attempt < MAX_CLAIM_ATTEMPTS; attempt += 1) {
     const nowMs = Date.now();
-    const tasks = await repo.listTasks(input.workspaceId);
-    let scopes = new Map<string, string[]>();
-    const active = tasks.filter((t) => isActive(t, nowMs));
-    if (active.length > 0) {
-      scopes = await loadScopes(repo, input.workspaceId);
-      const scopedHolders = active.filter((t) => scopeOf(t, scopes).length > 0);
-      if (scopedHolders.length > 0) {
-        for (const t of tasks) {
-          if (t.status !== "ready") continue;
-          const conflict = conflictsFor(t, scopeOf(t, scopes), scopedHolders, scopes);
-          if (conflict) {
-            excluded.add(t.id.toUpperCase());
-            conflicts.set(t.id, conflict);
-          }
-        }
-      }
-    }
-
-    if (input.taskId && excluded.has(input.taskId.toUpperCase())) {
-      return { task: null, scope: [], conflicts: [...conflicts.values()] };
-    }
-
-    const claimed = await repo.claimNextTask({
-      ...input,
-      excludeTaskIds: [...excluded],
-    });
-    if (!claimed) {
-      return { task: null, scope: [], conflicts: [...conflicts.values()] };
-    }
-
-    if (active.length === 0) {
-      scopes = await loadScopes(repo, input.workspaceId);
-    }
-    const claimedScope = scopeOf(claimed, scopes);
-    if (claimedScope.length === 0) {
-      return { task: claimed, scope: [], conflicts: [...conflicts.values()] };
-    }
-
-    // Post-claim check against tasks claimed concurrently by other agents.
-    const after = await repo.listTasks(input.workspaceId);
-    const afterNow = Date.now();
-    const rivals = after.filter(
-      (t) => t.id !== claimed.id && isActive(t, afterNow) && claimedBefore(t, claimed)
+    const [tasks, workspaceNodes] = await Promise.all([
+      repo.listTasks(input.workspaceId),
+      repo.listNodes(input.workspaceId),
+    ]);
+    const taskNodeIds = new Set(tasks.map((task) => task.nodeId));
+    const nodes = workspaceNodes.filter((node) => taskNodeIds.has(node.id));
+    const holders = tasks.filter((task) => isActive(task, nowMs));
+    const scopes = new Map(
+      nodes.filter((node) => node.nodeType === "task").map((node) => [
+        node.id,
+        parseTaskScope(node.frontmatter),
+      ])
     );
-    if (rivals.some((r) => !scopes.has(r.nodeId))) {
-      scopes = await loadScopes(repo, input.workspaceId);
-    }
-    const lost = conflictsFor(claimed, claimedScope, rivals, scopes);
-    if (!lost) {
-      return { task: claimed, scope: claimedScope, conflicts: [...conflicts.values()] };
+    conflicts = [];
+    const blocked: Array<[string, true]> = [];
+    for (const task of tasks) {
+      const conflict = conflictsFor(task, scopeOf(task, scopes), holders, scopes);
+      if (!conflict) continue;
+      blocked.push([task.id, true]);
+      if (task.status === "ready") conflicts.push(conflict);
     }
 
-    await repo.releaseLock(input.workspaceId, claimed.id, input.agentId);
-    await repo.appendLog({
-      workspaceId: input.workspaceId,
-      taskId: claimed.id,
-      agentId: input.agentId,
-      action: "task.scope_conflict",
-      payload: { blockedBy: lost.blockedBy, overlaps: lost.overlaps },
-    });
-    excluded.add(claimed.id.toUpperCase());
-    conflicts.set(claimed.id, lost);
-    if (input.taskId) {
-      return { task: null, scope: [], conflicts: [...conflicts.values()] };
-    }
+    const scopeSnapshot: ClaimScopeSnapshot = {
+      nodes: Object.fromEntries(nodes.map((node) => [
+        node.id,
+        { type: node.nodeType, scope: node.frontmatter.scope ?? null },
+      ])),
+      tasks: Object.fromEntries(tasks.map((task) => [task.id, task.nodeId])),
+      active: Object.fromEntries(holders.map((task) => [task.id, task.nodeId])),
+      blocked: Object.fromEntries(blocked),
+    };
+
+    const fingerprint = JSON.stringify(scopeSnapshot);
+    if (fingerprint === previousSnapshot) break;
+    previousSnapshot = fingerprint;
+
+    const task = await repo.claimNextTask({ ...input, scopeSnapshot });
+    if (task) return { task, scope: scopeOf(task, scopes), conflicts };
   }
 
-  return { task: null, scope: [], conflicts: [...conflicts.values()] };
+  return { task: null, scope: [], conflicts };
 }
 
 /** Human-readable reason for a claim that was blocked by path scopes. */

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { CHANGELOG, formatReleaseDate, splitInlineCode } from "@/data/changelog";
@@ -35,10 +35,20 @@ describe("changelog", () => {
     window.history.pushState({}, "", "/changelog");
     render(<App />);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Changelog" })).toBeInTheDocument();
+    const title = await screen.findByRole("heading", { level: 1, name: "Changelog" });
+    expect(screen.getByRole("region", { name: "Page content" })).toContainElement(title);
     expect(
       screen.getByRole("heading", { name: "Path locks, task worktrees and safer self-update" })
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "v0.1.10" })).toHaveAttribute("href", "#v0.1.10");
+
+    const header = screen.getByRole("banner");
+    expect(header).toHaveClass("fixed", "top-0");
+    expect(screen.getByRole("region", { name: "Page content" })).not.toContainElement(header);
+    const navigation = within(header).getByRole("navigation", { name: "Site navigation" });
+    expect(within(navigation).getByRole("link", { name: "Changelog" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(within(navigation).getByRole("link", { name: "Docs" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Documentation" })).toBeInTheDocument();
+    expect(screen.getByRole("banner")).toHaveClass("fixed", "top-0");
   });
 });

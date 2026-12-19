@@ -22,7 +22,7 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0F6B54?style=for-the-badge" alt="License: MIT" /></a>
-    <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D22.5.0-171614?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js >= 22.5.0" /></a>
+    <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D22.13.0-171614?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js >= 22.13.0" /></a>
     <a href="https://pnpm.io/"><img src="https://img.shields.io/badge/pnpm-10.12-F69220?style=for-the-badge&logo=pnpm&logoColor=white" alt="pnpm 10" /></a>
     <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.9-1D4ED8?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" /></a>
     <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Stdio%20%2B%20Streamable%20HTTP-0F6B54?style=for-the-badge" alt="MCP Stdio + Streamable HTTP" /></a>

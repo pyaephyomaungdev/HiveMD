@@ -11,6 +11,7 @@ import {
   Unlock,
   X,
 } from "lucide-react";
+import { ScrollTextarea } from "@/components/ui/scroll-textarea";
 import { useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -333,13 +334,13 @@ export function TaskDrawer({
           >
             Handoff Notes
           </label>
-          <textarea
+          <ScrollTextarea
             id="hm-handoff-notes"
             rows={2}
             value={handoffNotes}
             onChange={(e) => setHandoffNotes(e.target.value)}
             placeholder="Summarize current progress and next steps..."
-            className="w-full rounded-[6px] border border-hm-border bg-hm-surface px-2.5 py-1.5 text-[13px] text-hm-ink"
+            className="w-full"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <DropdownSelect
