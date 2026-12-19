@@ -188,7 +188,7 @@ export interface TaskCheckpoint {
   next_step: string;
   context?: { decisions?: string[]; references?: string[]; blocker?: string };
   tests?: Array<{ command: string; exit_code: number; summary?: string }>;
-  git?: { branch?: string; base_sha?: string; commit_sha?: string; dirty?: boolean; changed_files?: string[] };
+  git?: { branch?: string; base_sha?: string; commit_sha?: string; published_branch?: string; dirty?: boolean; changed_files?: string[] };
 }
 
 export interface TaskGitActivity {

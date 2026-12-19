@@ -74,6 +74,7 @@ When the user invokes \`/next-hivemd\` (or asks you to pick up the next HiveMD t
    - Run the project's real test/typecheck/lint suite and record the exact passing summary.
    - Commit your changes cleanly in git (\`git commit\`).
    - Capture decisions, references, and blockers in \`report_progress.context\`. If you open a GitHub PR, call \`link_task_pull_request\` with its URL and the active claim before handing off or completing.
+   - For a cross-machine handoff, include \`git.published_branch\` with \`commit_sha\` and \`dirty: false\` in the checkpoint after verifying the remote branch contains the commit.
 5. **Complete or Handoff:**
    - If all requirements and tests pass: call \`complete_task\` with \`task_id\` and \`evidence: { git_commit: { commitSha }, test_output: { command, exitCode: 0, summary, passedCount } }\`.
    - Never mark a task done without real evidence. If blocked or needing a higher-tier model, call \`handoff_task\` with \`task_id\`, \`next_complexity\`, and clear \`notes\`. If you need to abandon a task without handoff notes, call \`release_task_lock\`.

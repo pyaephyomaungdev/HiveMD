@@ -237,7 +237,7 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
             summary: "Cloud checkpoint",
             next_step: "Finish smoke test",
             context: { references: ["knowledge/smoke-test.md"] },
-            git: { branch: "hivemd/task-001", commit_sha: "a".repeat(40) },
+            git: { branch: "hivemd/task-001", commit_sha: "a".repeat(40), dirty: false, published_branch: "handoff/task-001" },
           },
         },
       }),
@@ -327,6 +327,7 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     const resumedBody = await resume.text();
     expect(resumedBody).toContain("Finish smoke test");
     expect(resumedBody).toContain("knowledge/smoke-test.md");
+    expect(resumedBody).toContain("handoff/task-001");
     const resumedDetails = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001", {
       headers: { Authorization: `Bearer ${adminToken}` },
     }), env);

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { TaskPullRequests } from "./TaskPullRequests";
+import { TaskResumeReadiness } from "./TaskResumeReadiness";
 import { Button } from "@/components/ui/button";
-import { CopyButton } from "@/components/ui/copy-button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { TaskActivityEvent, TaskCheckpoint, TaskGitActivity, TaskGitDiff, TaskItem, TaskPullRequest, TaskPullRequestDetails } from "@/data/types";
 
@@ -17,17 +17,9 @@ interface TaskActivityProps {
 
 export function TaskActivity({ task, checkpoints, git, fetchDiff, pullRequests = [], events = [], fetchPullRequest }: TaskActivityProps) {
   const latest = checkpoints[0];
-  const [resumeOpen, setResumeOpen] = useState(false);
-  const [checkpointId, setCheckpointId] = useState("");
-  const [stopped, setStopped] = useState(false);
   const [diff, setDiff] = useState<TaskGitDiff | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState(false);
-  const expired = task.leaseExpiresAt && Date.parse(task.leaseExpiresAt) <= Date.now();
-  const canResume = task.status === "ready" ||
-    ((task.status === "claimed" || task.status === "in_progress") && expired);
-  const selected = checkpoints.find((item) => item.id === checkpointId) ?? latest;
-  const instruction = `Call HiveMD's resume_task MCP tool for task ${task.id} with checkpoint_id ${selected?.id}, current_model "auto", and previous_agent_stopped true. Read the returned checkpoint and verify the checkout before editing.`;
 
   const loadDiff = async () => {
     setDiffLoading(true);
@@ -60,38 +52,7 @@ export function TaskActivity({ task, checkpoints, git, fetchDiff, pullRequests =
                 </ol>
               </details>
             )}
-            {canResume && (
-              <>
-                <Button variant="outline" size="sm" aria-expanded={resumeOpen} onClick={() => setResumeOpen((open) => !open)}>
-                  Resume from checkpoint
-                </Button>
-                {resumeOpen && (
-                  <div className="space-y-2 text-[12px] text-hm-ink-muted">
-                    {checkpoints.length > 1 && (
-                      <select aria-label="Checkpoint to resume" value={selected?.id} onChange={(e) => setCheckpointId(e.target.value)}
-                        className="min-h-8 w-full rounded-md border border-hm-border bg-hm-surface px-2">
-                        {checkpoints.map((checkpoint) => (
-                          <option key={checkpoint.id} value={checkpoint.id}>
-                            {new Date(checkpoint.createdAt).toLocaleString()} · {checkpoint.agentId}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <label className="flex items-start gap-2">
-                      <input className="mt-0.5" type="checkbox" checked={stopped} onChange={(e) => setStopped(e.target.checked)} />
-                      <span>The previous agent has stopped editing the task.</span>
-                    </label>
-                    {stopped && (
-                      <>
-                        <p>Give this instruction to the next agent in its MCP client.</p>
-                        <p className="break-words rounded-md bg-hm-subtle p-2 text-hm-ink">{instruction}</p>
-                        <CopyButton text={instruction} label="Copy resume instruction" />
-                      </>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
+            <TaskResumeReadiness task={task} checkpoints={checkpoints} />
           </>
         ) : <p className="text-[12px] text-hm-ink-muted">No checkpoints yet. Agents can save one with <code>report_progress</code>.</p>}
         {events.length > 0 && (

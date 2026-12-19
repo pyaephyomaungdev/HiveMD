@@ -214,6 +214,8 @@ HiveMD exposes **18 MCP tools** and the `next-task` workflow prompt over **Stdio
 
 Use `report_progress` after milestones and before handing off. Put decisions, vault note or repository paths, and blockers in its optional `context` object. Keep longer cross-task decisions in vault notes and use `get_graph_context` to find linked material. The Task Inspector shows recent HiveMD events and structured checkpoints. Agent sessions outside HiveMD are captured through these reports.
 
+For a cross-machine handoff, include `git.commit_sha`, `git.dirty: false` and `git.published_branch` in `report_progress` after verifying the branch in the shared repository contains the checkpoint commit. In the Task Inspector, **Resume readiness** shows whether the agent reported a fetchable commit or the original checkout is still needed. Copy the selected checkpoint's resume instruction and use it with the same HiveMD workspace. Confirm the previous agent has stopped before reusing its worktree.
+
 Attach each PR with `link_task_pull_request` before giving up the lease. In the Inspector, **Load GitHub details** reads the current status, checks and commit statuses for the PR head, and files with links to the full diffs. For merged PRs, HiveMD also shows the GitHub-recorded merge commit and its files. A rebase can land several commits, so the PR's complete file list is shown separately.
 
 Public GitHub repositories work in standalone, Nest and Cloudflare. For a private repository, set `HIVEMD_GITHUB_REPOSITORY=owner/repo` and `HIVEMD_GITHUB_TOKEN` on the backend. Use a fine-grained token scoped to that repository with read access to Pull requests, Contents, Checks, and Commit statuses. For a Cloudflare Worker, configure the token as a Worker secret. Users can still open saved links directly on GitHub when HiveMD has no repository credentials.
@@ -293,6 +295,8 @@ The dashboard also serves these notes at `/changelog` (source: `apps/web/src/dat
 * The MCP `get_task` tool includes recent checkpoints, and the local and Cloudflare `next-task` prompt guides agents through saving progress and resuming work.
 * Attach GitHub PRs with `link_task_pull_request`. The Task Inspector shows PR status, CI checks on the PR head, and changed files with links to the PR diff and recorded merge commit. Agents can fetch the same details with `get_task_pull_request`.
 * Inspect recent task events and share decisions, references, and blockers through checkpoints saved with `report_progress` and loaded with `resume_task`.
+* The Task Inspector shows cross-machine resume readiness and lets you copy an instruction for the selected checkpoint.
+* The mobile Board header grows to fit wrapped controls.
 * Landing, Docs, Legal and Changelog share a fixed header. The content scrollbar starts below it, and app scroll regions use shadcn `ScrollArea`.
 * On narrow screens, Vault uses a full-width editor with a file drawer, the Board stacks columns with a status filter, and Docs keeps the Dashboard action visible.
 * Improved dark-mode primary button contrast and corrected clipboard feedback. Copy controls report success after the clipboard write completes.

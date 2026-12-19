@@ -543,15 +543,20 @@ export class HivemarkService {
     if (!task) throw new Error(`Task not found: ${input.task_id}`);
     assertCurrentTaskLease(task, input.agent_id ?? this.defaultAgentId, new Date(input.claimed_at), Date.now());
     const git = (await this.readLocalTaskGit(task))?.git;
+    if (!git?.branch) return recordTaskProgress(this.repo, this.workspace.id, this.defaultAgentId, input);
+    const publishedBranch = git.headSha?.toLowerCase() === input.git?.commit_sha?.toLowerCase()
+      ? input.git?.published_branch
+      : undefined;
     return recordTaskProgress(this.repo, this.workspace.id, this.defaultAgentId, {
       ...input,
-      ...(git?.source === "local" ? { git: {
+      git: {
         branch: git.branch,
-        base_sha: git.baseSha,
-        commit_sha: git.headSha,
-        dirty: git.dirty,
+        ...(git.baseSha && { base_sha: git.baseSha }),
+        ...(git.headSha && { commit_sha: git.headSha }),
+        ...(publishedBranch && { published_branch: publishedBranch }),
+        ...(git.dirty !== undefined && { dirty: git.dirty }),
         changed_files: git.files,
-      } } : {}),
+      },
     });
   }
 

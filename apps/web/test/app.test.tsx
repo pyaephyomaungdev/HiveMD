@@ -31,20 +31,35 @@ describe("Hivemark Web App", () => {
       stage: "testing" as const,
       summary: "Saved a working commit",
       next_step: "Run the final check",
+      git: { branch: "hivemd/task-042", commit_sha: "a".repeat(40), dirty: false, published_branch: "hivemd/feature" },
       context: { decisions: ["Keep the database layout"], references: ["knowledge/schema.md"], blocker: "Waiting for CI" },
     };
     const fetchDiff = vi.fn().mockResolvedValue({ patch: "+Saved change", truncated: false });
-    render(<TaskActivity task={task} checkpoints={[checkpoint, { ...checkpoint, id: "earlier", summary: "Started work" }]}
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: { writeText } } }));
+    render(<TaskActivity task={task} checkpoints={[checkpoint, { ...checkpoint, id: "earlier", summary: "Started work", git: { ...checkpoint.git, dirty: true } }]}
       git={{ source: "local", files: ["README.md"], commits: [{ sha: "a".repeat(40), subject: "Document task" }] }}
       fetchDiff={fetchDiff} fetchPullRequest={vi.fn()} />);
 
     expect(screen.getByText("Saved a working commit")).toBeInTheDocument();
     expect(screen.getAllByText("Keep the database layout")[0]).toBeVisible();
     expect(screen.getByText("Checkpoint history · 2")).toBeInTheDocument();
+    expect(screen.getByText("Ready on another machine")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Resume from checkpoint" }));
-    expect(screen.queryByRole("button", { name: "Copy resume instruction" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Copy resume instruction" }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.git.commit_sha));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.git.published_branch));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.next_step));
+    expect(writeText).toHaveBeenCalledWith(expect.not.stringContaining('"previous_agent_stopped":true'));
+    await screen.findByRole("button", { name: "Copied" });
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Checkpoint to resume" }), { target: { value: "earlier" } });
+    expect(screen.getByText("Local checkout required")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "The previous agent has stopped editing the task." }));
-    expect(screen.getByText(/Call HiveMD's resume_task/)).toHaveTextContent(checkpoint.id);
+    fireEvent.click(screen.getByRole("button", { name: "Copy resume instruction" }));
+    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('"checkpoint_id":"earlier"'));
+    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('"previous_agent_stopped":true'));
+    await screen.findByRole("button", { name: "Copied" });
     fireEvent.click(screen.getByRole("button", { name: "View committed diff" }));
     expect(await screen.findByText("+Saved change")).toBeInTheDocument();
     expect(fetchDiff).toHaveBeenCalledWith(task.id);

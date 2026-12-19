@@ -71,7 +71,6 @@ describe("path-scope locks + task worktrees", () => {
       git(checkout, "add", "README.md");
       git(checkout, "commit", "-q", "-m", "docs: document feature");
       const head = git(checkout, "rev-parse", "HEAD");
-      await writeFile(path.join(checkout, "README.md"), "Documented feature\nUncommitted detail\n");
 
       const report = {
         task_id: task.id,
@@ -85,6 +84,23 @@ describe("path-scope locks + task worktrees", () => {
       };
       const wrongOwner = await call("report_progress", { ...report, agent_id: "agent-b" });
       expect(wrongOwner.error).toBe(true);
+      const publishedBranch = "hivemd/shared-docs";
+      const staleReport = await call("report_progress", {
+        ...report,
+        git: { commit_sha: "a".repeat(40), published_branch: publishedBranch },
+      });
+      expect(staleReport.data.checkpoint.git).toMatchObject({ commit_sha: head, dirty: false });
+      expect(staleReport.data.checkpoint.git).not.toHaveProperty("published_branch");
+
+      const portableReport = await call("report_progress", {
+        ...report,
+        git: { commit_sha: head, published_branch: publishedBranch },
+      });
+      expect(portableReport.data.checkpoint.git).toMatchObject({
+        commit_sha: head, dirty: false, published_branch: publishedBranch,
+      });
+
+      await writeFile(path.join(checkout, "README.md"), "Documented feature\nUncommitted detail\n");
       const saved = await call("report_progress", report);
       expect(saved.error).toBeFalsy();
       expect(saved.data.checkpoint).toMatchObject({ next_step: report.next_step, git: { commit_sha: head, dirty: true } });
@@ -114,7 +130,7 @@ describe("path-scope locks + task worktrees", () => {
 
       const current = await service.getTask(task.id);
       const activity = await service.getTaskActivity(current.task, true);
-      expect(activity.checkpoints).toHaveLength(1);
+      expect(activity.checkpoints).toHaveLength(3);
       expect(activity.events.map((event) => event.action)).toContain("task.pull_request_linked");
       expect(activity.git).toMatchObject({ dirty: true, files: ["README.md"], commits: [{ sha: head }] });
       expect(activity.diff?.patch).toContain("+Documented feature");

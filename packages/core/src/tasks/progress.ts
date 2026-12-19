@@ -20,6 +20,9 @@ export const TaskProgressSchema = z.object({
     branch: z.string().trim().min(1).max(200).optional(),
     base_sha: commitSha.optional(),
     commit_sha: commitSha.optional(),
+    published_branch: z.string().trim().min(1).max(200).optional().describe(
+      "Branch in the project's shared remote. Include only after checking that the remote branch contains commit_sha and the next agent can access it."
+    ),
     dirty: z.boolean().optional(),
     changed_files: z.array(z.string().min(1).max(300)).max(40).optional(),
   }).optional(),
@@ -79,6 +82,7 @@ export function buildNextTaskPrompt(args: { current_model?: string; cluster?: st
     "3. Read the task and its one-hop context with get_task and get_graph_context.",
     "4. Renew the lease while working. Save report_progress after meaningful edits, test runs, or a blocker. Use the same agent_id and copy task.claimedAt to claimed_at.",
     "5. Share decisions, references and blockers in report_progress.context. Save checkpoints at milestones and before a handoff so another agent can resume.",
-    "6. If you open a GitHub pull request, attach its URL with link_task_pull_request while you hold the lease. Call complete_task when implementation and evidence are ready.",
+    "6. For a cross-machine handoff, report git.published_branch with commit_sha and dirty=false after verifying the commit is on a branch the next agent can fetch.",
+    "7. If you open a GitHub pull request, attach its URL with link_task_pull_request while you hold the lease. Call complete_task when implementation and evidence are ready.",
   ].join("\n");
 }

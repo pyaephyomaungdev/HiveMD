@@ -50,6 +50,10 @@ export const CHANGELOG: ChangelogRelease[] = [
         text: "The Task Inspector shows recent task events. Agents can save decisions, references and blockers with `report_progress` and pass them to the next agent with `resume_task`",
       },
       {
+        kind: "added",
+        text: "The Task Inspector shows cross-machine resume readiness and a copyable instruction for the selected checkpoint",
+      },
+      {
         kind: "changed",
         text: "The MCP `get_task` tool includes recent checkpoints, and the local and Cloudflare `next-task` prompt guides agents through saving progress and resuming work",
       },
@@ -64,6 +68,10 @@ export const CHANGELOG: ChangelogRelease[] = [
       {
         kind: "changed",
         text: "The CLI and source builds require Node.js 22.13.0 or later",
+      },
+      {
+        kind: "fixed",
+        text: "The mobile Board header grows to fit wrapped controls",
       },
       {
         kind: "fixed",
