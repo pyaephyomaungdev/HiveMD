@@ -353,7 +353,7 @@ function createWorkerMcpServer(
   service: CloudHivemarkService,
   readOnly: boolean
 ): McpServer {
-  const server = new McpServer({ name: "hivemd", version: "0.1.11" });
+  const server = new McpServer({ name: "hivemd", version: "0.1.12" });
   const assertWrite = () => {
     if (readOnly) {
       throw new Error("Forbidden: viewer tokens have read-only MCP access.");
@@ -1045,7 +1045,7 @@ async function handleApiRequest(
       if (pathname === "/api/system/version" && request.method === "GET") {
         return withCors(
           jsonResponse({
-            currentVersion: "0.1.11",
+            currentVersion: "0.1.12",
             latestVersion: null,
             updateAvailable: false,
             source: "worker",

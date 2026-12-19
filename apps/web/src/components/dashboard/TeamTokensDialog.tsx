@@ -258,7 +258,9 @@ export function TeamTokensDialog({
               You are running in <strong className="text-hm-ink">Personal Mode</strong>{" "}
               (offline SQLite WAL, zero login or cloud keys needed). Paste this
               into Antigravity, Claude Code (<code className="font-mono">.mcp.json</code>),
-              Cursor, or ZCode:
+              Cursor, Gemini CLI, or ZCode. Codex and OpenCode use their own
+              config formats, so connect them with{" "}
+              <code className="font-mono">hivemd connect</code>:
             </div>
 
             {mode === "live" && detectedIdes.length > 0 && (

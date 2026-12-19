@@ -13,7 +13,7 @@ export interface ChangelogChange {
 }
 
 export interface ChangelogRelease {
-  /** Semver without the leading "v", or "unreleased". */
+  /** Semver without the leading "v", or "unreleased" for work not yet versioned. */
   version: string;
   /** ISO date (YYYY-MM-DD) of the tag, or null when not tagged yet. */
   date: string | null;
@@ -31,28 +31,8 @@ export const CHANGELOG: ChangelogRelease[] = [
   {
     version: "unreleased",
     date: null,
-    title: "Path locks, task worktrees and safer self-update",
+    title: "Task checkpoints, agent handoffs and dashboard fixes",
     changes: [
-      {
-        kind: "added",
-        text: "Task `scope` path locks for local SQLite, Postgres and Cloudflare D1. Tasks whose scopes overlap are never claimed at the same time, and `claim_next_task` reports the reason in `scopeConflicts`",
-      },
-      {
-        kind: "added",
-        text: "Per-task git worktrees on `hivemd/<task-id>` branches, turned on with `use_worktrees` or `claim_next_task({ worktree: true })` and removed when the task completes clean",
-      },
-      {
-        kind: "added",
-        text: "`complete_task` flags commit files outside the task scope in `outOfScopeFiles` and logs `task.scope_violation`",
-      },
-      {
-        kind: "added",
-        text: "Scope field in Create Task and a Scope section in the Task Inspector",
-      },
-      {
-        kind: "added",
-        text: "This changelog page at `/changelog`",
-      },
       {
         kind: "added",
         text: "Agents can save checkpoints with the local and Cloudflare `report_progress` MCP tool and use `resume_task` to claim the same task from a selected checkpoint",
@@ -64,10 +44,6 @@ export const CHANGELOG: ChangelogRelease[] = [
       {
         kind: "changed",
         text: "The MCP `get_task` tool includes recent checkpoints, and the local and Cloudflare `next-task` prompt guides agents through saving progress and resuming work",
-      },
-      {
-        kind: "changed",
-        text: "Landing, docs, legal and dashboard type, spacing and labels follow one scale",
       },
       {
         kind: "changed",
@@ -101,15 +77,54 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: "fixed",
         text: "Dashboard integration coverage is split into shorter tests to reduce timeouts on cold runs",
       },
+    ],
+  },
+  {
+    version: "0.1.12",
+    date: "2026-12-17",
+    title: "Path locks, task worktrees and safer self-update",
+    changes: [
+      {
+        kind: "added",
+        text: "Task `scope` path locks for local SQLite, Postgres and Cloudflare D1. Tasks whose scopes overlap are never claimed at the same time, and `claim_next_task` reports the reason in `scopeConflicts`",
+      },
+      {
+        kind: "added",
+        text: "Per-task git worktrees on `hivemd/<task-id>` branches, turned on with `use_worktrees` or `claim_next_task({ worktree: true })` and removed when the task completes clean",
+      },
+      {
+        kind: "added",
+        text: "`complete_task` flags commit files outside the task scope in `outOfScopeFiles` and logs `task.scope_violation`",
+      },
+      {
+        kind: "added",
+        text: "Scope field in Create Task and a Scope section in the Task Inspector",
+      },
+      {
+        kind: "added",
+        text: "`get_task`, `renew_lease` and `recommend_model` MCP tools, locally and on the Cloudflare worker",
+      },
+      {
+        kind: "added",
+        text: "This changelog page at `/changelog`",
+      },
+      {
+        kind: "changed",
+        text: "Landing, docs, legal and dashboard type, spacing and labels follow one scale",
+      },
       {
         kind: "fixed",
         text: "`hivemd update` and the dashboard Update button only update HiveMD's own checkout, never the project it manages",
+      },
+      {
+        kind: "fixed",
+        text: "Vault paths are normalized before the agent `tasks/` write guard runs",
       },
     ],
   },
   {
     version: "0.1.11",
-    date: null,
+    date: "2026-12-09",
     title: "Live dashboard sync and automatic model routing",
     changes: [
       {
@@ -122,19 +137,11 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "added",
-        text: "`get_task`, `renew_lease` and `recommend_model` MCP tools, locally and on the Cloudflare worker",
-      },
-      {
-        kind: "added",
         text: "Example Demo banner for the public demo site (`VITE_DEMO_SITE`)",
       },
       {
         kind: "changed",
         text: "Wider Task Inspector panel and clearer audit log filters with prefix matching",
-      },
-      {
-        kind: "fixed",
-        text: "Vault paths are normalized before the agent `tasks/` write guard runs",
       },
       {
         kind: "fixed",
