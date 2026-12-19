@@ -105,7 +105,7 @@ describe("path-scope locks + task worktrees", () => {
       expect(saved.error).toBeFalsy();
       expect(saved.data.checkpoint).toMatchObject({ next_step: report.next_step, git: { commit_sha: head, dirty: true } });
 
-      const pr = { ...report, url: "https://github.com/example/repo/pull/17" };
+      const pr = { ...report, url: "https://github.com/example/repo/pull/17", move_to_review: false };
       expect((await call("link_task_pull_request", { ...pr, agent_id: "agent-b" })).error).toBe(true);
       const linked = await call("link_task_pull_request", pr);
       expect(linked.data.pullRequest).toMatchObject({ url: pr.url, agentId: "agent-a" });

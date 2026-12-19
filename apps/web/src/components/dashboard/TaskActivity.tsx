@@ -70,7 +70,7 @@ export function TaskActivity({ task, checkpoints, git, fetchDiff, pullRequests =
         )}
       </section>
 
-      <TaskPullRequests links={pullRequests} load={(id) => fetchPullRequest(task.id, id)} />
+      <TaskPullRequests taskId={task.id} links={pullRequests} load={(id) => fetchPullRequest(task.id, id)} />
 
       <section aria-label="Git activity" className="space-y-2 border-t border-hm-border pt-3">
         <h3 className="text-[13px] font-semibold text-hm-ink">Git commits and diff</h3>

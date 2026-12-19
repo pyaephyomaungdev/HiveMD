@@ -183,7 +183,7 @@ export function DocsSectionContent() {
                   ["get_task", "Read task details, Markdown and recent checkpoints"],
                   ["report_progress", "Save a checkpoint against your active task lease"],
                   ["resume_task", "Claim a specific task and continue from its checkpoint"],
-                  ["link_task_pull_request", "Attach a GitHub pull request while you hold the task lease"],
+                  ["link_task_pull_request", "Submit an open GitHub PR to Review while you hold the task lease"],
                   ["get_task_pull_request", "Read GitHub status, CI results and changed files for a linked PR"],
                   ["renew_lease", "Heartbeat: extend your task lease before it expires"],
                   ["recommend_model", "Suggest model for a task or complexity (read-only)"],
@@ -201,7 +201,7 @@ export function DocsSectionContent() {
               </tbody>
             </table>
           </div>
-          <p>Share decisions, file or vault note references, and blockers in <code>report_progress.context</code>. Link pull requests before handing off. In the Task Inspector, load GitHub details to see the latest PR status, CI, and changed files.</p>
+          <p>Share decisions, file or vault note references, and blockers in <code>report_progress.context</code>. Submitting a linked PR moves the task to Review. The Board shows CI, review activity, and merge status. In the Task Inspector, load GitHub details to see the latest PR status, CI, and changed files.</p>
         </SectionCard>
 
         <SectionCard

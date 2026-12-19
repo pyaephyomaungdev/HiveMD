@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { D1DatabaseLike, D1PreparedStatementLike } from "@hivemark/db";
 import worker, { type Env } from "../src/index.js";
 
@@ -260,7 +260,7 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
         method: "tools/call",
         params: {
           name: "link_task_pull_request",
-          arguments: { task_id: claimed.task.id, claimed_at: claimed.task.claimedAt, agent_id: "ci-agent", url: pullUrl },
+          arguments: { task_id: claimed.task.id, claimed_at: claimed.task.claimedAt, agent_id: "ci-agent", url: pullUrl, move_to_review: false },
         },
       }),
     }), env);
@@ -331,9 +331,75 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     const resumedDetails = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001", {
       headers: { Authorization: `Bearer ${adminToken}` },
     }), env);
-    expect(await resumedDetails.json()).toMatchObject({
+    const resumedTask = await resumedDetails.json() as { task: { id: string; claimedAt: string } };
+    expect(resumedTask).toMatchObject({
       task: { status: "claimed", assignee: "next-agent" },
       checkpoints: [{ summary: "Cloud checkpoint", agentId: "ci-agent" }],
     });
+
+    const sha = "d".repeat(40);
+    let merged = false;
+    const github = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).includes("/check-runs?")) return Response.json({
+        total_count: 1, check_runs: [{ name: "Build", status: "completed", conclusion: "success" }],
+      });
+      if (String(url).includes("/status?")) return Response.json({ total_count: 0, statuses: [] });
+      expect(String(url)).toBe("https://api.github.com/repos/example/project/pulls/42");
+      return Response.json({
+        title: "Workspace change",
+        state: merged ? "closed" : "open",
+        merged,
+        merged_at: merged ? "2026-12-19T12:00:00Z" : null,
+        merge_commit_sha: merged ? sha : null,
+        changed_files: 1,
+        base: { ref: "main" },
+        head: { sha },
+      });
+    });
+    try {
+      const submit = await worker.fetch(new Request("https://hivemd.example/api/mcp", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0", id: 4, method: "tools/call",
+          params: {
+            name: "link_task_pull_request",
+            arguments: { task_id: resumedTask.task.id, claimed_at: resumedTask.task.claimedAt, agent_id: "next-agent", url: pullUrl },
+          },
+        }),
+      }), env);
+      const payload = (await submit.text()).split("\n").find((line) => line.startsWith("data: "));
+      const message = JSON.parse(payload!.slice("data: ".length)) as { result: { content: [{ text: string }] } };
+      expect(JSON.parse(message.result.content[0].text)).toMatchObject({
+        movedToReview: true, task: { status: "review", assignee: null },
+      });
+      merged = true;
+      const reviewStatus = await worker.fetch(new Request("https://hivemd.example/api/tasks/review-status?tasks=TASK-001", {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }), env);
+      const board = await reviewStatus.json() as { reviews: Record<string, { checkedAt: string }> };
+      expect(board).toMatchObject({ reviews: { "TASK-001": { status: "merged", ci: "passed", url: pullUrl } } });
+      const afterMerge = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001", {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }), env);
+      const inspector = await afterMerge.json() as { pullRequests: Array<{ id: string }> };
+      expect(inspector).toMatchObject({
+        task: { status: "review", assignee: null, evidence: null },
+        pullRequests: [{ url: pullUrl, snapshot: { status: "merged", ci: "passed", checkedAt: board.reviews["TASK-001"]!.checkedAt } }],
+      });
+      github.mockClear();
+      const snapshot = await worker.fetch(new Request(
+        `https://hivemd.example/api/tasks/TASK-001/pull-requests/${inspector.pullRequests[0]!.id}/status`,
+        { headers: { Authorization: `Bearer ${adminToken}` } }
+      ), env);
+      expect(await snapshot.json()).toMatchObject({ status: "merged", ci: "passed", checkedAt: expect.any(String) });
+      expect(github).not.toHaveBeenCalled();
+    } finally {
+      github.mockRestore();
+    }
   });
 });

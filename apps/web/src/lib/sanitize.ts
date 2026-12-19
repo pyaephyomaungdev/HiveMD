@@ -1,6 +1,6 @@
 import type DOMPurifyType from "dompurify";
-import { marked } from "marked";
-import { sanitizeMarkdownUrl, slugifyHeading } from "@/lib/vault-markdown";
+import { Marked } from "marked";
+import { parseWikilinkTarget, sanitizeMarkdownUrl, slugifyHeading } from "@/lib/vault-markdown";
 
 const ALLOWED_ELEMENTS = [
   "h1",
@@ -131,20 +131,28 @@ function replaceObsidianEmbeds(markdown: string): string {
   );
 }
 
-function replaceWikilinksWithSafeAnchors(markdown: string): string {
-  return transformOutsideCode(markdown, (seg) =>
-    seg.replace(/\[\[([^[\]\r\n]+)\]\]/g, (_full, inner: string) => {
-      const [targetPart, aliasPart] = inner.split("|");
-      const targetClean = (targetPart ?? inner)
-        .split("#")[0]!
-        .trim()
-        .replace(/\.md$/i, "")
-        .toLowerCase();
-      const label = (aliasPart ?? targetPart ?? inner).trim();
-      return `<a href="#node:${encodeURIComponent(targetClean)}" class="hm-wikilink">[[${label}]]</a>`;
-    })
-  );
-}
+const markdownParser = new Marked({
+  extensions: [{
+    name: "vaultWikilink",
+    level: "inline",
+    start(source) {
+      return source.indexOf("[[");
+    },
+    tokenizer(source) {
+      const match = /^\[\[([^[[\]\r\n]+)\]\]/.exec(source);
+      if (!match) return;
+      const { slug, heading, label } = parseWikilinkTarget(match[1]!);
+      if (!slug && !heading) return;
+      // Encode the two components separately to distinguish the heading separator from note names.
+      const fragment = encodeURIComponent(slug) + (heading ? `#${encodeURIComponent(heading)}` : "");
+      return { type: "vaultWikilink", raw: match[0], fragment, label };
+    },
+    renderer(token) {
+      const label = String(token.label).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+      return `<a href="#node:${token.fragment}" class="hm-wikilink">${label}</a>`;
+    },
+  }],
+});
 
 function transformObsidianCalloutsAndHeadings(html: string): string {
   const parser = new DOMParser();
@@ -229,8 +237,7 @@ export async function renderSafeMarkdown(
 ): Promise<void> {
   const body = stripFrontmatterBlock(markdown);
   const withEmbeds = replaceObsidianEmbeds(body);
-  const withLinks = replaceWikilinksWithSafeAnchors(withEmbeds);
-  const renderedHtml = await marked.parse(withLinks, { async: true });
+  const renderedHtml = await markdownParser.parse(withEmbeds, { async: true });
   if (isCancelled?.()) return;
   const enhancedHtml = transformObsidianCalloutsAndHeadings(renderedHtml);
   if (isCancelled?.()) return;

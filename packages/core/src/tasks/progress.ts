@@ -83,6 +83,6 @@ export function buildNextTaskPrompt(args: { current_model?: string; cluster?: st
     "4. Renew the lease while working. Save report_progress after meaningful edits, test runs, or a blocker. Use the same agent_id and copy task.claimedAt to claimed_at.",
     "5. Share decisions, references and blockers in report_progress.context. Save checkpoints at milestones and before a handoff so another agent can resume.",
     "6. For a cross-machine handoff, report git.published_branch with commit_sha and dirty=false after verifying the commit is on a branch the next agent can fetch.",
-    "7. If you open a GitHub pull request, attach its URL with link_task_pull_request while you hold the lease. Call complete_task when implementation and evidence are ready.",
+    "7. If you open a GitHub pull request, save a final checkpoint and submit its URL with link_task_pull_request while you hold the lease. Stop when it moves to Review. For work without a PR, call complete_task when the workspace evidence is ready.",
   ].join("\n");
 }

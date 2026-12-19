@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchTaskPullRequest, parsePullRequestUrl } from "../src/tasks/pull-request.js";
+import { fetchTaskPullRequest, fetchTaskPullRequestReview, parsePullRequestUrl } from "../src/tasks/pull-request.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -61,5 +61,25 @@ describe("GitHub task pull requests", () => {
       expect(new Headers(options.headers).has("Authorization")).toBe(false);
       expect(options.redirect).toBe("error");
     }
+  });
+
+  it("reports a failed CI check and pending review for the current head", async () => {
+    const head = "a".repeat(40);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/pulls/42")) return Response.json({
+        title: "Task", state: "open", merged: false, merged_at: null, merge_commit_sha: null,
+        head: { sha: head }, base: { ref: "main" }, changed_files: 1, requested_reviewers: [{ login: "reviewer" }],
+      });
+      if (url.includes("/check-runs")) return Response.json({
+        total_count: 1, check_runs: [{ name: "Build", status: "completed", conclusion: "failure" }],
+      });
+      if (url.includes("/status?")) return Response.json({ total_count: 0, statuses: [] });
+      return Response.json([
+        { user: { login: "reviewer" }, state: "APPROVED", commit_id: "b".repeat(40) },
+      ]);
+    }));
+    expect(await fetchTaskPullRequestReview("https://github.com/example/project/pull/42")).toEqual({
+      status: "open", ci: "failed", review: "needed",
+    });
   });
 });

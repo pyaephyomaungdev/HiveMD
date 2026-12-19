@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { VaultProperty } from "@/lib/vault-markdown";
+import { parseWikilinkTarget, type VaultProperty } from "@/lib/vault-markdown";
 
 export interface VaultPropertiesCardProps {
   properties: VaultProperty[];
@@ -40,52 +40,20 @@ export function VaultPropertiesCard({
                 {prop.key}
               </dt>
               <dd className="min-w-0 flex flex-wrap gap-1.5">
-                {Array.isArray(prop.value) ? (
-                  prop.value.map((item, idx) => {
-                    const wikilinkMatch = /^\[\[(.+)\]\]$/.exec(item);
-                    if (wikilinkMatch) {
-                      const slug = wikilinkMatch[1]!
-                        .replace(/\.md$/i, "")
-                        .toLowerCase();
-                      return (
-                        <button
-                          key={`${prop.key}-${idx}`}
-                          type="button"
-                          onClick={() => openBySlug(slug)}
-                          className="rounded bg-hm-cobalt-tint px-1.5 py-0.5 font-mono text-[11px] text-hm-cobalt hover:underline cursor-pointer"
-                        >
-                          [[{slug}]]
-                        </button>
-                      );
-                    }
+                {(Array.isArray(prop.value) ? prop.value : [prop.value]).map((item, index) => {
+                  const link = /^\[\[([^[[\]\r\n]+)\]\]$/.exec(item);
+                  const key = `${prop.key}-${index}`;
+                  if (link?.[1]) {
+                    const raw = link[1];
                     return (
-                      <span
-                        key={`${prop.key}-${idx}`}
-                        className="rounded bg-hm-subtle px-1.5 py-0.5 font-mono text-[11px] text-hm-ink"
-                      >
-                        {item}
-                      </span>
-                    );
-                  })
-                ) : typeof prop.value === "string" &&
-                  /^\[\[(.+)\]\]$/.test(prop.value) ? (
-                  (() => {
-                    const slug = prop.value.slice(2, -2).replace(/\.md$/i, "");
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => openBySlug(slug)}
-                        className="rounded bg-hm-cobalt-tint px-1.5 py-0.5 font-mono text-[11px] text-hm-cobalt hover:underline cursor-pointer"
-                      >
-                        {prop.value}
+                      <button key={key} type="button" onClick={() => openBySlug(raw)}
+                        className="max-w-full break-words rounded bg-hm-cobalt-tint px-1.5 py-0.5 font-mono text-[11px] text-hm-cobalt hover:underline cursor-pointer">
+                        {parseWikilinkTarget(raw).label}
                       </button>
                     );
-                  })()
-                ) : (
-                  <span className="font-mono text-[12px] text-hm-ink break-words">
-                    {prop.value}
-                  </span>
-                )}
+                  }
+                  return <span key={key} className="break-words font-mono text-[12px] text-hm-ink">{item}</span>;
+                })}
               </dd>
             </div>
           ))}

@@ -3,7 +3,7 @@ import type { TaskStatus } from "../types.js";
 export const ALLOWED_TASK_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   backlog: ["ready"],
   ready: ["claimed", "backlog"],
-  claimed: ["in_progress", "ready", "done"],
+  claimed: ["in_progress", "ready", "review", "done"],
   in_progress: ["review", "done", "ready"],
   review: ["done", "ready", "in_progress"],
   done: [],

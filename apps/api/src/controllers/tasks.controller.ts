@@ -20,6 +20,7 @@ import {
   EvidenceRequirementSchema,
   TaskComplexitySchema,
   TaskStatusSchema,
+  ReviewTaskIdsSchema,
   assertWithinVault,
   normalizeSlug,
   parseTaskDocument,
@@ -113,6 +114,12 @@ export class TasksController {
     return { tasks, countsByStatus };
   }
 
+  @Get("review-status")
+  async reviewStatus(@Query("tasks") tasks: string) {
+    const taskIds = ReviewTaskIdsSchema.parse(tasks);
+    return { reviews: await this.runtime.service.listTaskReviews(taskIds) };
+  }
+
   @Get(":id")
   async getTask(@Param("id") id: string) {
     const repo = this.runtime.service.getRepository();
@@ -152,6 +159,14 @@ export class TasksController {
       scope: parseTaskScope(frontmatter),
       ...await this.runtime.service.getTaskActivity(task),
     };
+  }
+
+  @Get(":id/pull-requests/:linkId/status")
+  async getTaskPullRequestSnapshot(@Param("id") id: string, @Param("linkId") linkId: string, @Query("refresh") refresh?: string) {
+    if (!z.string().uuid().safeParse(linkId).success) throw new NotFoundException();
+    const snapshot = await this.runtime.service.getPullRequestSnapshot(id, linkId, refresh === "1");
+    if (!snapshot) throw new NotFoundException();
+    return snapshot;
   }
 
   @Get(":id/pull-requests/:linkId")

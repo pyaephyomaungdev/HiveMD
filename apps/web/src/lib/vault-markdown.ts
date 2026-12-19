@@ -17,6 +17,15 @@ export interface NoteStats {
   readMinutes: number;
 }
 
+export function parseWikilinkTarget(value: string) {
+  const [destination = "", ...aliasParts] = value.split("|");
+  const [target = "", ...headingParts] = destination.split("#");
+  const slug = target.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/\.md$/i, "").toLowerCase();
+  const heading = headingParts.join("#").trim() || undefined;
+  const alias = aliasParts.join("|").trim();
+  return { slug, heading, label: alias || target.trim() || heading || "" };
+}
+
 export function slugifyHeading(text: string): string {
   const clean = text
     .toLowerCase()

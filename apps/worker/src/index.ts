@@ -16,6 +16,7 @@ import {
   ResumeTaskToolSchema,
   TaskComplexitySchema,
   TaskStatusSchema,
+  ReviewTaskIdsSchema,
   VaultPathError,
   normalizeSlug,
   parseMarkdownDocument,
@@ -602,13 +603,13 @@ function createWorkerMcpServer(
   server.registerTool(
     "link_task_pull_request",
     {
-      description: "Attach a GitHub pull request to the task before releasing its lease. Use task.claimedAt and the agent_id from the current claim.",
+      description: "Attach an open GitHub pull request and hand the task off to Review. Use the active claim timestamp and agent ID. Set move_to_review=false for a reference link.",
       inputSchema: LinkTaskPullRequestSchema.shape,
     },
     async (args) => {
       try {
         assertWrite();
-        return ok({ pullRequest: await service.linkPullRequest(args) });
+        return ok(await service.linkPullRequest(args));
       } catch (error) {
         return fail(error);
       }
@@ -1093,6 +1094,10 @@ async function handleApiRequest(
       }
 
       // Tasks, Graph, Models, Logs, Vault REST endpoints
+      if (pathname === "/api/tasks/review-status" && request.method === "GET") {
+        const taskIds = ReviewTaskIdsSchema.parse(url.searchParams.get("tasks"));
+        return withCors(jsonResponse({ reviews: await service.listTaskReviews(taskIds) }));
+      }
       if (pathname === "/api/tasks" && request.method === "GET") {
         const statusParam = url.searchParams.get("status");
         const complexityParam = url.searchParams.get("complexity");
@@ -1186,9 +1191,13 @@ async function handleApiRequest(
           jsonResponse(await service.releaseTaskLock(id, principal.subject))
         );
       }
-      const pullRequestMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/pull-requests\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i);
+      const pullRequestMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/pull-requests\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(\/status)?$/i);
       if (pullRequestMatch && request.method === "GET") {
-        const details = await service.getPullRequestDetails(decodeURIComponent(pullRequestMatch[1]!), pullRequestMatch[2]!);
+        const taskId = decodeURIComponent(pullRequestMatch[1]!);
+        const linkId = pullRequestMatch[2]!;
+        const details = pullRequestMatch[3]
+          ? await service.getPullRequestSnapshot(taskId, linkId, url.searchParams.get("refresh") === "1")
+          : await service.getPullRequestDetails(taskId, linkId);
         return withCors(jsonResponse(details ?? { error: "NotFound" }, details ? 200 : 404));
       }
       if (pathname.startsWith("/api/tasks/") && request.method === "GET") {

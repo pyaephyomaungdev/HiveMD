@@ -63,8 +63,10 @@ import {
   getResumeCheckpoint,
   listTaskCheckpoints,
   findTaskPullRequest,
+  getTaskPullRequestSnapshot,
   linkTaskPullRequest,
   listTaskPullRequests,
+  listTaskReviews,
   listTaskActivityEvents,
   recordTaskProgress,
   reportedTaskGit,
@@ -522,19 +524,33 @@ export class HivemarkService {
     });
   }
 
+  private get githubAccess() {
+    return { repository: process.env.HIVEMD_GITHUB_REPOSITORY, token: process.env.HIVEMD_GITHUB_TOKEN };
+  }
+
   async linkPullRequest(input: LinkTaskPullRequestInput) {
     this.ensureInitialized();
-    return linkTaskPullRequest(this.repo, this.workspace.id, this.defaultAgentId, input);
+    return linkTaskPullRequest(
+      this.repo, this.workspace.id, this.defaultAgentId, input, this.githubAccess,
+      (handoff) => this.handoffTask(handoff)
+    );
+  }
+
+  async listTaskReviews(taskIds: string[]) {
+    this.ensureInitialized();
+    return listTaskReviews(this.repo, this.workspace.id, taskIds, this.githubAccess);
+  }
+
+  async getPullRequestSnapshot(taskId: string, linkId: string, force = false) {
+    this.ensureInitialized();
+    return getTaskPullRequestSnapshot(this.repo, this.workspace.id, taskId, linkId, this.githubAccess, force);
   }
 
   async getPullRequestDetails(taskId: string, id: string) {
     this.ensureInitialized();
     const link = await findTaskPullRequest(this.repo, this.workspace.id, taskId, id);
     if (!link) return null;
-    return fetchTaskPullRequest(link.url, {
-      repository: process.env.HIVEMD_GITHUB_REPOSITORY,
-      token: process.env.HIVEMD_GITHUB_TOKEN,
-    });
+    return fetchTaskPullRequest(link.url, this.githubAccess);
   }
 
   async reportProgress(input: ReportProgressInput): Promise<TaskCheckpoint> {
@@ -844,6 +860,7 @@ export class HivemarkService {
     notes: string;
     targetStatus?: "ready" | "review";
     force?: boolean;
+    leaseClaimedAt?: Date;
   }): Promise<HandoffTaskOutput> {
     this.ensureInitialized();
 
@@ -856,6 +873,7 @@ export class HivemarkService {
       notes: input.notes,
       targetStatus: input.targetStatus ?? "ready",
       force: input.force,
+      leaseClaimedAt: input.leaseClaimedAt,
     });
 
     const relPath = await this.updateTaskMarkdownFile(updated, (body) =>

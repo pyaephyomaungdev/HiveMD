@@ -5,6 +5,7 @@ import type {
   NodeType,
   SubgraphResult,
   TaskComplexity,
+  TaskPullRequestSnapshot,
   TaskStatus,
 } from "@hivemark/core";
 
@@ -182,6 +183,7 @@ export interface HandoffTaskInput {
   nextComplexity?: TaskComplexity;
   notes: string;
   targetStatus?: Extract<TaskStatus, "ready" | "review">;
+  leaseClaimedAt?: Date;
   force?: boolean;
 }
 
@@ -295,6 +297,7 @@ export interface HivemarkRepository {
 
   appendLog(input: AppendLogInput): Promise<AgentLogRecord>;
 
+  savePullRequestSnapshot(workspaceId: string, linkId: string, snapshot: TaskPullRequestSnapshot): Promise<void>;
   listLogs(workspaceId: string, options?: ListLogsOptions): Promise<AgentLogRecord[]>;
 
   upsertModelCatalog(models: Omit<ModelCatalogRecord, "syncedAt">[]): Promise<void>;

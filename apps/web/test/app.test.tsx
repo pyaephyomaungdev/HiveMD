@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
+import { KanbanView } from "@/components/dashboard/KanbanView";
 import { TaskActivity } from "@/components/dashboard/TaskActivity";
 import { CopyButton } from "@/components/ui/copy-button";
+import { MarkdownView } from "@/components/ui/markdown-view";
 import { NativeDialog } from "@/components/ui/native-dialog";
 import { SAMPLE_TASKS } from "@/data/sample-data";
 import { safeSetHTML } from "@/lib/sanitize";
@@ -68,7 +70,9 @@ describe("Hivemark Web App", () => {
   it("shows the PR link, CI results and files from the recorded merge commit", async () => {
     const task = SAMPLE_TASKS[0]!;
     const url = "https://github.com/example/project/pull/42";
-    const link = { id: "link-42", url, agentId: "agent-a", createdAt: "2026-12-19T10:00:00Z" };
+    const snapshot = { status: "merged" as const, ci: "passed" as const, checkedAt: "2026-12-19T10:05:00Z" };
+    const link = { id: "link-42", url, agentId: "agent-a", createdAt: "2026-12-19T10:00:00Z", snapshot };
+    const fetchSummary = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(snapshot));
     const fetchPullRequest = vi.fn().mockResolvedValue({
       title: "Document task",
       status: "merged",
@@ -85,7 +89,11 @@ describe("Hivemark Web App", () => {
     render(<TaskActivity task={task} checkpoints={[]} fetchDiff={vi.fn()} pullRequests={[link]}
       events={[{ ...link, action: "task.pull_request_linked" }]} fetchPullRequest={fetchPullRequest} />);
     expect(screen.getByRole("link", { name: "example/project#42" })).toHaveAttribute("href", url);
+    expect(screen.getByText("merged")).toBeVisible();
+    expect(screen.getByText("CI passed")).toBeVisible();
+    expect(screen.getByText(/Last checked/).querySelector("time")).toHaveAttribute("datetime", snapshot.checkedAt);
     expect(fetchPullRequest).not.toHaveBeenCalled();
+    await waitFor(() => expect(fetchSummary).toHaveBeenCalledWith(expect.stringContaining("/link-42/status"), expect.anything()));
     fireEvent.click(screen.getByRole("button", { name: "Load GitHub details" }));
     expect(await screen.findByText("merged")).toBeVisible();
     expect(screen.getByText("success")).toBeVisible();
@@ -95,6 +103,44 @@ describe("Hivemark Web App", () => {
     fireEvent.click(screen.getByText("Recent task events"));
     expect(screen.getByText("Pull request linked")).toBeVisible();
     expect(fetchPullRequest).toHaveBeenCalledWith(task.id, link.id);
+  });
+
+  it("opens wikilink aliases and headings while leaving code examples literal", async () => {
+    const onSelectWikilink = vi.fn();
+    const markdown = [
+      "# Overview",
+      "[[knowledge/Design.md#Deployment|Deploy guide]]",
+      "[[#Overview|Back to overview]]",
+      "[[knowledge/Design|Keep <strong>literal</strong>]]",
+      "``[[inline]]``",
+      "````md",
+      "[[fenced]]",
+      "````",
+    ].join("\n\n");
+    render(<MarkdownView markdown={markdown} onSelectWikilink={onSelectWikilink} />);
+    const link = await screen.findByRole("link", { name: "Deploy guide" });
+    fireEvent.click(link);
+    expect(onSelectWikilink).toHaveBeenCalledWith("knowledge/design", "Deployment");
+    fireEvent.click(screen.getByRole("link", { name: "Back to overview" }));
+    expect(screen.getByRole("heading", { name: "Overview" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Keep <strong>literal</strong>" })).not.toContainHTML("<strong>");
+    expect(screen.getByText("[[inline]]")).toBeInTheDocument();
+    expect(screen.getByText("[[fenced]]")).toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("shows GitHub review and merge outcomes on Board cards in Review", async () => {
+    const tasks = SAMPLE_TASKS.slice(0, 2).map((task) => ({ ...task, status: "review" as const }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ reviews: {
+      [tasks[0]!.id]: { status: "open", ci: "failed", review: "needed", url: "https://github.com/example/project/pull/42" },
+      [tasks[1]!.id]: { status: "merged", url: "https://github.com/example/project/pull/43" },
+    } }));
+    render(<KanbanView tasks={tasks} live selectedTaskId={null} onSelectTask={vi.fn()}
+      onClaimTask={vi.fn()} onOpenComplete={vi.fn()} onReleaseLock={vi.fn()} onNavigateToGraphNode={vi.fn()} />);
+    expect(await screen.findByText("CI failed")).toBeInTheDocument();
+    expect(screen.getByText("Review needed")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "PR merged" })).toHaveAttribute("href", "https://github.com/example/project/pull/43");
+    expect(tasks.every((task) => task.status === "review")).toBe(true);
   });
 
   it("reports clipboard failure and only shows success after a successful retry", async () => {

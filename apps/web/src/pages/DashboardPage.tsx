@@ -261,6 +261,7 @@ export function DashboardPage({
               >
                 <KanbanView
                   tasks={filteredTasks}
+                  live={store.mode === "live"}
                   selectedTaskId={selectedTaskId}
                   onSelectTask={(t) => setSelectedTaskId(t.id)}
                   onClaimTask={async (task) => {
