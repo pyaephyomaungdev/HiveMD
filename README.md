@@ -183,7 +183,7 @@ scripts/
 
 ## <a id="mcp-server"></a>MCP Server Reference
 
-HiveMD exposes **16 MCP tools** and the `next-task` workflow prompt over **Stdio** and **Streamable HTTP**.
+HiveMD exposes **18 MCP tools** and the `next-task` workflow prompt over **Stdio** and **Streamable HTTP**.
 
 | Kind | Name | Purpose |
 | :--- | :--- | :--- |
@@ -192,10 +192,12 @@ HiveMD exposes **16 MCP tools** and the `next-task` workflow prompt over **Stdio
 | Tool | `get_graph_context` | Fetch 1-hop or 2-hop `[[wikilink]]` cluster, dependencies, and architecture notes |
 | Tool | `create_task` | Create a new `tasks/TASK-xxx.md` card and sync graph edges; optional `scope` (paths/globs) acts as a path lock |
 | Tool | `handoff_task` | Release lock, append handoff notes, and optionally adjust complexity tier |
-| Tool | `get_task` | Read a task's fields, Markdown source, and recent checkpoints |
+| Tool | `get_task` | Read a task's fields, Markdown source, recent checkpoints, and linked pull requests |
 | Tool | `renew_lease` | Heartbeat: extend the lease on a task you hold so it is not reaped mid-work |
-| Tool | `report_progress` | Save a checkpoint with a stage, summary, next step, optional test results, and Git metadata. Pass the current claim's `task.claimedAt` as `claimed_at`. |
+| Tool | `report_progress` | Save a checkpoint with a stage, summary, next step, optional test results, Git metadata, and shared decisions, references, and blockers. Pass the current claim's `task.claimedAt` as `claimed_at`. |
 | Tool | `resume_task` | Claim a specific task and return the saved checkpoint. Pass a `checkpoint_id` to select an older entry. Confirm the previous agent has stopped before reusing a local worktree. |
+| Tool | `link_task_pull_request` | Attach a GitHub pull request to the task using the active claim's `claimed_at`. |
+| Tool | `get_task_pull_request` | Read status, CI on the PR head, and changed files for a linked pull request. Get its link ID from `get_task`. |
 | Tool | `recommend_model` | Recommend the model for a task or complexity and whether your current model may claim it (read-only) |
 | Tool | `release_task_lock` | Release an active lock back to `ready` and clear Markdown assignee |
 | Tool | `complete_task` | Verify Git commit + test output via Evidence Gate, fill `## Evidence`, and unlock dependents |
@@ -207,6 +209,14 @@ HiveMD exposes **16 MCP tools** and the `next-task` workflow prompt over **Stdio
 | Resource | `hivemark://models/catalog` | Synced model pricing and Tier 1/2/3 classifications |
 | Resource | `hivemark://vault/note/{slug}` | Dynamic resource template to read any vault note by slug |
 | Prompt | `next-task` | Guided `/next-hivemd` workflow prompt for IDE agents |
+
+### Task handoff and GitHub history
+
+Use `report_progress` after milestones and before handing off. Put decisions, vault note or repository paths, and blockers in its optional `context` object. Keep longer cross-task decisions in vault notes and use `get_graph_context` to find linked material. The Task Inspector shows recent HiveMD events and structured checkpoints. Agent sessions outside HiveMD are captured through these reports.
+
+Attach each PR with `link_task_pull_request` before giving up the lease. In the Inspector, **Load GitHub details** reads the current status, checks and commit statuses for the PR head, and files with links to the full diffs. For merged PRs, HiveMD also shows the GitHub-recorded merge commit and its files. A rebase can land several commits, so the PR's complete file list is shown separately.
+
+Public GitHub repositories work in standalone, Nest and Cloudflare. For a private repository, set `HIVEMD_GITHUB_REPOSITORY=owner/repo` and `HIVEMD_GITHUB_TOKEN` on the backend. Use a fine-grained token scoped to that repository with read access to Pull requests, Contents, Checks, and Commit statuses. For a Cloudflare Worker, configure the token as a Worker secret. Users can still open saved links directly on GitHub when HiveMD has no repository credentials.
 
 ### <a id="parallel-agents"></a>Parallel Agents on One Repo (Path Locks & Worktrees)
 
@@ -281,6 +291,8 @@ The dashboard also serves these notes at `/changelog` (source: `apps/web/src/dat
 * Failed worktree requests release the task lease so another agent can claim the task.
 * Save progress against an active lease with `report_progress`, then use `resume_task` to claim the task with its checkpoint. The Task Inspector shows recent checkpoints, local Git commits and committed diffs. Cloud workspaces display Git metadata reported by the agent.
 * The MCP `get_task` tool includes recent checkpoints, and the local and Cloudflare `next-task` prompt guides agents through saving progress and resuming work.
+* Attach GitHub PRs with `link_task_pull_request`. The Task Inspector shows PR status, CI checks on the PR head, and changed files with links to the PR diff and recorded merge commit. Agents can fetch the same details with `get_task_pull_request`.
+* Inspect recent task events and share decisions, references, and blockers through checkpoints saved with `report_progress` and loaded with `resume_task`.
 * Landing, Docs, Legal and Changelog share a fixed header. The content scrollbar starts below it, and app scroll regions use shadcn `ScrollArea`.
 * On narrow screens, Vault uses a full-width editor with a file drawer, the Board stacks columns with a status filter, and Docs keeps the Dashboard action visible.
 * Improved dark-mode primary button contrast and corrected clipboard feedback. Copy controls report success after the clipboard write completes.

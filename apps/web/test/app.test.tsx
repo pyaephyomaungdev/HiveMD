@@ -31,13 +31,15 @@ describe("Hivemark Web App", () => {
       stage: "testing" as const,
       summary: "Saved a working commit",
       next_step: "Run the final check",
+      context: { decisions: ["Keep the database layout"], references: ["knowledge/schema.md"], blocker: "Waiting for CI" },
     };
     const fetchDiff = vi.fn().mockResolvedValue({ patch: "+Saved change", truncated: false });
     render(<TaskActivity task={task} checkpoints={[checkpoint, { ...checkpoint, id: "earlier", summary: "Started work" }]}
       git={{ source: "local", files: ["README.md"], commits: [{ sha: "a".repeat(40), subject: "Document task" }] }}
-      fetchDiff={fetchDiff} />);
+      fetchDiff={fetchDiff} fetchPullRequest={vi.fn()} />);
 
     expect(screen.getByText("Saved a working commit")).toBeInTheDocument();
+    expect(screen.getAllByText("Keep the database layout")[0]).toBeVisible();
     expect(screen.getByText("Checkpoint history · 2")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Resume from checkpoint" }));
     expect(screen.queryByRole("button", { name: "Copy resume instruction" })).not.toBeInTheDocument();
@@ -46,6 +48,38 @@ describe("Hivemark Web App", () => {
     fireEvent.click(screen.getByRole("button", { name: "View committed diff" }));
     expect(await screen.findByText("+Saved change")).toBeInTheDocument();
     expect(fetchDiff).toHaveBeenCalledWith(task.id);
+  });
+
+  it("shows the PR link, CI results and files from the recorded merge commit", async () => {
+    const task = SAMPLE_TASKS[0]!;
+    const url = "https://github.com/example/project/pull/42";
+    const link = { id: "link-42", url, agentId: "agent-a", createdAt: "2026-12-19T10:00:00Z" };
+    const fetchPullRequest = vi.fn().mockResolvedValue({
+      title: "Document task",
+      status: "merged",
+      base: "main",
+      headSha: "a".repeat(40),
+      mergeSha: "b".repeat(40),
+      checks: [{ name: "Build", result: "success" }],
+      checksIncomplete: false,
+      files: [{ path: "README.md", status: "modified" }],
+      filesIncomplete: false,
+      mergeFiles: [{ path: "CHANGELOG.md", status: "added" }],
+      mergeFilesIncomplete: false,
+    });
+    render(<TaskActivity task={task} checkpoints={[]} fetchDiff={vi.fn()} pullRequests={[link]}
+      events={[{ ...link, action: "task.pull_request_linked" }]} fetchPullRequest={fetchPullRequest} />);
+    expect(screen.getByRole("link", { name: "example/project#42" })).toHaveAttribute("href", url);
+    expect(fetchPullRequest).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Load GitHub details" }));
+    expect(await screen.findByText("merged")).toBeVisible();
+    expect(screen.getByText("success")).toBeVisible();
+    expect(screen.getByRole("link", { name: "View merge commit" })).toHaveAttribute("href", `https://github.com/example/project/commit/${"b".repeat(40)}`);
+    fireEvent.click(screen.getByText("Files in recorded merge commit · 1"));
+    expect(screen.getByText("CHANGELOG.md")).toBeVisible();
+    fireEvent.click(screen.getByText("Recent task events"));
+    expect(screen.getByText("Pull request linked")).toBeVisible();
+    expect(fetchPullRequest).toHaveBeenCalledWith(task.id, link.id);
   });
 
   it("reports clipboard failure and only shows success after a successful retry", async () => {

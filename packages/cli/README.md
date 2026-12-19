@@ -178,7 +178,7 @@ HiveMD/
 
 ## <a id="mcp-server"></a>MCP Server Reference
 
-HiveMD exposes **14 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over both **Stdio** and **Streamable HTTP**.
+HiveMD exposes **18 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over both **Stdio** and **Streamable HTTP**.
 
 | Kind | Name | Purpose |
 | :--- | :--- | :--- |
@@ -189,6 +189,10 @@ HiveMD exposes **14 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over
 | Tool | `handoff_task` | Release lock, append handoff notes, and optionally adjust complexity tier |
 | Tool | `get_task` | Read one task by id: structured fields (status, assignee, lease, model) plus its Markdown source |
 | Tool | `renew_lease` | Heartbeat: extend the lease on a task you hold so it is not reaped mid-work |
+| Tool | `report_progress` | Save a checkpoint with next steps and shared context against the active lease |
+| Tool | `resume_task` | Claim a task and load one of its saved checkpoints |
+| Tool | `link_task_pull_request` | Attach a GitHub PR with the current claim timestamp |
+| Tool | `get_task_pull_request` | Read GitHub PR status, CI results and changed files by task and link ID |
 | Tool | `recommend_model` | Recommend the model for a task or complexity and whether your current model may claim it (read-only) |
 | Tool | `release_task_lock` | Release an active lock back to `ready` and clear Markdown assignee |
 | Tool | `complete_task` | Verify Git commit + test output via Evidence Gate, fill `## Evidence`, and unlock dependents |
@@ -215,6 +219,8 @@ HiveMD exposes **14 MCP Tools**, **3 Resources**, and **1 Workflow Prompt** over
 | `CLERK_SECRET_KEY` | *(unset)* | Clerk backend secret key when `AUTH_MODE=clerk` |
 | `HIVEMARK_AGENT_API_TOKEN` | *(unset)* | Static Bearer token for headless agents & `/api/mcp` |
 | `HIVEMARK_CORS_ORIGINS` | `http://localhost:5173,...` | Allowed browser origins for REST & WebSockets |
+| `HIVEMD_GITHUB_REPOSITORY` | *(unset)* | Repository allowed to use the optional GitHub token for private PRs, in `owner/repo` format |
+| `HIVEMD_GITHUB_TOKEN` | *(unset)* | Fine-grained read-only GitHub token for the configured repository |
 | `HIVEMARK_UPDATE_REPO` | *(unset)* | Optional `owner/repo` fallback for GitHub Releases OTA update checks |
 
 ---

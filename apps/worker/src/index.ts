@@ -11,6 +11,7 @@ import {
   EvidenceRequirementSchema,
   InvalidTransitionError,
   buildNextTaskPrompt,
+  LinkTaskPullRequestSchema,
   ReportProgressToolSchema,
   ResumeTaskToolSchema,
   TaskComplexitySchema,
@@ -37,6 +38,8 @@ export interface Env {
   HIVEMARK_WORKSPACE_SLUG?: string;
   HIVEMARK_WORKSPACE_NAME?: string;
   HIVEMARK_CORS_ORIGINS?: string;
+  HIVEMD_GITHUB_REPOSITORY?: string;
+  HIVEMD_GITHUB_TOKEN?: string;
 }
 
 interface WorkerPrincipal {
@@ -568,7 +571,7 @@ function createWorkerMcpServer(
     "get_task",
     {
       description:
-        "Read a single task by id (e.g. TASK-001): structured fields plus its Markdown source.",
+        "Read a single task by id (e.g. TASK-001): structured fields, Markdown, checkpoints, and linked GitHub pull requests.",
       inputSchema: { task_id: z.string().min(1) },
     },
     async (args) => {
@@ -592,6 +595,40 @@ function createWorkerMcpServer(
         return ok({ checkpoint: await service.reportProgress(args) });
       } catch (e) {
         return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "link_task_pull_request",
+    {
+      description: "Attach a GitHub pull request to the task before releasing its lease. Use task.claimedAt and the agent_id from the current claim.",
+      inputSchema: LinkTaskPullRequestSchema.shape,
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok({ pullRequest: await service.linkPullRequest(args) });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  );
+
+  server.registerTool(
+    "get_task_pull_request",
+    {
+      description: "Read GitHub status, CI checks and changed files for a pull request already linked to a task. Get its link ID from get_task.",
+      inputSchema: { task_id: z.string().trim().min(1).max(64), link_id: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async (args) => {
+      try {
+        const details = await service.getPullRequestDetails(args.task_id, args.link_id);
+        if (!details) throw new Error("Pull request link not found for this task.");
+        return ok(details);
+      } catch (error) {
+        return fail(error);
       }
     }
   );
@@ -875,7 +912,8 @@ async function handleApiRequest(
       env.DB,
       env.VAULT_ASSETS,
       env.HIVEMARK_WORKSPACE_SLUG ?? "team",
-      env.HIVEMARK_WORKSPACE_NAME ?? "HiveMD Cloud Team"
+      env.HIVEMARK_WORKSPACE_NAME ?? "HiveMD Cloud Team",
+      { repository: env.HIVEMD_GITHUB_REPOSITORY, token: env.HIVEMD_GITHUB_TOKEN }
     );
     await service.initialize();
     const workspace = service.getWorkspace();
@@ -1147,6 +1185,11 @@ async function handleApiRequest(
         return withCors(
           jsonResponse(await service.releaseTaskLock(id, principal.subject))
         );
+      }
+      const pullRequestMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/pull-requests\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i);
+      if (pullRequestMatch && request.method === "GET") {
+        const details = await service.getPullRequestDetails(decodeURIComponent(pullRequestMatch[1]!), pullRequestMatch[2]!);
+        return withCors(jsonResponse(details ?? { error: "NotFound" }, details ? 200 : 404));
       }
       if (pathname.startsWith("/api/tasks/") && request.method === "GET") {
         const id = decodeURIComponent(pathname.slice("/api/tasks/".length)).toUpperCase();

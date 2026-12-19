@@ -19,12 +19,13 @@ import { Button } from "@/components/ui/button";
 import { DropdownSelect } from "@/components/ui/dropdown-menu";
 import { MarkdownView } from "@/components/ui/markdown-view";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { TaskComplexity, TaskDetails, TaskGitDiff, TaskItem } from "@/data/types";
+import type { TaskComplexity, TaskDetails, TaskGitDiff, TaskItem, TaskPullRequestDetails } from "@/data/types";
 
 export interface TaskDrawerProps {
   task: TaskItem | null;
   fetchTaskDetails: (taskId: string) => Promise<TaskDetails>;
   fetchTaskGitDiff: (taskId: string) => Promise<TaskGitDiff>;
+  fetchTaskPullRequest: (taskId: string, linkId: string) => Promise<TaskPullRequestDetails>;
   onClose: () => void;
   onClaim: (task: TaskItem) => Promise<void>;
   onHandoff: (
@@ -43,6 +44,7 @@ export function TaskDrawer({
   task,
   fetchTaskDetails,
   fetchTaskGitDiff,
+  fetchTaskPullRequest,
   onClose,
   onClaim,
   onHandoff,
@@ -287,6 +289,9 @@ export function TaskDrawer({
             checkpoints={details.checkpoints}
             git={details.git}
             fetchDiff={fetchTaskGitDiff}
+            pullRequests={details.pullRequests}
+            events={details.events}
+            fetchPullRequest={fetchTaskPullRequest}
           />
         )}
 

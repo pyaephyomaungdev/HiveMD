@@ -8,6 +8,7 @@ import {
   EvidencePayloadSchema,
   EvidenceRequirementSchema,
   buildNextTaskPrompt,
+  LinkTaskPullRequestSchema,
   ReportProgressToolSchema,
   ResumeTaskToolSchema,
   TaskComplexitySchema,
@@ -19,7 +20,7 @@ import { resolveCurrentVersion } from "./version.js";
 export type HivemarkMcpMutationEvent =
   | { type: "task.created"; taskId: string; status: string; title: string }
   | { type: "task.claimed"; taskId: string; agentId: string; model: string | null }
-  | { type: "task.progress"; taskId: string; agentId: string }
+  | { type: "task.progress" | "task.pull_request_linked"; taskId: string; agentId: string }
   | { type: "task.handed_off"; taskId: string; agentId: string; status: string }
   | { type: "task.completed"; taskId: string; agentId: string; unlockedTaskIds: string[] }
   | { type: "task.unlocked"; taskId: string; unlockedBy: string }
@@ -354,7 +355,7 @@ export function createHivemarkMcpServer(
     "get_task",
     {
       description:
-        "Read a single task by id (e.g. TASK-001): structured fields (status, assignee, lease, complexity, resolved model) plus its Markdown source.",
+        "Read a single task by id (e.g. TASK-001): structured fields (status, assignee, lease, complexity, resolved model), Markdown, checkpoints, and linked GitHub pull requests.",
       inputSchema: {
         task_id: z.string().min(1),
       },
@@ -380,6 +381,44 @@ export function createHivemarkMcpServer(
         const checkpoint = await service.reportProgress(args);
         options?.onMutation?.({ type: "task.progress", taskId: args.task_id.toUpperCase(), agentId: checkpoint.agentId });
         return toJsonText({ checkpoint });
+      } catch (error) {
+        return toErrorResult(error);
+      }
+    }
+  );
+
+  server.registerTool(
+    "link_task_pull_request",
+    {
+      description: "Attach a GitHub pull request to the task before releasing its lease. Use task.claimedAt and the agent_id from the current claim.",
+      inputSchema: LinkTaskPullRequestSchema.shape,
+    },
+    async (args) => {
+      try {
+        assertWritable();
+        const pullRequest = await service.linkPullRequest(args);
+        options?.onMutation?.({
+          type: "task.pull_request_linked", taskId: args.task_id.toUpperCase(), agentId: pullRequest.agentId,
+        });
+        return toJsonText({ pullRequest });
+      } catch (error) {
+        return toErrorResult(error);
+      }
+    }
+  );
+
+  server.registerTool(
+    "get_task_pull_request",
+    {
+      description: "Read GitHub status, CI checks and changed files for a pull request already linked to a task. Get its link ID from get_task.",
+      inputSchema: { task_id: z.string().trim().min(1).max(64), link_id: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    async (args) => {
+      try {
+        const details = await service.getPullRequestDetails(args.task_id, args.link_id);
+        if (!details) throw new Error("Pull request link not found for this task.");
+        return toJsonText(details);
       } catch (error) {
         return toErrorResult(error);
       }

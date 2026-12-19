@@ -284,6 +284,7 @@ export function DashboardPage({
                     task={selectedTask}
                     fetchTaskDetails={store.fetchTaskDetails}
                     fetchTaskGitDiff={store.fetchTaskGitDiff}
+                    fetchTaskPullRequest={store.fetchTaskPullRequest}
                     onClose={() => setSelectedTaskId(null)}
                     onClaim={async (task) => {
                       await store.claimTask(

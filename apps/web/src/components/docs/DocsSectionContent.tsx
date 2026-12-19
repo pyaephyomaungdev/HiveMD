@@ -156,11 +156,11 @@ export function DocsSectionContent() {
 
         <SectionCard
           id="mcp-reference"
-          title="4. MCP Server Reference (16 Tools + /next-hivemd)"
+          title="4. MCP Server Reference (18 Tools + /next-hivemd)"
           badge="Stdio & Streamable HTTP"
         >
           <p>
-            HiveMD exposes 16 tools over both local{" "}
+            HiveMD exposes 18 tools over both local{" "}
             <code className="font-mono text-hm-ink">stdio</code> and Streamable HTTP (
             <code className="font-mono text-hm-ink">/api/mcp</code>):
           </p>
@@ -183,6 +183,8 @@ export function DocsSectionContent() {
                   ["get_task", "Read task details, Markdown and recent checkpoints"],
                   ["report_progress", "Save a checkpoint against your active task lease"],
                   ["resume_task", "Claim a specific task and continue from its checkpoint"],
+                  ["link_task_pull_request", "Attach a GitHub pull request while you hold the task lease"],
+                  ["get_task_pull_request", "Read GitHub status, CI results and changed files for a linked PR"],
                   ["renew_lease", "Heartbeat: extend your task lease before it expires"],
                   ["recommend_model", "Suggest model for a task or complexity (read-only)"],
                   ["release_task_lock", "Manually unlock a claimed task"],
@@ -199,6 +201,7 @@ export function DocsSectionContent() {
               </tbody>
             </table>
           </div>
+          <p>Share decisions, file or vault note references, and blockers in <code>report_progress.context</code>. Link pull requests before handing off. In the Task Inspector, load GitHub details to see the latest PR status, CI, and changed files.</p>
         </SectionCard>
 
         <SectionCard

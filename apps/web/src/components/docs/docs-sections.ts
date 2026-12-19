@@ -53,7 +53,7 @@ export const DOC_SECTIONS: DocSectionMeta[] = [
   {
     id: "mcp-reference",
     title: "MCP Server Reference",
-    subtitle: "16 tools, resources, prompt & /next-hivemd execution loop",
+    subtitle: "18 tools, resources, prompt & /next-hivemd execution loop",
     icon: Terminal,
     keywords: "mcp tools claim_next_task complete_task evidence gate next",
   },

@@ -186,6 +186,7 @@ export interface TaskCheckpoint {
   stage: "reading" | "editing" | "testing" | "review" | "blocked";
   summary: string;
   next_step: string;
+  context?: { decisions?: string[]; references?: string[]; blocker?: string };
   tests?: Array<{ command: string; exit_code: number; summary?: string }>;
   git?: { branch?: string; base_sha?: string; commit_sha?: string; dirty?: boolean; changed_files?: string[] };
 }
@@ -206,11 +207,47 @@ export interface TaskGitDiff {
   truncated: boolean;
 }
 
+export interface TaskPullRequest {
+  id: string;
+  url: string;
+  agentId: string;
+  createdAt: string;
+}
+
+export interface TaskActivityEvent {
+  id: string;
+  action: string;
+  agentId: string;
+  createdAt: string;
+}
+
+interface GitHubFile {
+  path: string;
+  status: string;
+}
+
+export interface TaskPullRequestDetails {
+  title: string;
+  status: "draft" | "open" | "closed" | "merged";
+  base: string;
+  headSha: string;
+  mergeSha?: string;
+  mergedAt?: string;
+  checks: Array<{ name: string; result: string }>;
+  checksIncomplete: boolean;
+  files: GitHubFile[];
+  filesIncomplete: boolean;
+  mergeFiles?: GitHubFile[];
+  mergeFilesIncomplete: boolean;
+}
+
 export interface TaskDetails {
   dependencies: string[];
   markdown: string | null;
   scope: string[];
   checkpoints: TaskCheckpoint[];
+  pullRequests?: TaskPullRequest[];
+  events?: TaskActivityEvent[];
   git?: TaskGitActivity;
 }
 

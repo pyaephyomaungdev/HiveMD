@@ -45,7 +45,9 @@ import {
   type HivemarkConfig,
   type ReportProgressInput,
   type ResumeTaskInput,
+  type LinkTaskPullRequestInput,
   type TaskCheckpoint,
+  fetchTaskPullRequest,
   type RemoveTaskWorktreeResult,
   type ResolveModelForTaskResult,
   type TaskWorktreeInfo,
@@ -60,6 +62,10 @@ import {
   describeScopeConflicts,
   getResumeCheckpoint,
   listTaskCheckpoints,
+  findTaskPullRequest,
+  linkTaskPullRequest,
+  listTaskPullRequests,
+  listTaskActivityEvents,
   recordTaskProgress,
   reportedTaskGit,
   type HivemarkRepository,
@@ -491,19 +497,44 @@ export class HivemarkService {
   }
 
   async getTaskActivity(task: TaskRecord, includeDiff = false) {
-    const [checkpoints, [worktreeStart]] = await Promise.all([
+    const [checkpoints, local, pullRequests, events] = await Promise.all([
       listTaskCheckpoints(this.repo, this.workspace.id, task.id),
-      this.repo.listLogs(this.workspace.id, { taskId: task.id, action: "task.worktree_started", limit: 1 }),
+      this.readLocalTaskGit(task, includeDiff),
+      listTaskPullRequests(this.repo, this.workspace.id, task.id),
+      listTaskActivityEvents(this.repo, this.workspace.id, task.id),
     ]);
+    return { checkpoints, pullRequests, events, git: local?.git ?? reportedTaskGit(checkpoints), diff: local?.diff };
+  }
+
+  private async readLocalTaskGit(task: TaskRecord, includeDiff = false) {
+    const [worktreeStart] = await this.repo.listLogs(this.workspace.id, {
+      taskId: task.id,
+      action: "task.worktree_started",
+      limit: 1,
+    });
     const baseSha = worktreeStart?.payload.baseSha;
-    const local = await readTaskGitActivity({
+    return readTaskGitActivity({
       repoRoot: this.defaultRepoRoot,
       taskId: task.id,
       baseSha: typeof baseSha === "string" ? baseSha : undefined,
       evidenceSha: task.evidence?.git_commit?.commitSha,
       includeDiff,
     });
-    return { checkpoints, git: local?.git ?? reportedTaskGit(checkpoints), diff: local?.diff };
+  }
+
+  async linkPullRequest(input: LinkTaskPullRequestInput) {
+    this.ensureInitialized();
+    return linkTaskPullRequest(this.repo, this.workspace.id, this.defaultAgentId, input);
+  }
+
+  async getPullRequestDetails(taskId: string, id: string) {
+    this.ensureInitialized();
+    const link = await findTaskPullRequest(this.repo, this.workspace.id, taskId, id);
+    if (!link) return null;
+    return fetchTaskPullRequest(link.url, {
+      repository: process.env.HIVEMD_GITHUB_REPOSITORY,
+      token: process.env.HIVEMD_GITHUB_TOKEN,
+    });
   }
 
   async reportProgress(input: ReportProgressInput): Promise<TaskCheckpoint> {
@@ -511,7 +542,7 @@ export class HivemarkService {
     const task = await this.repo.getTask(this.workspace.id, input.task_id);
     if (!task) throw new Error(`Task not found: ${input.task_id}`);
     assertCurrentTaskLease(task, input.agent_id ?? this.defaultAgentId, new Date(input.claimed_at), Date.now());
-    const { git } = await this.getTaskActivity(task);
+    const git = (await this.readLocalTaskGit(task))?.git;
     return recordTaskProgress(this.repo, this.workspace.id, this.defaultAgentId, {
       ...input,
       ...(git?.source === "local" ? { git: {
@@ -967,6 +998,7 @@ export class HivemarkService {
     markdown: string | null;
     scope: string[];
     checkpoints: TaskCheckpoint[];
+    pullRequests: Awaited<ReturnType<typeof listTaskPullRequests>>;
   }> {
     this.ensureInitialized();
     await this.reapAndSyncExpiredLocks();
@@ -979,12 +1011,15 @@ export class HivemarkService {
       task.id.toLowerCase()
     );
     const scope = parseTaskScope(node?.frontmatter);
-    const checkpoints = await listTaskCheckpoints(this.repo, this.workspace.id, task.id);
+    const [checkpoints, pullRequests] = await Promise.all([
+      listTaskCheckpoints(this.repo, this.workspace.id, task.id),
+      listTaskPullRequests(this.repo, this.workspace.id, task.id),
+    ]);
     try {
       const note = await this.readVaultNoteByPathOrSlug(task.id.toLowerCase());
-      return { task, relPath: note.relPath, markdown: note.content, scope, checkpoints };
+      return { task, relPath: note.relPath, markdown: note.content, scope, checkpoints, pullRequests };
     } catch {
-      return { task, relPath: null, markdown: null, scope, checkpoints };
+      return { task, relPath: null, markdown: null, scope, checkpoints, pullRequests };
     }
   }
 
