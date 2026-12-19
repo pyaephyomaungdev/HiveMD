@@ -236,6 +236,7 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
             stage: "testing",
             summary: "Cloud checkpoint",
             next_step: "Finish smoke test",
+            context: { references: ["knowledge/smoke-test.md"] },
             git: { branch: "hivemd/task-001", commit_sha: "a".repeat(40) },
           },
         },
@@ -245,12 +246,33 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     const progressBody = await progressRes.text();
     expect(progressBody).toContain("Cloud checkpoint");
     expect(progressBody).not.toContain('"isError":true');
+    const pullUrl = "https://github.com/example/project/pull/42";
+    const linkRes = await worker.fetch(new Request("https://hivemd.example/api/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: {
+          name: "link_task_pull_request",
+          arguments: { task_id: claimed.task.id, claimed_at: claimed.task.claimedAt, agent_id: "ci-agent", url: pullUrl },
+        },
+      }),
+    }), env);
+    expect(await linkRes.text()).toContain(pullUrl);
     const detailsRes = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001", {
       headers: { Authorization: `Bearer ${adminToken}` },
     }), env);
     expect(await detailsRes.json()).toMatchObject({
       checkpoints: [{ summary: "Cloud checkpoint", agentId: "ci-agent" }],
       git: { source: "reported", branch: "hivemd/task-001" },
+      pullRequests: [{ url: pullUrl, agentId: "ci-agent" }],
+      events: expect.arrayContaining([expect.objectContaining({ action: "task.pull_request_linked" })]),
     });
 
     const filteredTasksRes = await worker.fetch(
@@ -302,7 +324,9 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
       }),
     }), env);
     expect(resume.status).toBe(200);
-    expect(await resume.text()).toContain("Finish smoke test");
+    const resumedBody = await resume.text();
+    expect(resumedBody).toContain("Finish smoke test");
+    expect(resumedBody).toContain("knowledge/smoke-test.md");
     const resumedDetails = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001", {
       headers: { Authorization: `Bearer ${adminToken}` },
     }), env);

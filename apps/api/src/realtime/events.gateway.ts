@@ -15,7 +15,7 @@ import { API_CONFIG } from "../tokens.js";
 export type HivemarkRealtimeEvent =
   | { type: "task.created"; taskId: string; status: string; title: string }
   | { type: "task.claimed"; taskId: string; agentId: string; model: string | null }
-  | { type: "task.progress"; taskId: string; agentId: string }
+  | { type: "task.progress" | "task.pull_request_linked"; taskId: string; agentId: string }
   | { type: "task.handed_off"; taskId: string; agentId: string; status: string }
   | { type: "task.completed"; taskId: string; agentId: string; unlockedTaskIds: string[] }
   | { type: "task.unlocked"; taskId: string; unlockedBy: string }

@@ -154,6 +154,14 @@ export class TasksController {
     };
   }
 
+  @Get(":id/pull-requests/:linkId")
+  async getTaskPullRequest(@Param("id") id: string, @Param("linkId") linkId: string) {
+    if (!z.string().uuid().safeParse(linkId).success) throw new NotFoundException();
+    const details = await this.runtime.service.getPullRequestDetails(id, linkId);
+    if (!details) throw new NotFoundException();
+    return details;
+  }
+
   @Get(":id/git-diff")
   async getTaskGitDiff(@Param("id") id: string) {
     const service = this.runtime.service;

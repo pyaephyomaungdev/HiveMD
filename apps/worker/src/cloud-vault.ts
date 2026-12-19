@@ -21,6 +21,8 @@ import {
   type EvidencePayload,
   type EvidenceRequirement,
   type ReportProgressInput,
+  type LinkTaskPullRequestInput,
+  fetchTaskPullRequest,
   type ResumeTaskInput,
   type SubgraphEdge,
   type SubgraphNode,
@@ -33,6 +35,10 @@ import {
   describeScopeConflicts,
   getResumeCheckpoint,
   listTaskCheckpoints,
+  findTaskPullRequest,
+  linkTaskPullRequest,
+  listTaskPullRequests,
+  listTaskActivityEvents,
   recordTaskProgress,
   reportedTaskGit,
   type D1DatabaseLike,
@@ -195,7 +201,8 @@ export class CloudHivemarkService {
     db: D1DatabaseLike,
     private readonly r2Bucket?: R2BucketLike,
     private readonly workspaceSlug = "team",
-    private readonly workspaceName = "HiveMD Cloud Team"
+    private readonly workspaceName = "HiveMD Cloud Team",
+    private readonly github?: Parameters<typeof fetchTaskPullRequest>[1]
   ) {
     this.repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(db));
     this.catalog = BUNDLED_MODEL_CATALOG.map((m) => ({
@@ -814,17 +821,35 @@ export class CloudHivemarkService {
     }
     const relPath = `tasks/${task.id}.md`;
     const file = await this.repo.getVaultFile(this.workspace.id, relPath);
+    const [checkpoints, pullRequests] = await Promise.all([
+      listTaskCheckpoints(this.repo, this.workspace.id, task.id),
+      listTaskPullRequests(this.repo, this.workspace.id, task.id),
+    ]);
     return {
       task,
       relPath: file ? relPath : null,
       markdown: file ? file.content : null,
-      checkpoints: await listTaskCheckpoints(this.repo, this.workspace.id, task.id),
+      checkpoints,
+      pullRequests,
     };
   }
 
   async getTaskActivity(taskId: string) {
-    const checkpoints = await listTaskCheckpoints(this.repo, this.workspace.id, taskId);
-    return { checkpoints, git: reportedTaskGit(checkpoints), diff: undefined };
+    const [checkpoints, pullRequests, events] = await Promise.all([
+      listTaskCheckpoints(this.repo, this.workspace.id, taskId),
+      listTaskPullRequests(this.repo, this.workspace.id, taskId),
+      listTaskActivityEvents(this.repo, this.workspace.id, taskId),
+    ]);
+    return { checkpoints, pullRequests, events, git: reportedTaskGit(checkpoints) };
+  }
+
+  async linkPullRequest(input: LinkTaskPullRequestInput) {
+    return linkTaskPullRequest(this.repo, this.workspace.id, this.defaultAgentId, input);
+  }
+
+  async getPullRequestDetails(taskId: string, id: string) {
+    const link = await findTaskPullRequest(this.repo, this.workspace.id, taskId, id);
+    return link ? fetchTaskPullRequest(link.url, this.github) : null;
   }
 
   async reportProgress(input: ReportProgressInput) {

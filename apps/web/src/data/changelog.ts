@@ -42,6 +42,14 @@ export const CHANGELOG: ChangelogRelease[] = [
         text: "The Task Inspector shows checkpoint history, Resume from checkpoint, and local Git commits and committed diffs. Cloud workspaces show Git metadata reported by the agent",
       },
       {
+        kind: "added",
+        text: "Agents can attach a GitHub PR with `link_task_pull_request`. The Task Inspector shows PR status, CI checks on the PR head, and changed files with links to the PR diff and recorded merge commit. Agents can read the same details with `get_task_pull_request`",
+      },
+      {
+        kind: "added",
+        text: "The Task Inspector shows recent task events. Agents can save decisions, references and blockers with `report_progress` and pass them to the next agent with `resume_task`",
+      },
+      {
         kind: "changed",
         text: "The MCP `get_task` tool includes recent checkpoints, and the local and Cloudflare `next-task` prompt guides agents through saving progress and resuming work",
       },

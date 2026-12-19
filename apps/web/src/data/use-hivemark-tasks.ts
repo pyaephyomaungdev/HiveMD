@@ -14,6 +14,7 @@ import type {
   CreateTaskPayload,
   TaskDetails,
   TaskGitDiff,
+  TaskPullRequestDetails,
   TaskItem,
 } from "./types";
 
@@ -44,6 +45,8 @@ export function useHivemarkTasks({
           markdown: json.markdown ?? null,
           scope: json.scope ?? [],
           checkpoints: json.checkpoints ?? [],
+          pullRequests: json.pullRequests,
+          events: json.events,
           git: json.git,
         };
       }
@@ -61,6 +64,12 @@ export function useHivemarkTasks({
     const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/git-diff`);
     if (!res.ok) throw new Error("Could not load the Git diff.");
     return res.json() as Promise<TaskGitDiff>;
+  }, []);
+
+  const fetchTaskPullRequest = useCallback(async (taskId: string, linkId: string): Promise<TaskPullRequestDetails> => {
+    const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/pull-requests/${encodeURIComponent(linkId)}`);
+    if (!res.ok) throw new Error("Could not load GitHub details.");
+    return res.json() as Promise<TaskPullRequestDetails>;
   }, []);
 
   const createTask = useCallback(
@@ -424,6 +433,7 @@ export function useHivemarkTasks({
   return {
     fetchTaskDetails,
     fetchTaskGitDiff,
+    fetchTaskPullRequest,
     createTask,
     claimTask,
     handoffTask,

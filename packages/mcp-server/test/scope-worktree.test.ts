@@ -80,6 +80,7 @@ describe("path-scope locks + task worktrees", () => {
         stage: "testing",
         summary: "Saved documentation draft",
         next_step: "Review the uncommitted detail",
+        context: { decisions: ["Keep the current vault format"], references: ["README.md"], blocker: "Test needs a rerun" },
         tests: [{ command: "pnpm test", exit_code: 1, summary: "One test to rerun" }],
       };
       const wrongOwner = await call("report_progress", { ...report, agent_id: "agent-b" });
@@ -88,9 +89,17 @@ describe("path-scope locks + task worktrees", () => {
       expect(saved.error).toBeFalsy();
       expect(saved.data.checkpoint).toMatchObject({ next_step: report.next_step, git: { commit_sha: head, dirty: true } });
 
+      const pr = { ...report, url: "https://github.com/example/repo/pull/17" };
+      expect((await call("link_task_pull_request", { ...pr, agent_id: "agent-b" })).error).toBe(true);
+      const linked = await call("link_task_pull_request", pr);
+      expect(linked.data.pullRequest).toMatchObject({ url: pr.url, agentId: "agent-a" });
+      const requested = await call("get_task", { task_id: task.id });
+      expect(requested.data.pullRequests).toEqual([linked.data.pullRequest]);
+
       const repo = service.getRepository();
       await repo.reapExpiredLocks(service.getWorkspace().id, new Date(Date.now() + 31 * 60_000));
       expect((await call("report_progress", report)).error).toBe(true);
+      expect((await call("link_task_pull_request", pr)).error).toBe(true);
       const resumeArgs = { task_id: task.id, checkpoint_id: saved.data.checkpoint.id, agent_id: "agent-b" };
       const unconfirmed = await call("resume_task", resumeArgs);
       expect(unconfirmed.data).toMatchObject({ claimed: false });
@@ -99,13 +108,14 @@ describe("path-scope locks + task worktrees", () => {
         claimed: true,
         task: { assignee: "agent-b" },
         worktree: { path: checkout, created: false },
-        checkpoint: { id: saved.data.checkpoint.id },
+        checkpoint: { id: saved.data.checkpoint.id, context: report.context },
       });
       expect(await readFile(path.join(checkout, "README.md"), "utf8")).toContain("Uncommitted detail");
 
       const current = await service.getTask(task.id);
       const activity = await service.getTaskActivity(current.task, true);
       expect(activity.checkpoints).toHaveLength(1);
+      expect(activity.events.map((event) => event.action)).toContain("task.pull_request_linked");
       expect(activity.git).toMatchObject({ dirty: true, files: ["README.md"], commits: [{ sha: head }] });
       expect(activity.diff?.patch).toContain("+Documented feature");
       expect(activity.diff?.patch).not.toContain("Uncommitted detail");

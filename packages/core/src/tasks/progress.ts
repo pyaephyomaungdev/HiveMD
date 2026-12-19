@@ -6,6 +6,11 @@ export const TaskProgressSchema = z.object({
   stage: z.enum(["reading", "editing", "testing", "review", "blocked"]),
   summary: z.string().trim().min(1).max(800),
   next_step: z.string().trim().min(1).max(600),
+  context: z.object({
+    decisions: z.array(z.string().trim().min(1).max(280)).max(5).optional(),
+    references: z.array(z.string().trim().min(1).max(240)).max(8).optional(),
+    blocker: z.string().trim().min(1).max(400).optional(),
+  }).optional().describe("Share decisions, vault note or repository paths, and blockers needed by the next agent."),
   tests: z.array(z.object({
     command: z.string().trim().min(1).max(240),
     exit_code: z.number().int().min(0).max(255),
@@ -73,6 +78,7 @@ export function buildNextTaskPrompt(args: { current_model?: string; cluster?: st
     "2. Use the returned worktree when available. Verify any checkpoint commit and local edits before changing files. Stay inside the task scope.",
     "3. Read the task and its one-hop context with get_task and get_graph_context.",
     "4. Renew the lease while working. Save report_progress after meaningful edits, test runs, or a blocker. Use the same agent_id and copy task.claimedAt to claimed_at.",
-    "5. Save a final checkpoint before handoff_task. Call complete_task when the implementation and evidence are ready.",
+    "5. Share decisions, references and blockers in report_progress.context. Save checkpoints at milestones and before a handoff so another agent can resume.",
+    "6. If you open a GitHub pull request, attach its URL with link_task_pull_request while you hold the lease. Call complete_task when implementation and evidence are ready.",
   ].join("\n");
 }

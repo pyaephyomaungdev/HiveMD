@@ -698,6 +698,13 @@ export async function startLocalWebServer(
         return;
       }
 
+      const pullRequestMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/pull-requests\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i);
+      if (method === "GET" && pullRequestMatch) {
+        const details = await service.getPullRequestDetails(decodeURIComponent(pullRequestMatch[1]!), pullRequestMatch[2]!);
+        sendJson(res, details ? 200 : 404, details ?? { error: "Pull request link not found" });
+        return;
+      }
+
       const taskGitDiffMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/git-diff$/);
       if (method === "GET" && taskGitDiffMatch) {
         const taskId = decodeURIComponent(taskGitDiffMatch[1]!);

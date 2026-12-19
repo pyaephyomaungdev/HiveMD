@@ -1,17 +1,21 @@
 import { useState } from "react";
+import { TaskPullRequests } from "./TaskPullRequests";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { TaskCheckpoint, TaskGitActivity, TaskGitDiff, TaskItem } from "@/data/types";
+import type { TaskActivityEvent, TaskCheckpoint, TaskGitActivity, TaskGitDiff, TaskItem, TaskPullRequest, TaskPullRequestDetails } from "@/data/types";
 
 interface TaskActivityProps {
   task: TaskItem;
   checkpoints: TaskCheckpoint[];
   git?: TaskGitActivity;
   fetchDiff: (taskId: string) => Promise<TaskGitDiff>;
+  pullRequests?: TaskPullRequest[];
+  events?: TaskActivityEvent[];
+  fetchPullRequest: (taskId: string, linkId: string) => Promise<TaskPullRequestDetails>;
 }
 
-export function TaskActivity({ task, checkpoints, git, fetchDiff }: TaskActivityProps) {
+export function TaskActivity({ task, checkpoints, git, fetchDiff, pullRequests = [], events = [], fetchPullRequest }: TaskActivityProps) {
   const latest = checkpoints[0];
   const [resumeOpen, setResumeOpen] = useState(false);
   const [checkpointId, setCheckpointId] = useState("");
@@ -90,7 +94,22 @@ export function TaskActivity({ task, checkpoints, git, fetchDiff }: TaskActivity
             )}
           </>
         ) : <p className="text-[12px] text-hm-ink-muted">No checkpoints yet. Agents can save one with <code>report_progress</code>.</p>}
+        {events.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-[12px] font-medium text-hm-ink-muted">Recent task events</summary>
+            <ol className="mt-2 divide-y divide-hm-border">
+              {events.map(({ id, action, agentId, createdAt }) => (
+                <li key={id} className="break-words py-1.5 text-[12px] text-hm-ink-muted">
+                  <span className="font-medium text-hm-ink">{EVENT_LABELS[action] ?? action}</span>
+                  {" · "}{agentId}{" · "}<time dateTime={createdAt}>{new Date(createdAt).toLocaleString()}</time>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
       </section>
+
+      <TaskPullRequests links={pullRequests} load={(id) => fetchPullRequest(task.id, id)} />
 
       <section aria-label="Git activity" className="space-y-2 border-t border-hm-border pt-3">
         <h3 className="text-[13px] font-semibold text-hm-ink">Git commits and diff</h3>
@@ -146,6 +165,20 @@ export function TaskActivity({ task, checkpoints, git, fetchDiff }: TaskActivity
   );
 }
 
+const EVENT_LABELS: Record<string, string> = {
+  "task.created": "Task created",
+  "task.claimed": "Task claimed",
+  "task.worktree_started": "Worktree opened",
+  "task.progress": "Checkpoint saved",
+  "task.pull_request_linked": "Pull request linked",
+  "task.handed_off": "Task handed off",
+  "task.completed": "Task completed",
+  "task.unlocked": "Task unlocked",
+  "task.scope_violation": "Changes outside task scope",
+  "lock.released": "Lease released",
+  "lock.expired": "Lease expired",
+};
+
 function CheckpointEntry({ checkpoint }: { checkpoint: TaskCheckpoint }) {
   return (
     <div className="space-y-1 break-words text-[12px]">
@@ -154,6 +187,23 @@ function CheckpointEntry({ checkpoint }: { checkpoint: TaskCheckpoint }) {
       </p>
       <p className="text-[13px] text-hm-ink">{checkpoint.summary}</p>
       <p className="text-hm-ink-muted"><strong className="text-hm-ink">Next</strong> {checkpoint.next_step}</p>
+      {checkpoint.context && (
+        <div className="space-y-1 text-hm-ink-muted">
+          {checkpoint.context.blocker && <p><strong className="text-hm-ink">Blocker</strong> {checkpoint.context.blocker}</p>}
+          {!!checkpoint.context.decisions?.length && (
+            <>
+              <p className="font-medium text-hm-ink">Decisions</p>
+              <ul className="list-disc pl-4">{checkpoint.context.decisions.map((decision, i) => <li key={i}>{decision}</li>)}</ul>
+            </>
+          )}
+          {!!checkpoint.context.references?.length && (
+            <>
+              <p className="font-medium text-hm-ink">References</p>
+              <ul className="list-disc pl-4">{checkpoint.context.references.map((reference, i) => <li key={i}><code>{reference}</code></li>)}</ul>
+            </>
+          )}
+        </div>
+      )}
       {checkpoint.git && (
         <p className="text-hm-ink-muted">
           {checkpoint.git.branch && <code>{checkpoint.git.branch}</code>}

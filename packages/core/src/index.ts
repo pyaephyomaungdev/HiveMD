@@ -16,3 +16,4 @@ export * from "./evidence/test-verifier.js";
 export * from "./evidence/evidence-gate.js";
 export * from "./system/update-checker.js";
 export * from "./tasks/progress.js";
+export * from "./tasks/pull-request.js";

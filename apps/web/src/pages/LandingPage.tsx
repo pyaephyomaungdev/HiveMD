@@ -174,7 +174,7 @@ export function LandingPage({
                   fontSize="11"
                   fontFamily="JetBrains Mono, monospace"
                 >
-                  16 MCP Tools
+                  18 MCP Tools
                 </text>
 
                 {/* Right Outputs */}
