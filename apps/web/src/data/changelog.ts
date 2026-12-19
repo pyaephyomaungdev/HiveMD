@@ -50,6 +50,26 @@ export const CHANGELOG: ChangelogRelease[] = [
         text: "The Task Inspector shows recent task events. Agents can save decisions, references and blockers with `report_progress` and pass them to the next agent with `resume_task`",
       },
       {
+        kind: "added",
+        text: "The Task Inspector shows cross-machine resume readiness and a copyable instruction for the selected checkpoint",
+      },
+      {
+        kind: "added",
+        text: "Submitting a linked GitHub PR moves the task to Review. Board cards show CI, review and merge status while task completion follows the existing Evidence Gate",
+      },
+      {
+        kind: "added",
+        text: "The Task Inspector shows the last saved GitHub PR status, CI summary and last checked time when opened",
+      },
+      {
+        kind: "changed",
+        text: "Vault wikilinks open note headings and display aliases. Suggestions match note paths and prefer exact matches",
+      },
+      {
+        kind: "changed",
+        text: "Modal dialogs softly blur the workspace behind them",
+      },
+      {
         kind: "changed",
         text: "The MCP `get_task` tool includes recent checkpoints, and the local and Cloudflare `next-task` prompt guides agents through saving progress and resuming work",
       },
@@ -64,6 +84,10 @@ export const CHANGELOG: ChangelogRelease[] = [
       {
         kind: "changed",
         text: "The CLI and source builds require Node.js 22.13.0 or later",
+      },
+      {
+        kind: "fixed",
+        text: "The mobile Board header grows to fit wrapped controls",
       },
       {
         kind: "fixed",

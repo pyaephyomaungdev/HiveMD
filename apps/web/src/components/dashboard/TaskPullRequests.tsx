@@ -1,16 +1,18 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { CI_LABELS, REVIEW_LABELS } from "./TaskReviewBadges";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { TaskPullRequest, TaskPullRequestDetails } from "@/data/types";
+import type { TaskPullRequest, TaskPullRequestDetails, TaskPullRequestReview } from "@/data/types";
 
 type LoadDetails = (id: string) => Promise<TaskPullRequestDetails>;
 
-export function TaskPullRequests({ links, load }: { links: TaskPullRequest[]; load: LoadDetails }) {
+export function TaskPullRequests({ taskId, links, load }: { taskId: string; links: TaskPullRequest[]; load: LoadDetails }) {
   return (
     <section aria-label="Pull requests" className="space-y-2 border-t border-hm-border pt-3">
       <h3 className="text-[13px] font-semibold text-hm-ink">Pull requests</h3>
       {links.length > 0 ? (
         <ul className="divide-y divide-hm-border">
-          {links.map((link) => <PullRequestEntry key={link.url} link={link} load={load} />)}
+          {links.map((link, index) => <PullRequestEntry key={link.id} taskId={taskId} link={link} load={load} autoCheck={index === 0} />)}
         </ul>
       ) : (
         <p className="text-[12px] text-hm-ink-muted">No pull requests linked. Agents can attach one with <code>link_task_pull_request</code>.</p>
@@ -19,8 +21,49 @@ export function TaskPullRequests({ links, load }: { links: TaskPullRequest[]; lo
   );
 }
 
-function PullRequestEntry({ link, load }: { link: TaskPullRequest; load: LoadDetails }) {
+type PullRequestSummary = Omit<TaskPullRequestReview, "url">;
+
+function PullRequestEntry({ taskId, link, load, autoCheck }: {
+  taskId: string; link: TaskPullRequest; load: LoadDetails; autoCheck: boolean;
+}) {
+  const [summary, setSummary] = useState<PullRequestSummary>();
+  const [checking, setChecking] = useState(autoCheck);
+  const [preferDetailsStatus, setPreferDetailsStatus] = useState(false);
+  const refreshSummary = useCallback(async (signal?: AbortSignal, force = false) => {
+    setChecking(true);
+    try {
+      const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/pull-requests/${encodeURIComponent(link.id)}/status${force ? "?refresh=1" : ""}`, { signal });
+      if (!response.ok) throw new Error("Could not check PR status.");
+      const next = await response.json() as PullRequestSummary;
+      if (!signal?.aborted) {
+        setSummary(next);
+        if (!next.stale && next.status !== "unavailable") setPreferDetailsStatus(false);
+      }
+    } catch {
+      if (!signal?.aborted) {
+        setSummary((current) => current?.checkedAt ? { ...current, stale: true } : { status: "unavailable", stale: true });
+      }
+    } finally {
+      if (!signal?.aborted) setChecking(false);
+    }
+  }, [link.id, taskId]);
+
+  useEffect(() => {
+    if (!autoCheck) return;
+    const controller = new AbortController();
+    void refreshSummary(controller.signal);
+    return () => controller.abort();
+  }, [autoCheck, refreshSummary]);
+
+  const snapshot = link.snapshot && (!summary?.checkedAt || (link.snapshot.checkedAt ?? "") > summary.checkedAt)
+    ? link.snapshot
+    : summary;
+  const ci = snapshot?.ci && CI_LABELS[snapshot.ci];
+  const review = snapshot?.review && REVIEW_LABELS[snapshot.review];
   const [details, setDetails] = useState<TaskPullRequestDetails>();
+  const prStatus = preferDetailsStatus || snapshot?.status === "unavailable"
+    ? details?.status ?? snapshot?.status
+    : snapshot?.status ?? details?.status;
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const refresh = async () => {
@@ -28,6 +71,7 @@ function PullRequestEntry({ link, load }: { link: TaskPullRequest; load: LoadDet
     setFailed(false);
     try {
       setDetails(await load(link.id));
+      setPreferDetailsStatus(true);
     } catch {
       setFailed(true);
     } finally {
@@ -42,12 +86,28 @@ function PullRequestEntry({ link, load }: { link: TaskPullRequest; load: LoadDet
     <li className="space-y-2 break-words py-2 text-[12px] text-hm-ink-muted">
       <div className="flex flex-wrap items-center gap-x-2">
         <a href={link.url} target="_blank" rel="noreferrer" className="font-medium text-hm-ink underline underline-offset-2">{label}</a>
-        {details && <span className="capitalize text-hm-ink">{details.status}</span>}
+        {prStatus && (
+          <Badge tone={prStatus === "merged" ? "accent" : "neutral"} className="capitalize">
+            {prStatus === "unavailable" ? "Status unavailable" : prStatus}
+          </Badge>
+        )}
+        {ci && <Badge tone={ci.tone}>{ci.label}</Badge>}
+        {review && <Badge tone={review.tone}>{review.label}</Badge>}
       </div>
       <p>Linked by {link.agentId}</p>
-      <Button variant="outline" size="sm" disabled={loading} onClick={() => void refresh()}>
-        {loading ? "Loading GitHub details…" : details ? "Refresh GitHub details" : "Load GitHub details"}
-      </Button>
+      {snapshot?.checkedAt && (
+        <p>Last checked <time dateTime={snapshot.checkedAt}>{new Date(snapshot.checkedAt).toLocaleString()}</time>
+          {(snapshot.stale || (summary?.stale && !summary.checkedAt)) && " · Last known"}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" disabled={checking} onClick={() => void refreshSummary(undefined, true)}>
+          {checking ? "Checking GitHub status…" : snapshot?.checkedAt ? "Check status again" : "Check status"}
+        </Button>
+        <Button variant="outline" size="sm" disabled={loading} onClick={() => void refresh()}>
+          {loading ? "Loading GitHub details…" : details ? "Refresh GitHub details" : "Load GitHub details"}
+        </Button>
+      </div>
       {failed && <p role="status">GitHub details are unavailable. Check repository access or try again.</p>}
       {details && (
         <div className="space-y-2">

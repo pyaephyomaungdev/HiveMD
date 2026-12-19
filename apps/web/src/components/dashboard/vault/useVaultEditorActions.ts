@@ -74,15 +74,18 @@ export function useVaultEditorActions({
 
   const wikiSuggestions = useMemo(() => {
     if (!wikiSuggest) return [];
-    const q = wikiSuggest.query.toLowerCase();
+    const q = wikiSuggest.query.trim().toLowerCase();
     return realNodes
-      .filter(
-        (n) =>
-          !q ||
-          n.slug.toLowerCase().includes(q) ||
-          n.title.toLowerCase().includes(q)
-      )
-      .slice(0, 7);
+      .map((node) => {
+        const fields = [node.slug.toLowerCase(), node.title.toLowerCase(), node.relPath.toLowerCase()];
+        const rank = fields.includes(q) ? 0 : fields.some((field) => field.startsWith(q)) ? 1
+          : fields.some((field) => field.includes(q)) ? 2 : Infinity;
+        return { node, rank };
+      })
+      .filter(({ rank }) => rank < Infinity)
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, 7)
+      .map(({ node }) => node);
   }, [realNodes, wikiSuggest]);
 
   const insertWikilinkAtCursor = (slug: string) => {
@@ -111,7 +114,8 @@ export function useVaultEditorActions({
     const el = textareaRef.current;
     const cursorPos = el.selectionStart ?? content.length;
     const token = `[[${slug}]]`;
-    const next = `${content.slice(0, wikiSuggest.startIdx)}${token}${content.slice(cursorPos)}`;
+    const suffix = content.slice(cursorPos);
+    const next = `${content.slice(0, wikiSuggest.startIdx)}${token}${suffix.replace(/^\]\]/, "")}`;
     setActiveContent(next);
     setWikiSuggest(null);
     requestAnimationFrame(() => {
@@ -128,8 +132,7 @@ export function useVaultEditorActions({
     if (openIdx !== -1) {
       const afterOpen = beforeCursor.slice(openIdx + 2);
       if (
-        !afterOpen.includes("]]") &&
-        !afterOpen.includes("\n") &&
+        !/[[\]\r\n#|]/.test(afterOpen) &&
         afterOpen.length <= 40
       ) {
         setWikiSuggest({

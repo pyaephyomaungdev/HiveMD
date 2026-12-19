@@ -36,8 +36,10 @@ import {
   getResumeCheckpoint,
   listTaskCheckpoints,
   findTaskPullRequest,
+  getTaskPullRequestSnapshot,
   linkTaskPullRequest,
   listTaskPullRequests,
+  listTaskReviews,
   listTaskActivityEvents,
   recordTaskProgress,
   reportedTaskGit,
@@ -697,6 +699,7 @@ export class CloudHivemarkService {
     notes: string;
     targetStatus?: "ready" | "review";
     force?: boolean;
+    leaseClaimedAt?: Date;
   }) {
     const agentId = input.agentId?.trim() || this.defaultAgentId;
     const task = await this.repo.handoffTask({
@@ -707,6 +710,7 @@ export class CloudHivemarkService {
       notes: input.notes,
       targetStatus: input.targetStatus,
       force: input.force,
+      leaseClaimedAt: input.leaseClaimedAt,
     });
 
     const relPath = `tasks/${task.id}.md`;
@@ -844,7 +848,18 @@ export class CloudHivemarkService {
   }
 
   async linkPullRequest(input: LinkTaskPullRequestInput) {
-    return linkTaskPullRequest(this.repo, this.workspace.id, this.defaultAgentId, input);
+    return linkTaskPullRequest(
+      this.repo, this.workspace.id, this.defaultAgentId, input, this.github ?? {},
+      (handoff) => this.handoffTask(handoff)
+    );
+  }
+
+  async listTaskReviews(taskIds: string[]) {
+    return listTaskReviews(this.repo, this.workspace.id, taskIds, this.github ?? {});
+  }
+
+  async getPullRequestSnapshot(taskId: string, linkId: string, force = false) {
+    return getTaskPullRequestSnapshot(this.repo, this.workspace.id, taskId, linkId, this.github ?? {}, force);
   }
 
   async getPullRequestDetails(taskId: string, id: string) {

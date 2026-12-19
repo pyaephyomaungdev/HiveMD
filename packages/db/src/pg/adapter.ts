@@ -12,6 +12,7 @@ import {
   type SubgraphNode,
   type SubgraphResult,
   type TaskComplexity,
+  type TaskPullRequestSnapshot,
   type TaskStatus,
 } from "@hivemark/core";
 import type {
@@ -914,9 +915,13 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
             eq(schema.tasks.id, taskId)
           )
         )
-        .limit(1);
+        .limit(1)
+        .for("update");
 
       if (!existing) throw new Error(`Task not found: ${taskId}`);
+      if (input.leaseClaimedAt) {
+        assertCurrentTaskLease(mapTask(existing), input.agentId, input.leaseClaimedAt, Date.now());
+      }
       const targetStatus = input.targetStatus ?? "ready";
       assertValidTaskTransition(existing.status as TaskStatus, targetStatus);
 
@@ -1255,6 +1260,17 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
       assertCurrentTaskLease(mapTask(task), input.agentId, claimedAt, Date.now());
       return insert(tx);
     });
+  }
+
+  async savePullRequestSnapshot(workspaceId: string, linkId: string, snapshot: TaskPullRequestSnapshot): Promise<void> {
+    await this.db.update(schema.agentLogs)
+      .set({ payload: sql`jsonb_set(${schema.agentLogs.payload}, '{snapshot}', ${JSON.stringify(snapshot)}::jsonb)` })
+      .where(and(
+        eq(schema.agentLogs.workspaceId, workspaceId),
+        eq(schema.agentLogs.id, linkId),
+        eq(schema.agentLogs.action, "task.pull_request_linked"),
+        sql`COALESCE(${schema.agentLogs.payload}->'snapshot'->>'checkedAt', '') <= ${snapshot.checkedAt}`,
+      ));
   }
 
   async listLogs(

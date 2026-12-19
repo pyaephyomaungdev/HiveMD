@@ -19,6 +19,7 @@ import {
   InvalidTransitionError,
   TaskComplexitySchema,
   TaskStatusSchema,
+  ReviewTaskIdsSchema,
   VaultPathError,
   assertWithinVault,
   checkForUpdates,
@@ -589,6 +590,12 @@ export async function startLocalWebServer(
         return;
       }
 
+      if (method === "GET" && pathname === "/api/tasks/review-status") {
+        const taskIds = ReviewTaskIdsSchema.parse(parsedUrl.searchParams.get("tasks"));
+        sendJson(res, 200, { reviews: await service.listTaskReviews(taskIds) });
+        return;
+      }
+
       if (method === "GET" && pathname === "/api/tasks") {
         const statusParam = parsedUrl.searchParams.get("status");
         const complexityParam = parsedUrl.searchParams.get("complexity");
@@ -698,9 +705,13 @@ export async function startLocalWebServer(
         return;
       }
 
-      const pullRequestMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/pull-requests\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i);
+      const pullRequestMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/pull-requests\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})(\/status)?$/i);
       if (method === "GET" && pullRequestMatch) {
-        const details = await service.getPullRequestDetails(decodeURIComponent(pullRequestMatch[1]!), pullRequestMatch[2]!);
+        const taskId = decodeURIComponent(pullRequestMatch[1]!);
+        const linkId = pullRequestMatch[2]!;
+        const details = pullRequestMatch[3]
+          ? await service.getPullRequestSnapshot(taskId, linkId, parsedUrl.searchParams.get("refresh") === "1")
+          : await service.getPullRequestDetails(taskId, linkId);
         sendJson(res, details ? 200 : 404, details ?? { error: "Pull request link not found" });
         return;
       }

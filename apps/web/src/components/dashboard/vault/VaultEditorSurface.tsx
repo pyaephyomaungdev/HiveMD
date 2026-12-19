@@ -36,7 +36,8 @@ export interface VaultEditorSurfaceProps {
   properties: VaultProperty[];
   propertiesOpen: boolean;
   onToggleProperties: () => void;
-  onOpenSlug: (slug: string) => void;
+  onOpenSlug: (slug: string, heading?: string) => void;
+  headingRequest?: { text: string; sequence: number };
   onToggleCheckbox: (idx: number) => void;
 }
 
@@ -66,6 +67,7 @@ export function VaultEditorSurface({
   propertiesOpen,
   onToggleProperties,
   onOpenSlug,
+  headingRequest,
   onToggleCheckbox,
 }: VaultEditorSurfaceProps) {
   return (
@@ -196,6 +198,7 @@ export function VaultEditorSurface({
                   <div className="rounded-[10px] border border-hm-border bg-hm-surface p-5">
                     <MarkdownView
                       markdown={content}
+                      headingRequest={headingRequest}
                       onSelectWikilink={onOpenSlug}
                       onToggleCheckbox={onToggleCheckbox}
                     />

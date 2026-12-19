@@ -15,6 +15,7 @@ import {
   type SubgraphNode,
   type SubgraphResult,
   type TaskComplexity,
+  type TaskPullRequestSnapshot,
   type TaskStatus,
 } from "@hivemark/core";
 import type {
@@ -1022,6 +1023,9 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
         throw new Error(`Task not found: ${taskId}`);
       }
 
+      if (input.leaseClaimedAt) {
+        assertCurrentTaskLease(mapTask(existing), input.agentId, input.leaseClaimedAt, nowMs);
+      }
       const currentStatus = String(existing.status) as TaskStatus;
       const targetStatus = input.targetStatus ?? "ready";
       assertValidTaskTransition(currentStatus, targetStatus);
@@ -1304,6 +1308,13 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
       }
       return this.insertLogSync({ ...input, nowMs });
     });
+  }
+
+  async savePullRequestSnapshot(workspaceId: string, linkId: string, snapshot: TaskPullRequestSnapshot): Promise<void> {
+    this.db.prepare(`UPDATE agent_logs SET payload_json = json_set(payload_json, '$.snapshot', json(?))
+       WHERE workspace_id = ? AND id = ? AND action = 'task.pull_request_linked'
+       AND COALESCE(json_extract(payload_json, '$.snapshot.checkedAt'), '') <= ?`)
+      .run(JSON.stringify(snapshot), workspaceId, linkId, snapshot.checkedAt);
   }
 
   async listLogs(

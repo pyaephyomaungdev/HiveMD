@@ -390,17 +390,18 @@ export function createHivemarkMcpServer(
   server.registerTool(
     "link_task_pull_request",
     {
-      description: "Attach a GitHub pull request to the task before releasing its lease. Use task.claimedAt and the agent_id from the current claim.",
+      description: "Attach an open GitHub pull request and hand the task off to Review. Use the active claim timestamp and agent ID. Set move_to_review=false for a reference link.",
       inputSchema: LinkTaskPullRequestSchema.shape,
     },
     async (args) => {
       try {
         assertWritable();
-        const pullRequest = await service.linkPullRequest(args);
+        const result = await service.linkPullRequest(args);
+        const { pullRequest } = result;
         options?.onMutation?.({
           type: "task.pull_request_linked", taskId: args.task_id.toUpperCase(), agentId: pullRequest.agentId,
         });
-        return toJsonText({ pullRequest });
+        return toJsonText(result);
       } catch (error) {
         return toErrorResult(error);
       }

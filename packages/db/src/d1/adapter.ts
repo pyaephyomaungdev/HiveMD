@@ -11,6 +11,7 @@ import {
   type SubgraphNode,
   type SubgraphResult,
   type TaskComplexity,
+  type TaskPullRequestSnapshot,
   type TaskStatus,
 } from "@hivemark/core";
 import type {
@@ -36,7 +37,7 @@ import type {
   WorkspaceRole,
   WorkspaceTokenRecord,
 } from "../repository.js";
-import { assertRenewableLease } from "../repository.js";
+import { assertCurrentTaskLease, assertRenewableLease } from "../repository.js";
 import { sanitizeLogPayload } from "../sanitize.js";
 import { sqliteScopeSnapshotCondition } from "../scope-guard.js";
 import type { D1Executor } from "./client.js";
@@ -886,6 +887,9 @@ export class D1HivemarkRepository implements HivemarkRepository {
     if (!existing) {
       throw new Error(`Task not found: ${id}`);
     }
+    if (input.leaseClaimedAt) {
+      assertCurrentTaskLease(existing, input.agentId, input.leaseClaimedAt, Date.now());
+    }
     const targetStatus = input.targetStatus ?? "ready";
     assertValidTaskTransition(existing.status, targetStatus);
 
@@ -912,8 +916,9 @@ export class D1HivemarkRepository implements HivemarkRepository {
            version = version + 1,
            updated_at = ?
        WHERE workspace_id = ? AND id = ? AND version = ?
+         ${input.leaseClaimedAt ? "AND (lease_expires_at IS NULL OR lease_expires_at > ?)" : ""}
        RETURNING *`,
-      [targetStatus, nextComplexity, nowMs, input.workspaceId, id, existing.version]
+      [targetStatus, nextComplexity, nowMs, input.workspaceId, id, existing.version, ...(input.leaseClaimedAt ? [nowMs] : [])]
     );
     if (!rows[0]) {
       throw new Error(`Concurrent modification on task ${id}`);
@@ -1203,6 +1208,14 @@ export class D1HivemarkRepository implements HivemarkRepository {
       payload: sanitized,
       createdAt: new Date(createdAtMs),
     };
+  }
+
+  async savePullRequestSnapshot(workspaceId: string, linkId: string, snapshot: TaskPullRequestSnapshot): Promise<void> {
+    await this.ensureReady();
+    await this.executor.execute(`UPDATE agent_logs SET payload_json = json_set(payload_json, '$.snapshot', json(?))
+       WHERE workspace_id = ? AND id = ? AND action = 'task.pull_request_linked'
+       AND COALESCE(json_extract(payload_json, '$.snapshot.checkedAt'), '') <= ?`,
+      [JSON.stringify(snapshot), workspaceId, linkId, snapshot.checkedAt]);
   }
 
   async listLogs(

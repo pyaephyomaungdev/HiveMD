@@ -44,6 +44,7 @@ import type {
 } from "@/data/types";
 import {
   computeNoteStats,
+  parseWikilinkTarget,
   extractHeadings,
   parseFrontmatterProperties,
   toggleMarkdownCheckbox,
@@ -152,6 +153,8 @@ export function VaultView({
     if (!compact) setDesktopMode(mode);
     else if (mode !== "split") setCompactMode(mode);
   };
+  const [headingLink, setHeadingLink] = useState<{ path: string; text: string; sequence: number }>();
+  const headingSequence = useRef(0);
   const [focusLineRequest, setFocusLineRequest] =
     useState<FocusLineRequest | null>(null);
 
@@ -277,14 +280,23 @@ export function VaultView({
     setStatusNotice,
   });
 
-  const openBySlug = (slug: string) => {
-    const clean = slug.toLowerCase();
-    const target = nodes.find(
-      (n) => n.slug === clean && n.nodeType !== "phantom"
-    );
-    if (target) {
-      onSelectPath(target.relPath);
+  const openBySlug = (value: string, heading?: string) => {
+    const parsed = parseWikilinkTarget(value);
+    const clean = parsed.slug;
+    const direct = realNodes.find((node) => parseWikilinkTarget(node.relPath).slug === clean || node.slug === clean);
+    const byTitle = direct || clean.includes("/") ? [] : realNodes.filter((node) => node.title.trim().toLowerCase() === clean);
+    const destination = clean ? direct?.relPath ?? (byTitle.length === 1 ? byTitle[0]?.relPath : undefined) : activePath;
+    if (!destination) {
+      setStatusError(byTitle.length > 1
+        ? `More than one note is named “${value}”. Use the full note path.`
+        : `Linked note “${value}” was not found in the vault.`);
+      return;
     }
+    const section = heading ?? parsed.heading;
+    setStatusError(null);
+    setHeadingLink(section ? { path: destination, text: section, sequence: ++headingSequence.current } : undefined);
+    if (section && editorMode === "edit") setEditorMode("preview");
+    onSelectPath(destination);
   };
 
   const requestFocusLine = (line: number) =>
@@ -460,6 +472,7 @@ export function VaultView({
             propertiesOpen={propertiesOpen}
             onToggleProperties={() => setPropertiesOpen((v) => !v)}
             onOpenSlug={openBySlug}
+            headingRequest={headingLink?.path === activePath && activePath in docs.savedContents ? headingLink : undefined}
             onToggleCheckbox={(idx) =>
               setActiveContent((prev) => toggleMarkdownCheckbox(prev, idx))
             }

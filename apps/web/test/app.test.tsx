@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
+import { KanbanView } from "@/components/dashboard/KanbanView";
 import { TaskActivity } from "@/components/dashboard/TaskActivity";
 import { CopyButton } from "@/components/ui/copy-button";
+import { MarkdownView } from "@/components/ui/markdown-view";
 import { NativeDialog } from "@/components/ui/native-dialog";
 import { SAMPLE_TASKS } from "@/data/sample-data";
 import { safeSetHTML } from "@/lib/sanitize";
@@ -31,20 +33,35 @@ describe("Hivemark Web App", () => {
       stage: "testing" as const,
       summary: "Saved a working commit",
       next_step: "Run the final check",
+      git: { branch: "hivemd/task-042", commit_sha: "a".repeat(40), dirty: false, published_branch: "hivemd/feature" },
       context: { decisions: ["Keep the database layout"], references: ["knowledge/schema.md"], blocker: "Waiting for CI" },
     };
     const fetchDiff = vi.fn().mockResolvedValue({ patch: "+Saved change", truncated: false });
-    render(<TaskActivity task={task} checkpoints={[checkpoint, { ...checkpoint, id: "earlier", summary: "Started work" }]}
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: { writeText } } }));
+    render(<TaskActivity task={task} checkpoints={[checkpoint, { ...checkpoint, id: "earlier", summary: "Started work", git: { ...checkpoint.git, dirty: true } }]}
       git={{ source: "local", files: ["README.md"], commits: [{ sha: "a".repeat(40), subject: "Document task" }] }}
       fetchDiff={fetchDiff} fetchPullRequest={vi.fn()} />);
 
     expect(screen.getByText("Saved a working commit")).toBeInTheDocument();
     expect(screen.getAllByText("Keep the database layout")[0]).toBeVisible();
     expect(screen.getByText("Checkpoint history · 2")).toBeInTheDocument();
+    expect(screen.getByText("Ready on another machine")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Resume from checkpoint" }));
-    expect(screen.queryByRole("button", { name: "Copy resume instruction" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Copy resume instruction" }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.git.commit_sha));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.git.published_branch));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.next_step));
+    expect(writeText).toHaveBeenCalledWith(expect.not.stringContaining('"previous_agent_stopped":true'));
+    await screen.findByRole("button", { name: "Copied" });
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Checkpoint to resume" }), { target: { value: "earlier" } });
+    expect(screen.getByText("Local checkout required")).toBeVisible();
     fireEvent.click(screen.getByRole("checkbox", { name: "The previous agent has stopped editing the task." }));
-    expect(screen.getByText(/Call HiveMD's resume_task/)).toHaveTextContent(checkpoint.id);
+    fireEvent.click(screen.getByRole("button", { name: "Copy resume instruction" }));
+    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('"checkpoint_id":"earlier"'));
+    expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('"previous_agent_stopped":true'));
+    await screen.findByRole("button", { name: "Copied" });
     fireEvent.click(screen.getByRole("button", { name: "View committed diff" }));
     expect(await screen.findByText("+Saved change")).toBeInTheDocument();
     expect(fetchDiff).toHaveBeenCalledWith(task.id);
@@ -53,7 +70,9 @@ describe("Hivemark Web App", () => {
   it("shows the PR link, CI results and files from the recorded merge commit", async () => {
     const task = SAMPLE_TASKS[0]!;
     const url = "https://github.com/example/project/pull/42";
-    const link = { id: "link-42", url, agentId: "agent-a", createdAt: "2026-12-19T10:00:00Z" };
+    const snapshot = { status: "merged" as const, ci: "passed" as const, checkedAt: "2026-12-19T10:05:00Z" };
+    const link = { id: "link-42", url, agentId: "agent-a", createdAt: "2026-12-19T10:00:00Z", snapshot };
+    const fetchSummary = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(snapshot));
     const fetchPullRequest = vi.fn().mockResolvedValue({
       title: "Document task",
       status: "merged",
@@ -70,7 +89,11 @@ describe("Hivemark Web App", () => {
     render(<TaskActivity task={task} checkpoints={[]} fetchDiff={vi.fn()} pullRequests={[link]}
       events={[{ ...link, action: "task.pull_request_linked" }]} fetchPullRequest={fetchPullRequest} />);
     expect(screen.getByRole("link", { name: "example/project#42" })).toHaveAttribute("href", url);
+    expect(screen.getByText("merged")).toBeVisible();
+    expect(screen.getByText("CI passed")).toBeVisible();
+    expect(screen.getByText(/Last checked/).querySelector("time")).toHaveAttribute("datetime", snapshot.checkedAt);
     expect(fetchPullRequest).not.toHaveBeenCalled();
+    await waitFor(() => expect(fetchSummary).toHaveBeenCalledWith(expect.stringContaining("/link-42/status"), expect.anything()));
     fireEvent.click(screen.getByRole("button", { name: "Load GitHub details" }));
     expect(await screen.findByText("merged")).toBeVisible();
     expect(screen.getByText("success")).toBeVisible();
@@ -80,6 +103,44 @@ describe("Hivemark Web App", () => {
     fireEvent.click(screen.getByText("Recent task events"));
     expect(screen.getByText("Pull request linked")).toBeVisible();
     expect(fetchPullRequest).toHaveBeenCalledWith(task.id, link.id);
+  });
+
+  it("opens wikilink aliases and headings while leaving code examples literal", async () => {
+    const onSelectWikilink = vi.fn();
+    const markdown = [
+      "# Overview",
+      "[[knowledge/Design.md#Deployment|Deploy guide]]",
+      "[[#Overview|Back to overview]]",
+      "[[knowledge/Design|Keep <strong>literal</strong>]]",
+      "``[[inline]]``",
+      "````md",
+      "[[fenced]]",
+      "````",
+    ].join("\n\n");
+    render(<MarkdownView markdown={markdown} onSelectWikilink={onSelectWikilink} />);
+    const link = await screen.findByRole("link", { name: "Deploy guide" });
+    fireEvent.click(link);
+    expect(onSelectWikilink).toHaveBeenCalledWith("knowledge/design", "Deployment");
+    fireEvent.click(screen.getByRole("link", { name: "Back to overview" }));
+    expect(screen.getByRole("heading", { name: "Overview" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Keep <strong>literal</strong>" })).not.toContainHTML("<strong>");
+    expect(screen.getByText("[[inline]]")).toBeInTheDocument();
+    expect(screen.getByText("[[fenced]]")).toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("shows GitHub review and merge outcomes on Board cards in Review", async () => {
+    const tasks = SAMPLE_TASKS.slice(0, 2).map((task) => ({ ...task, status: "review" as const }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ reviews: {
+      [tasks[0]!.id]: { status: "open", ci: "failed", review: "needed", url: "https://github.com/example/project/pull/42" },
+      [tasks[1]!.id]: { status: "merged", url: "https://github.com/example/project/pull/43" },
+    } }));
+    render(<KanbanView tasks={tasks} live selectedTaskId={null} onSelectTask={vi.fn()}
+      onClaimTask={vi.fn()} onOpenComplete={vi.fn()} onReleaseLock={vi.fn()} onNavigateToGraphNode={vi.fn()} />);
+    expect(await screen.findByText("CI failed")).toBeInTheDocument();
+    expect(screen.getByText("Review needed")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "PR merged" })).toHaveAttribute("href", "https://github.com/example/project/pull/43");
+    expect(tasks.every((task) => task.status === "review")).toBe(true);
   });
 
   it("reports clipboard failure and only shows success after a successful retry", async () => {

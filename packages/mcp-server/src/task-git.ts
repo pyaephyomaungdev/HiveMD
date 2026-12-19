@@ -16,7 +16,7 @@ async function git(cwd: string, argv: string[]): Promise<string> {
 async function optionalGit(cwd: string, argv: string[], raw = false): Promise<string | undefined> {
   try {
     const output = await git(cwd, argv);
-    return (raw ? output : output.trim()) || undefined;
+    return raw ? output : output.trim() || undefined;
   } catch {
     return undefined;
   }
@@ -97,7 +97,7 @@ export async function readTaskGitActivity(input: {
     branch: checkout?.branch,
     baseSha: base,
     headSha: head,
-    dirty: checkout?.worktree ? Boolean(status) : undefined,
+    dirty: status === undefined ? undefined : status.length > 0,
     files: combined.slice(0, MAX_FILES),
     commits,
     truncated: combined.length > MAX_FILES || (log?.split("\n").length ?? 0) > MAX_COMMITS,

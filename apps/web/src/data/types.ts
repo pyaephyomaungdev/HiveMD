@@ -188,7 +188,7 @@ export interface TaskCheckpoint {
   next_step: string;
   context?: { decisions?: string[]; references?: string[]; blocker?: string };
   tests?: Array<{ command: string; exit_code: number; summary?: string }>;
-  git?: { branch?: string; base_sha?: string; commit_sha?: string; dirty?: boolean; changed_files?: string[] };
+  git?: { branch?: string; base_sha?: string; commit_sha?: string; published_branch?: string; dirty?: boolean; changed_files?: string[] };
 }
 
 export interface TaskGitActivity {
@@ -207,11 +207,21 @@ export interface TaskGitDiff {
   truncated: boolean;
 }
 
+export interface TaskPullRequestReview {
+  url: string;
+  status: "draft" | "open" | "closed" | "merged" | "unavailable";
+  ci?: "failed" | "pending" | "passed" | "none" | "unknown";
+  review?: "needed" | "changes_requested" | "approval_recorded" | "unknown";
+  checkedAt?: string;
+  stale?: boolean;
+}
+
 export interface TaskPullRequest {
   id: string;
   url: string;
   agentId: string;
   createdAt: string;
+  snapshot?: Omit<TaskPullRequestReview, "url">;
 }
 
 export interface TaskActivityEvent {

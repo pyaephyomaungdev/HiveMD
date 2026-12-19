@@ -11,6 +11,7 @@ import {
   Unlock,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { TaskReviewBadges, useTaskReviews } from "./TaskReviewBadges";
 import { Badge } from "@/components/ui/badge";
 import {
   ContextMenuSurface,
@@ -53,6 +54,7 @@ function formatLeaseRemaining(
 
 export interface KanbanViewProps {
   tasks: TaskItem[];
+  live: boolean;
   selectedTaskId: string | null;
   onSelectTask: (task: TaskItem) => void;
   onClaimTask: (task: TaskItem) => Promise<void>;
@@ -64,6 +66,7 @@ export interface KanbanViewProps {
 
 export function KanbanView({
   tasks,
+  live,
   selectedTaskId,
   onSelectTask,
   onClaimTask,
@@ -76,6 +79,7 @@ export function KanbanView({
   const [hoveredCluster, setHoveredCluster] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const contextMenu = useContextMenu<TaskItem>();
+  const reviews = useTaskReviews(tasks, live);
 
   useEffect(() => {
     const hasLeases = tasks.some((t) => Boolean(t.leaseExpiresAt));
@@ -204,6 +208,7 @@ export function KanbanView({
                       task.leaseExpiresAt,
                       nowMs
                     );
+                    const review = reviews[task.id];
                     const isDimmed =
                       hoveredCluster !== null &&
                       task.clusterSlug !== hoveredCluster;
@@ -293,6 +298,10 @@ export function KanbanView({
                               </span>
                             )}
                           </div>
+
+                          {task.status === "review" && review && (
+                            <TaskReviewBadges review={review} />
+                          )}
 
                           {task.assignee && (
                             <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2 border-t border-hm-border pt-2 text-[12px] text-hm-ink-muted">
