@@ -34,7 +34,7 @@ export function VaultPropertiesCard({
           {properties.map((prop) => (
             <div
               key={prop.key}
-              className="grid grid-cols-[120px_1fr] items-start gap-2 py-1.5"
+              className="grid min-w-0 gap-1 py-1.5 sm:grid-cols-[minmax(5rem,120px)_minmax(0,1fr)] sm:gap-2"
             >
               <dt className="truncate font-mono text-[12px] text-hm-ink-muted">
                 {prop.key}

@@ -98,7 +98,7 @@ export function VaultEditorSurface({
           to open Quick Switcher.
         </div>
       ) : loadingFile ? (
-        <div className="p-5">
+        <div className="p-3 sm:p-5">
           <div className="h-40 animate-pulse rounded-[8px] bg-hm-subtle" />
         </div>
       ) : (

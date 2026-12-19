@@ -1,37 +1,16 @@
-import { Check, Copy } from "lucide-react";
-import { useState } from "react";
 import { AgentLogoSvg } from "@/components/ui/agent-logos";
 import { AGENTS } from "./landing-shared";
 
+import { CopyButton } from "@/components/ui/copy-button";
+import { INSTALL_COMMAND } from "@/data/site";
+
 export function InstallCommand() {
-  const [copied, setCopied] = useState(false);
-  const command = "npx -y hivemd@latest init";
-
-  const handleCopy = () => {
-    void navigator.clipboard?.writeText(command).catch(() => undefined);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
-  };
-
   return (
-    <div className="inline-flex h-11 max-w-full items-center gap-3 rounded-[8px] border border-hm-border bg-hm-surface pl-4 pr-1.5 transition-colors hover:border-hm-border-strong">
-      <span aria-hidden="true" className="font-mono text-[13px] text-hm-ink-muted">
-        $
-      </span>
-      <code className="truncate font-mono text-[13px] text-hm-ink">{command}</code>
-      <button
-        type="button"
-        onClick={handleCopy}
-        aria-label="Copy setup command"
-        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium text-hm-ink-muted transition-colors hover:bg-hm-subtle hover:text-hm-ink active:translate-y-px"
-      >
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-hm-accent" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" />
-        )}
-        {copied ? "Copied" : "Copy"}
-      </button>
+    <div className="flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-hm-border bg-hm-surface px-2.5 py-1">
+      <code className="min-w-0 break-words px-1 font-mono text-[12px] text-hm-ink sm:text-[13px]">
+        {INSTALL_COMMAND}
+      </code>
+      <CopyButton text={INSTALL_COMMAND} label="Copy" />
     </div>
   );
 }

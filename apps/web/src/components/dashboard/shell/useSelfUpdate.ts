@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { HivemarkStore } from "@/data/use-hivemark";
 
-export type SelfUpdateState = "idle" | "updating" | "restarting" | "copied";
+export type SelfUpdateState = "idle" | "updating" | "restarting" | "copied" | "copy-error";
 
 /**
  * One-click self-update: asks the local server to update and restart, polls
@@ -58,9 +58,13 @@ export function useSelfUpdate(
 
     const cmd =
       store.updateInfo?.updateCommand ?? "npm install -g hivemd@latest";
-    void navigator.clipboard?.writeText(cmd).catch(() => undefined);
-    setUpdateState("copied");
-    window.setTimeout(() => setUpdateState("idle"), 2000);
+    try {
+      await navigator.clipboard.writeText(cmd);
+      setUpdateState("copied");
+      window.setTimeout(() => setUpdateState("idle"), 2000);
+    } catch {
+      setUpdateState("copy-error");
+    }
   };
 
   return { updateState, handleSelfUpdate };

@@ -37,7 +37,7 @@ export function TrustSection({
   return (
     <section
       id="trust"
-      className="scroll-mt-16 border-y border-hm-border bg-hm-surface py-20"
+      className="scroll-mt-6 border-y border-hm-border bg-hm-surface py-20"
     >
       <div className="mx-auto max-w-[1160px] px-6">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">

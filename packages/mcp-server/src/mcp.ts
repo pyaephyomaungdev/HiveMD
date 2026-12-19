@@ -7,6 +7,9 @@ import {
   EvidenceGateError,
   EvidencePayloadSchema,
   EvidenceRequirementSchema,
+  buildNextTaskPrompt,
+  ReportProgressToolSchema,
+  ResumeTaskToolSchema,
   TaskComplexitySchema,
   TaskStatusSchema,
 } from "@hivemark/core";
@@ -16,6 +19,7 @@ import { resolveCurrentVersion } from "./version.js";
 export type HivemarkMcpMutationEvent =
   | { type: "task.created"; taskId: string; status: string; title: string }
   | { type: "task.claimed"; taskId: string; agentId: string; model: string | null }
+  | { type: "task.progress"; taskId: string; agentId: string }
   | { type: "task.handed_off"; taskId: string; agentId: string; status: string }
   | { type: "task.completed"; taskId: string; agentId: string; unlockedTaskIds: string[] }
   | { type: "task.unlocked"; taskId: string; unlockedBy: string }
@@ -95,6 +99,7 @@ export function createHivemarkMcpServer(
       description:
         "Atomically claim the highest-priority ready task matching the agent's model tier (or pass current_model=\"auto\" to auto-select the best tier model) and optional cluster filter. Tasks whose `scope` paths overlap a task another agent holds are skipped (path lock). When worktrees are enabled the result includes `worktree.path`: do all edits, tests and commits inside that directory.",
       inputSchema: {
+        task_id: z.string().trim().min(1).optional(),
         agent_id: z.string().min(1).optional(),
         current_model: z.string().min(1).optional(),
         skills: z.array(z.string()).optional(),
@@ -111,6 +116,7 @@ export function createHivemarkMcpServer(
       try {
         assertWritable();
         const result = await service.claimNextTask({
+          taskId: args.task_id,
           agentId: args.agent_id,
           currentModel: args.current_model ?? "auto",
           skills: args.skills,
@@ -363,6 +369,49 @@ export function createHivemarkMcpServer(
   );
 
   server.registerTool(
+    "report_progress",
+    {
+      description: "Save a durable checkpoint without releasing the lease. Report finished work, the next step, and test outcomes. Use task.claimedAt and the same agent_id from your current claim.",
+      inputSchema: ReportProgressToolSchema.shape,
+    },
+    async (args) => {
+      try {
+        assertWritable();
+        const checkpoint = await service.reportProgress(args);
+        options?.onMutation?.({ type: "task.progress", taskId: args.task_id.toUpperCase(), agentId: checkpoint.agentId });
+        return toJsonText({ checkpoint });
+      } catch (error) {
+        return toErrorResult(error);
+      }
+    }
+  );
+
+  server.registerTool(
+    "resume_task",
+    {
+      description: "Claim a specific task and read its saved checkpoint. Stop the previous agent before reusing its local worktree. Review the returned next_step and Git state before editing.",
+      inputSchema: ResumeTaskToolSchema.shape,
+    },
+    async (args) => {
+      try {
+        assertWritable();
+        const result = await service.resumeTask(args);
+        if (result.claimed && "task" in result && result.task) {
+          options?.onMutation?.({
+            type: "task.claimed",
+            taskId: result.task.id,
+            agentId: result.task.assignee ?? service.defaultAgentId,
+            model: result.task.resolvedModel,
+          });
+        }
+        return toJsonText(result);
+      } catch (error) {
+        return toErrorResult(error);
+      }
+    }
+  );
+
+  server.registerTool(
     "renew_lease",
     {
       description:
@@ -589,7 +638,7 @@ export function createHivemarkMcpServer(
     {
       title: "HiveMD /next-hivemd Task Workflow",
       description:
-        "Claim the next matching ready task, load its 1-hop graph context, verify tests, commit, and complete with evidence.",
+        "Claim or resume a task, save checkpoints, and complete it with evidence.",
       argsSchema: {
         current_model: z.string().min(1).optional(),
         cluster: z.string().optional(),
@@ -601,14 +650,7 @@ export function createHivemarkMcpServer(
           role: "user" as const,
           content: {
             type: "text" as const,
-            text: [
-              `Run the HiveMD /next-hivemd protocol using model "${args.current_model ?? "auto"}"${args.cluster ? ` in cluster "${args.cluster}"` : ""}:`,
-              "1. Call claim_next_task(current_model, cluster?). If claimed=false, stop and report. If the result has worktree.path, cd into it and do ALL edits, tests and commits there; stay inside the task's scope paths.",
-              "2. If your host supports subagent model selection, execute using modelRouting.resolvedModel (or handoff_task if modelRouting.compatible=false).",
-              "3. Call get_graph_context(task_id, depth=1) and search_vault_notes/read_vault_note if additional context is needed.",
-              "4. Implement the task, run the real test/typecheck/lint suite, and git commit your changes.",
-              "5. Call complete_task(task_id, evidence={ git_commit, test_output }) or handoff_task if blocked.",
-            ].join("\n"),
+            text: buildNextTaskPrompt(args),
           },
         },
       ],

@@ -10,6 +10,9 @@ import {
   EvidencePayloadSchema,
   EvidenceRequirementSchema,
   InvalidTransitionError,
+  buildNextTaskPrompt,
+  ReportProgressToolSchema,
+  ResumeTaskToolSchema,
   TaskComplexitySchema,
   TaskStatusSchema,
   VaultPathError,
@@ -378,6 +381,7 @@ function createWorkerMcpServer(
       description:
         "Atomically claim the next ready task on Cloudflare D1. Tasks whose `scope` overlaps a task another agent holds are skipped (path lock).",
       inputSchema: {
+        task_id: z.string().trim().min(1).optional(),
         agent_id: z.string().min(1).optional(),
         current_model: z.string().min(1).optional(),
         skills: z.array(z.string()).optional(),
@@ -389,6 +393,7 @@ function createWorkerMcpServer(
         assertWrite();
         return ok(
           await service.claimNextTask({
+            taskId: args.task_id,
             agentId: args.agent_id,
             currentModel: args.current_model ?? "auto",
             skills: args.skills,
@@ -576,6 +581,38 @@ function createWorkerMcpServer(
   );
 
   server.registerTool(
+    "report_progress",
+    {
+      description: "Save a checkpoint for your active lease. Use task.claimedAt from the claim response. Include the agent checkout's branch, commit and dirty state when available.",
+      inputSchema: ReportProgressToolSchema.shape,
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok({ checkpoint: await service.reportProgress(args) });
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
+    "resume_task",
+    {
+      description: "Claim a specific task and read its checkpoint. Continue in your own Git checkout after verifying the checkpoint commit or local edits.",
+      inputSchema: ResumeTaskToolSchema.shape,
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        return ok(await service.resumeTask(args));
+      } catch (e) {
+        return fail(e);
+      }
+    }
+  );
+
+  server.registerTool(
     "renew_lease",
     {
       description:
@@ -735,6 +772,18 @@ function createWorkerMcpServer(
         ],
       };
     }
+  );
+
+  server.registerPrompt(
+    "next-task",
+    {
+      title: "HiveMD /next-hivemd Task Workflow",
+      description: "Claim or resume a task, save checkpoints, and complete it with evidence.",
+      argsSchema: { current_model: z.string().min(1).optional(), cluster: z.string().optional() },
+    },
+    (args) => ({
+      messages: [{ role: "user", content: { type: "text", text: buildNextTaskPrompt(args) } }],
+    })
   );
 
   return server;
@@ -1112,6 +1161,7 @@ async function handleApiRequest(
             dependencies,
             relPath,
             markdown: file?.content ?? null,
+            ...await service.getTaskActivity(task.id),
             scope: file
               ? parseTaskScope(parseMarkdownDocument(file.content, relPath).frontmatter)
               : [],

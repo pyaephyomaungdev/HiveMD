@@ -6,6 +6,7 @@ export interface ScrollAreaProps
   extends ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> {
   orientation?: "vertical" | "horizontal" | "both";
   viewportClassName?: string;
+  viewportProps?: Omit<ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Viewport>, "className">;
   viewportRef?: RefObject<HTMLDivElement | null>;
   scrollbarClassName?: string;
 }
@@ -15,16 +16,20 @@ export function ScrollArea({
   children,
   orientation = "vertical",
   viewportClassName,
+  viewportProps,
   viewportRef,
   scrollbarClassName,
   ...props
 }: ScrollAreaProps) {
   return (
     <ScrollAreaPrimitive.Root
+      data-slot="scroll-area"
       className={cn("relative overflow-hidden", className)}
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
+        data-slot="scroll-area-viewport"
+        {...viewportProps}
         ref={viewportRef}
         className={cn(
           "w-full rounded-[inherit]",
@@ -53,6 +58,7 @@ export function ScrollBar({
 }: ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>) {
   return (
     <ScrollAreaPrimitive.ScrollAreaScrollbar
+      data-slot="scroll-area-scrollbar"
       orientation={orientation}
       className={cn(
         "flex touch-none select-none transition-colors z-20",
@@ -64,7 +70,7 @@ export function ScrollBar({
       )}
       {...props}
     >
-      <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-hm-border-strong transition-colors hover:bg-hm-ink-muted" />
+      <ScrollAreaPrimitive.ScrollAreaThumb data-slot="scroll-area-thumb" className="relative flex-1 rounded-full bg-hm-border-strong transition-colors hover:bg-hm-ink-muted" />
     </ScrollAreaPrimitive.ScrollAreaScrollbar>
   );
 }

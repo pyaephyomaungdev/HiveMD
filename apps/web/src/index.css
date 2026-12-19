@@ -10,6 +10,8 @@
   --color-hm-ink: var(--hm-ink);
   --color-hm-ink-muted: var(--hm-ink-muted);
   --color-hm-accent: var(--hm-accent);
+  --color-hm-action: var(--hm-action);
+  --color-hm-action-hover: var(--hm-action-hover);
   --color-hm-accent-hover: var(--hm-accent-hover);
   --color-hm-accent-tint: var(--hm-accent-tint);
   --color-hm-accent-border: var(--hm-accent-border);
@@ -44,6 +46,8 @@
   --hm-ink: #171614;
   --hm-ink-muted: #5A5751;
   --hm-accent: #0F6B54;
+  --hm-action: #0F6B54;
+  --hm-action-hover: #0B5542;
   --hm-accent-hover: #0B5542;
   --hm-accent-tint: #E9F5F1;
   --hm-accent-border: #BCE3D7;
@@ -73,6 +77,8 @@
     --hm-ink: #F2EFE9;
     --hm-ink-muted: #A39E93;
     --hm-accent: #22A67F;
+    --hm-action: #137558;
+    --hm-action-hover: #11654E;
     --hm-accent-hover: #1B8C6B;
     --hm-accent-tint: rgba(34, 166, 127, 0.14);
     --hm-accent-border: rgba(34, 166, 127, 0.35);
@@ -104,6 +110,8 @@
   --hm-ink: #F2EFE9;
   --hm-ink-muted: #A39E93;
   --hm-accent: #22A67F;
+  --hm-action: #137558;
+  --hm-action-hover: #11654E;
   --hm-accent-hover: #1B8C6B;
   --hm-accent-tint: rgba(34, 166, 127, 0.14);
   --hm-accent-border: rgba(34, 166, 127, 0.35);
@@ -130,6 +138,10 @@ html {
   scroll-behavior: smooth;
 }
 
+:root:has(#site-page-body) {
+  overflow: hidden;
+}
+
 html,
 body {
   background-color: var(--hm-canvas);
@@ -142,6 +154,12 @@ body {
 ::selection {
   background-color: var(--hm-accent-tint);
   color: var(--hm-ink);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--hm-ink-muted);
+  opacity: 1;
 }
 
 input,
@@ -157,27 +175,6 @@ select {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
-}
-
-/* Custom subtle scrollbars matching Warm Paper Blackboard palette */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background-color: var(--hm-border-strong);
-  border-radius: 9999px;
-  border: 2px solid transparent;
-  background-clip: content-box;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background-color: var(--hm-ink-muted);
 }
 
 @keyframes hm-menu-in {
@@ -279,7 +276,8 @@ dialog::backdrop {
   border: 1px solid var(--hm-border);
   padding: 0.75rem;
   border-radius: 6px;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   margin-bottom: 0.75rem;
 }
 

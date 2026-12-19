@@ -20,7 +20,7 @@ export function FaqSection() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="scroll-mt-16 mx-auto max-w-[1160px] px-6 py-20"
+      className="scroll-mt-6 mx-auto max-w-[1160px] px-6 py-20"
     >
       <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="max-w-[44ch]">
@@ -38,8 +38,8 @@ export function FaqSection() {
         <div className="space-y-2.5">
           <FaqItem q="Do my IDE agents find HiveMD automatically?">
             Not on their own — IDEs only load MCP servers listed in their config
-            files. HiveMD detects Antigravity, Claude Code, Codex, Cursor,
-            Gemini CLI, OpenCode, and ZCode, then registers itself with{" "}
+            files. HiveMD detects Antigravity, Claude Code, Cursor, and ZCode,
+            then registers itself with{" "}
             <code className="font-mono text-hm-ink">pnpm run connect</code> or
             the setup wizard. Existing servers are kept and a{" "}
             <code className="font-mono text-hm-ink">.bak</code> is saved first.

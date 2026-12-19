@@ -23,7 +23,7 @@ export function ModesSection({
   return (
     <section
       id="modes"
-      className="scroll-mt-16 mx-auto max-w-[1160px] px-6 py-20"
+      className="scroll-mt-6 mx-auto max-w-[1160px] px-6 py-20"
     >
       <SectionHeading
         title="Start solo, switch to a team lane when you need it"

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { VaultEditorSurface } from "@/components/dashboard/vault/VaultEditorSurface";
 import { VaultEditorTabs } from "@/components/dashboard/vault/VaultEditorTabs";
 import { VaultEditorToolbar } from "@/components/dashboard/vault/VaultEditorToolbar";
@@ -48,6 +48,18 @@ import {
   parseFrontmatterProperties,
   toggleMarkdownCheckbox,
 } from "@/lib/vault-markdown";
+
+const COMPACT_VAULT = "(width < 64rem)";
+
+function subscribeToVaultWidth(notify: () => void) {
+  const media = window.matchMedia?.(COMPACT_VAULT);
+  media?.addEventListener("change", notify);
+  return () => media?.removeEventListener("change", notify);
+}
+
+function isCompactVault() {
+  return window.matchMedia?.(COMPACT_VAULT).matches ?? false;
+}
 
 export interface VaultViewProps {
   tree: VaultTreeEntry[];
@@ -103,12 +115,43 @@ export function VaultView({
     tasks: true,
     logs: true,
   });
-  const [leftPaneOpen, setLeftPaneOpen] = useState(true);
-  const [rightPaneOpen, setRightPaneOpen] = useState(true);
+  const compact = useSyncExternalStore(subscribeToVaultWidth, isCompactVault);
+  const [desktopFilesOpen, setDesktopFilesOpen] = useState(true);
+  const [desktopInspectorOpen, setDesktopInspectorOpen] = useState(true);
+  const [drawer, setDrawer] = useState<"files" | "inspector" | null>(null);
+  const [compactMode, setCompactMode] = useState<"edit" | "preview">("edit");
+  const leftPaneOpen = compact ? drawer === "files" : desktopFilesOpen;
+  const rightPaneOpen = compact ? drawer === "inspector" : desktopInspectorOpen;
+  const drawerTrigger = useRef<HTMLButtonElement | null>(null);
+  const drawerClose = useRef<HTMLButtonElement>(null);
+
+  const closeDrawer = () => {
+    setDrawer(null);
+    requestAnimationFrame(() => drawerTrigger.current?.focus());
+  };
+
+  const selectNoteFromDrawer = (path: string) => {
+    onSelectPath(path);
+    if (compact) closeDrawer();
+  };
+
+  useEffect(() => {
+    if (compact && drawer) drawerClose.current?.focus();
+  }, [compact, drawer]);
+
+  const openDrawer = (pane: "files" | "inspector", event: MouseEvent<HTMLButtonElement>) => {
+    drawerTrigger.current = event.currentTarget;
+    setDrawer(pane);
+  };
   const [rightPaneTab, setRightPaneTab] = useState<RightPaneTab>("links");
   const [propertiesOpen, setPropertiesOpen] = useState(true);
 
-  const [editorMode, setEditorMode] = useState<EditorMode>("split");
+  const [desktopMode, setDesktopMode] = useState<EditorMode>("split");
+  const editorMode = compact ? compactMode : desktopMode;
+  const setEditorMode = (mode: EditorMode) => {
+    if (!compact) setDesktopMode(mode);
+    else if (mode !== "split") setCompactMode(mode);
+  };
   const [focusLineRequest, setFocusLineRequest] =
     useState<FocusLineRequest | null>(null);
 
@@ -182,10 +225,10 @@ export function VaultView({
       setQuickActiveIdx(0);
       setQuickSwitcherOpen((open) => !open);
     },
-    onCycleEditorMode: () =>
-      setEditorMode((prev) =>
-        prev === "split" ? "preview" : prev === "preview" ? "edit" : "split"
-      ),
+    onCycleEditorMode: () => {
+      if (compact) setCompactMode((prev) => prev === "edit" ? "preview" : "edit");
+      else setDesktopMode((prev) => prev === "split" ? "preview" : prev === "preview" ? "edit" : "split");
+    },
   });
 
   const activeNode = useMemo(
@@ -266,7 +309,7 @@ export function VaultView({
 
   const buildFileContextMenu = (entry: VaultTreeEntry) =>
     buildVaultFileMenu(entry, {
-      onOpen: onSelectPath,
+      onOpen: selectNoteFromDrawer,
       onRename: notes.openRenameDialog,
       onOpenInGraph,
       onDelete: notes.setDeleteTarget,
@@ -279,13 +322,26 @@ export function VaultView({
 
   return (
     <>
-      <div className="flex h-full min-h-0 w-full overflow-hidden bg-hm-surface">
+      <div
+        className="relative flex h-full min-h-0 w-full overflow-hidden bg-hm-surface"
+        onKeyDown={(event) => {
+          if (compact && drawer && event.key === "Escape" && !event.defaultPrevented) {
+            event.preventDefault();
+            closeDrawer();
+          }
+        }}
+      >
+        {compact && drawer && (
+          <div className="absolute inset-0 z-10 bg-hm-ink/25" aria-hidden="true" onClick={closeDrawer} />
+        )}
         {/* Pane 1: Collapsible & Resizable Vault Explorer + Full-Text Search */}
         {leftPaneOpen && (
           <>
             <VaultFilePane
               tree={tree}
               width={panes.leftWidth}
+              drawerClose={compact ? drawerClose : undefined}
+              onClose={compact ? closeDrawer : undefined}
               tab={leftPaneTab}
               onTabChange={setLeftPaneTab}
               treeFilter={treeFilter}
@@ -302,9 +358,9 @@ export function VaultView({
               activePath={activePath}
               drafts={docs.drafts}
               savedContents={docs.savedContents}
-              onSelectPath={onSelectPath}
+              onSelectPath={selectNoteFromDrawer}
               onOpenSearchMatch={(relPath, line) => {
-                onSelectPath(relPath);
+                selectNoteFromDrawer(relPath);
                 requestFocusLine(line);
               }}
               onNewNote={() => notes.setNewNoteOpen(true)}
@@ -333,7 +389,7 @@ export function VaultView({
               title="Drag to resize · Double-click to reset"
               onMouseDown={(e) => panes.startResize("left", e.clientX)}
               onDoubleClick={panes.resetLeftWidth}
-              className="w-1 shrink-0 cursor-col-resize bg-hm-border/80 transition-colors hover:bg-hm-accent"
+              className="hidden w-1 shrink-0 cursor-col-resize bg-hm-border/80 transition-colors hover:bg-hm-accent lg:block"
             />
           </>
         )}
@@ -341,6 +397,7 @@ export function VaultView({
         {/* Pane 2: Obsidian-Style Multi-Tab Editor & Live Preview */}
         <section
           aria-label="Markdown editor"
+          inert={compact && drawer !== null}
           className="flex min-w-0 flex-1 h-full flex-col overflow-hidden bg-hm-canvas"
         >
           <VaultEditorTabs
@@ -350,8 +407,8 @@ export function VaultView({
             savedContents={docs.savedContents}
             leftPaneOpen={leftPaneOpen}
             rightPaneOpen={rightPaneOpen}
-            onToggleLeftPane={() => setLeftPaneOpen((v) => !v)}
-            onToggleRightPane={() => setRightPaneOpen((v) => !v)}
+            onToggleLeftPane={(event) => compact ? openDrawer("files", event) : setDesktopFilesOpen((open) => !open)}
+            onToggleRightPane={(event) => compact ? openDrawer("inspector", event) : setDesktopInspectorOpen((open) => !open)}
             onSelectPath={onSelectPath}
             onCloseTab={closeTab}
             onNewNote={() => notes.setNewNoteOpen(true)}
@@ -366,6 +423,7 @@ export function VaultView({
             activePath={activePath}
             editorMode={editorMode}
             onEditorModeChange={setEditorMode}
+            compact={compact}
             insertSnippet={insertSnippet}
             wrapSelection={editor.wrapSelection}
             imageInputRef={imageInputRef}
@@ -436,6 +494,8 @@ export function VaultView({
             />
             <VaultInspector
               width={panes.rightWidth}
+              drawerClose={compact ? drawerClose : undefined}
+              onClose={compact ? closeDrawer : undefined}
               tab={rightPaneTab}
               onTabChange={setRightPaneTab}
               activeNode={activeNode}

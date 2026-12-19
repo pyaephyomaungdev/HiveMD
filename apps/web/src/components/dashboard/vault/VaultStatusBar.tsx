@@ -28,7 +28,7 @@ export function VaultStatusBar({
   activePath,
 }: VaultStatusBarProps) {
   return (
-    <footer className="flex h-7 shrink-0 items-center justify-between gap-3 border-t border-hm-border bg-hm-surface px-3 text-[11px] text-hm-ink-muted">
+    <footer className="flex min-h-7 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-hm-border bg-hm-surface px-3 py-1 text-[12px] text-hm-ink-muted">
       <div className="flex min-w-0 items-center gap-3 font-mono">
         <span>{backlinkCount} backlinks</span>
         <span>{outgoingCount} outgoing</span>

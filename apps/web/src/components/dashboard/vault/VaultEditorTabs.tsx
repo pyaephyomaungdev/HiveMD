@@ -1,4 +1,5 @@
 import { Command, FilePlus2, PanelLeft, PanelRight, X } from "lucide-react";
+import type { MouseEvent } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { isPathDirty } from "./vault-shared";
 
@@ -9,8 +10,8 @@ export interface VaultEditorTabsProps {
   savedContents: Record<string, string>;
   leftPaneOpen: boolean;
   rightPaneOpen: boolean;
-  onToggleLeftPane: () => void;
-  onToggleRightPane: () => void;
+  onToggleLeftPane: (event: MouseEvent<HTMLButtonElement>) => void;
+  onToggleRightPane: (event: MouseEvent<HTMLButtonElement>) => void;
   onSelectPath: (relPath: string) => void;
   onCloseTab: (relPath: string) => void;
   onNewNote: () => void;
@@ -37,6 +38,8 @@ export function VaultEditorTabs({
       <button
         type="button"
         onClick={onToggleLeftPane}
+        aria-expanded={leftPaneOpen}
+        aria-controls={leftPaneOpen ? "vault-files" : undefined}
         aria-label={leftPaneOpen ? "Hide file explorer" : "Show file explorer"}
         title={leftPaneOpen ? "Hide file explorer" : "Show file explorer"}
         className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
@@ -113,6 +116,8 @@ export function VaultEditorTabs({
       <button
         type="button"
         onClick={onToggleRightPane}
+        aria-expanded={rightPaneOpen}
+        aria-controls={rightPaneOpen ? "vault-inspector" : undefined}
         aria-label={rightPaneOpen ? "Hide inspector pane" : "Show inspector pane"}
         title={rightPaneOpen ? "Hide inspector pane" : "Show inspector pane"}
         className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"

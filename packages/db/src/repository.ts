@@ -71,6 +71,25 @@ export interface AgentLogRecord {
   createdAt: Date;
 }
 
+export interface AppendLogInput {
+  workspaceId: string;
+  taskId?: string | null;
+  agentId: string;
+  model?: string | null;
+  action: string;
+  payload?: Record<string, unknown>;
+  /** When present, insert only while this agent still holds this specific lease. */
+  leaseClaimedAt?: Date;
+}
+
+export interface ListLogsOptions {
+  taskId?: string;
+  agentId?: string;
+  action?: string;
+  id?: string;
+  limit?: number;
+}
+
 export interface ModelCatalogRecord {
   modelId: string;
   provider: string;
@@ -138,11 +157,22 @@ export interface ClaimNextTaskInput {
   agentId: string;
   taskId?: string;
   resolvedModel?: string | null;
+  /** Keep the task's model while provisioning resources for the claim. */
+  preserveResolvedModel?: boolean;
   allowedComplexities?: TaskComplexity[];
   leaseTtlMinutes?: number;
   clusterSlug?: string;
   /** Ready tasks that must not be claimed (e.g. blocked by a path-scope lock). */
   excludeTaskIds?: string[];
+  /** Scope decisions from the preflight read, validated by the claim statement. */
+  scopeSnapshot?: ClaimScopeSnapshot;
+}
+
+export interface ClaimScopeSnapshot {
+  nodes: Record<string, { type: NodeType; scope: unknown }>;
+  tasks: Record<string, string>;
+  active: Record<string, string>;
+  blocked: Record<string, true>;
 }
 
 export interface HandoffTaskInput {
@@ -245,7 +275,12 @@ export interface HivemarkRepository {
   ): Promise<void>;
   handoffTask(input: HandoffTaskInput): Promise<TaskRecord>;
   completeTask(input: CompleteTaskInput): Promise<CompleteTaskResult>;
-  releaseLock(workspaceId: string, taskId: string, actorId: string): Promise<TaskRecord>;
+  releaseLock(
+    workspaceId: string,
+    taskId: string,
+    actorId: string,
+    expectedVersion?: number
+  ): Promise<TaskRecord>;
   /**
    * Extends the lease of a claimed/in_progress task held by `agentId`.
    * Throws if the task is missing, not held by the agent, or already expired.
@@ -258,19 +293,9 @@ export interface HivemarkRepository {
   }): Promise<TaskRecord>;
   reapExpiredLocks(workspaceId: string, now?: Date): Promise<string[]>;
 
-  appendLog(input: {
-    workspaceId: string;
-    taskId?: string | null;
-    agentId: string;
-    model?: string | null;
-    action: string;
-    payload?: Record<string, unknown>;
-  }): Promise<AgentLogRecord>;
+  appendLog(input: AppendLogInput): Promise<AgentLogRecord>;
 
-  listLogs(
-    workspaceId: string,
-    options?: { taskId?: string; agentId?: string; limit?: number }
-  ): Promise<AgentLogRecord[]>;
+  listLogs(workspaceId: string, options?: ListLogsOptions): Promise<AgentLogRecord[]>;
 
   upsertModelCatalog(models: Omit<ModelCatalogRecord, "syncedAt">[]): Promise<void>;
   listModelCatalog(): Promise<ModelCatalogRecord[]>;
@@ -307,5 +332,17 @@ export function assertRenewableLease(
   }
   if (task.leaseExpiresAt && task.leaseExpiresAt.getTime() <= nowMs) {
     throw new Error(`Cannot renew lease: lease on ${task.id} already expired`);
+  }
+}
+
+export function assertCurrentTaskLease(
+  task: TaskRecord,
+  agentId: string,
+  claimedAt: Date,
+  nowMs: number
+): void {
+  assertRenewableLease(task, agentId, nowMs);
+  if (task.claimedAt?.getTime() !== claimedAt.getTime()) {
+    throw new Error(`Task ${task.id} was reclaimed. Use claimed_at from your current claim.`);
   }
 }

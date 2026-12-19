@@ -15,6 +15,7 @@ import {
 } from "@hivemark/core";
 import type {
   AgentLogRecord,
+  AppendLogInput,
   ClaimNextTaskInput,
   CompleteTaskInput,
   CompleteTaskResult,
@@ -24,6 +25,7 @@ import type {
   HandoffTaskInput,
   HivemarkRepository,
   ListTasksFilter,
+  ListLogsOptions,
   ModelCatalogRecord,
   NodeRecord,
   SyncNodeEdgesInput,
@@ -36,6 +38,7 @@ import type {
 } from "../repository.js";
 import { assertRenewableLease } from "../repository.js";
 import { sanitizeLogPayload } from "../sanitize.js";
+import { sqliteScopeSnapshotCondition } from "../scope-guard.js";
 import type { D1Executor } from "./client.js";
 
 type D1Row = Record<string, unknown>;
@@ -789,6 +792,10 @@ export class D1HivemarkRepository implements HivemarkRepository {
       subClauses.push(`t.id NOT IN (${excluded.map(() => "?").join(", ")})`);
       subParams.push(...excluded);
     }
+    if (input.scopeSnapshot) {
+      subClauses.push(sqliteScopeSnapshotCondition);
+      subParams.push(JSON.stringify(input.scopeSnapshot), nowMs);
+    }
 
     subClauses.push(
       `NOT EXISTS (
@@ -834,7 +841,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
 
     const params: unknown[] = [
       input.agentId,
-      input.resolvedModel ?? null,
+      input.preserveResolvedModel ? null : input.resolvedModel ?? null,
       nowMs,
       leaseExpiresMs,
       nowMs,
@@ -1027,13 +1034,17 @@ export class D1HivemarkRepository implements HivemarkRepository {
   async releaseLock(
     workspaceId: string,
     taskId: string,
-    actorId: string
+    actorId: string,
+    expectedVersion?: number
   ): Promise<TaskRecord> {
     await this.ensureReady();
     const id = taskId.toUpperCase();
     const existing = await this.getTask(workspaceId, id);
     if (!existing) {
       throw new Error(`Task not found: ${id}`);
+    }
+    if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+      throw new Error(`Concurrent modification on task ${id}`);
     }
     assertValidTaskTransition(existing.status, "ready");
     const nowMs = Date.now();
@@ -1150,21 +1161,21 @@ export class D1HivemarkRepository implements HivemarkRepository {
     return releasedIds;
   }
 
-  async appendLog(input: {
-    workspaceId: string;
-    taskId?: string | null;
-    agentId: string;
-    model?: string | null;
-    action: string;
-    payload?: Record<string, unknown>;
-  }): Promise<AgentLogRecord> {
+  async appendLog(input: AppendLogInput): Promise<AgentLogRecord> {
     await this.ensureReady();
     const id = globalThis.crypto.randomUUID();
     const createdAtMs = Date.now();
     const sanitized = sanitizeLogPayload(input.payload);
-    await this.executor.execute(
+    const guard = input.leaseClaimedAt
+      ? `SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (
+           SELECT 1 FROM tasks WHERE workspace_id = ? AND id = ? AND assignee = ?
+             AND claimed_at = ? AND status IN ('claimed', 'in_progress')
+             AND (lease_expires_at IS NULL OR lease_expires_at > ?)
+         )`
+      : "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    const result = await this.executor.execute(
       `INSERT INTO agent_logs (id, workspace_id, task_id, agent_id, model, action, payload_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       ${guard}`,
       [
         id,
         input.workspaceId,
@@ -1174,8 +1185,14 @@ export class D1HivemarkRepository implements HivemarkRepository {
         input.action,
         JSON.stringify(sanitized),
         createdAtMs,
+        ...(input.leaseClaimedAt
+          ? [input.workspaceId, input.taskId ?? "", input.agentId, input.leaseClaimedAt.getTime(), createdAtMs]
+          : []),
       ]
     );
+    if (input.leaseClaimedAt && result.changes === 0) {
+      throw new Error(`Task ${input.taskId} has no matching active lease. Check agent_id and claimed_at.`);
+    }
     return {
       id,
       workspaceId: input.workspaceId,
@@ -1190,7 +1207,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
 
   async listLogs(
     workspaceId: string,
-    options: { taskId?: string; agentId?: string; limit?: number } = {}
+    options: ListLogsOptions = {}
   ): Promise<AgentLogRecord[]> {
     await this.ensureReady();
     const clauses = ["workspace_id = ?"];
@@ -1202,6 +1219,14 @@ export class D1HivemarkRepository implements HivemarkRepository {
     if (options.agentId) {
       clauses.push("agent_id = ?");
       params.push(options.agentId);
+    }
+    if (options.action) {
+      clauses.push("action = ?");
+      params.push(options.action);
+    }
+    if (options.id) {
+      clauses.push("id = ?");
+      params.push(options.id);
     }
     const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
     params.push(limit);

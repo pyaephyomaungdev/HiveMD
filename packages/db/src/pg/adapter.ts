@@ -16,6 +16,7 @@ import {
 } from "@hivemark/core";
 import type {
   AgentLogRecord,
+  AppendLogInput,
   ClaimNextTaskInput,
   CompleteTaskInput,
   CompleteTaskResult,
@@ -25,6 +26,7 @@ import type {
   HandoffTaskInput,
   HivemarkRepository,
   ListTasksFilter,
+  ListLogsOptions,
   ModelCatalogRecord,
   NodeRecord,
   SyncNodeEdgesInput,
@@ -35,7 +37,7 @@ import type {
   WorkspaceRole,
   WorkspaceTokenRecord,
 } from "../repository.js";
-import { assertRenewableLease } from "../repository.js";
+import { assertCurrentTaskLease, assertRenewableLease } from "../repository.js";
 import { sanitizeLogPayload } from "../sanitize.js";
 import * as schema from "./schema.js";
 
@@ -769,6 +771,15 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
 
   async claimNextTask(input: ClaimNextTaskInput): Promise<TaskRecord | null> {
     return this.db.transaction(async (tx) => {
+      if (input.scopeSnapshot) {
+        // Different task rows can overlap. Serialize scoped claims in this
+        // workspace before reading their holders in a fresh statement.
+        await tx
+          .select({ id: schema.workspaces.id })
+          .from(schema.workspaces)
+          .where(eq(schema.workspaces.id, input.workspaceId))
+          .for("no key update");
+      }
       const now = new Date();
       await this.reapExpiredLocksTx(tx, input.workspaceId, now);
 
@@ -800,6 +811,30 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
       if (excluded.length > 0) {
         conditions.push(notInArray(schema.tasks.id, excluded));
       }
+      const scopeCondition = input.scopeSnapshot && sql`EXISTS (
+        SELECT 1 FROM (SELECT ${JSON.stringify(input.scopeSnapshot)}::jsonb AS snapshot) AS guard
+        JOIN nodes AS candidate_node ON candidate_node.id = ${schema.tasks.nodeId}
+        WHERE guard.snapshot -> 'blocked' -> ${schema.tasks.id} IS NULL
+          AND guard.snapshot -> 'tasks' ->> ${schema.tasks.id} = candidate_node.id::text
+          AND guard.snapshot -> 'nodes' -> candidate_node.id::text ->> 'type' = candidate_node.node_type
+          AND guard.snapshot -> 'nodes' -> candidate_node.id::text -> 'scope'
+              = COALESCE(candidate_node.frontmatter -> 'scope', 'null'::jsonb)
+          AND NOT EXISTS (
+            SELECT 1 FROM tasks AS holder
+            JOIN nodes AS holder_node ON holder_node.id = holder.node_id
+            WHERE holder.workspace_id = ${schema.tasks.workspaceId}
+              AND holder.status IN ('claimed', 'in_progress')
+              AND (holder.lease_expires_at IS NULL OR holder.lease_expires_at > ${now.toISOString()}::timestamptz)
+              AND (
+                (guard.snapshot -> 'active' ->> holder.id) IS DISTINCT FROM holder.node_id::text
+                OR (guard.snapshot -> 'nodes' -> holder_node.id::text ->> 'type')
+                   IS DISTINCT FROM holder_node.node_type
+                OR (guard.snapshot -> 'nodes' -> holder_node.id::text -> 'scope')
+                   IS DISTINCT FROM COALESCE(holder_node.frontmatter -> 'scope', 'null'::jsonb)
+              )
+          )
+      )`;
+      if (scopeCondition) conditions.push(scopeCondition);
 
       const [candidate] = await tx
         .select()
@@ -820,7 +855,9 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
         .set({
           status: "claimed",
           assignee: input.agentId,
-          resolvedModel: input.resolvedModel ?? null,
+          resolvedModel: input.preserveResolvedModel
+            ? schema.tasks.resolvedModel
+            : input.resolvedModel ?? null,
           claimedAt: now,
           leaseExpiresAt,
           version: sql`${schema.tasks.version} + 1`,
@@ -829,10 +866,12 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
         .where(
           and(
             eq(schema.tasks.workspaceId, input.workspaceId),
-            eq(schema.tasks.id, candidate.id)
+            eq(schema.tasks.id, candidate.id),
+            scopeCondition
           )
         )
         .returning();
+      if (!claimed) return null;
 
       await tx.insert(schema.agentLogs).values({
         workspaceId: input.workspaceId,
@@ -843,8 +882,8 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
         payload: { leaseExpiresAt: leaseExpiresAt.toISOString() },
       });
 
-      return mapTask(claimed!);
-    });
+      return mapTask(claimed);
+    }, { isolationLevel: "read committed" });
   }
 
   async updateTaskResolvedModel(
@@ -1081,7 +1120,8 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
   async releaseLock(
     workspaceId: string,
     taskId: string,
-    actorId: string
+    actorId: string,
+    expectedVersion?: number
   ): Promise<TaskRecord> {
     return this.db.transaction(async (tx) => {
       const normalizedId = taskId.toUpperCase();
@@ -1094,9 +1134,13 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
             eq(schema.tasks.id, normalizedId)
           )
         )
-        .limit(1);
+        .limit(1)
+        .for("update");
 
       if (!existing) throw new Error(`Task not found: ${normalizedId}`);
+      if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+        throw new Error(`Concurrent modification on task ${normalizedId}`);
+      }
       assertValidTaskTransition(existing.status as TaskStatus, "ready");
 
       const [updated] = await tx
@@ -1184,42 +1228,38 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
     );
   }
 
-  async appendLog(input: {
-    workspaceId: string;
-    taskId?: string | null;
-    agentId: string;
-    model?: string | null;
-    action: string;
-    payload?: Record<string, unknown>;
-  }): Promise<AgentLogRecord> {
+  async appendLog(input: AppendLogInput): Promise<AgentLogRecord> {
     const sanitizedPayload = sanitizeLogPayload(input.payload);
-    const [created] = await this.db
-      .insert(schema.agentLogs)
-      .values({
-        workspaceId: input.workspaceId,
-        taskId: input.taskId ?? null,
-        agentId: input.agentId,
-        model: input.model ?? null,
-        action: input.action,
-        payload: sanitizedPayload,
-      })
-      .returning();
-
-    return {
-      id: created!.id,
-      workspaceId: created!.workspaceId,
-      taskId: created!.taskId,
-      agentId: created!.agentId,
-      model: created!.model,
-      action: created!.action,
-      payload: created!.payload,
-      createdAt: created!.createdAt,
+    const insert = async (db: Pick<PgDb, "insert">) => {
+      const [created] = await db
+        .insert(schema.agentLogs)
+        .values({
+          workspaceId: input.workspaceId,
+          taskId: input.taskId ?? null,
+          agentId: input.agentId,
+          model: input.model ?? null,
+          action: input.action,
+          payload: sanitizedPayload,
+        })
+        .returning();
+      return created!;
     };
+    const claimedAt = input.leaseClaimedAt;
+    if (!claimedAt) return insert(this.db);
+
+    return this.db.transaction(async (tx) => {
+      const [task] = await tx.select().from(schema.tasks)
+        .where(and(eq(schema.tasks.workspaceId, input.workspaceId), eq(schema.tasks.id, input.taskId ?? "")))
+        .for("update");
+      if (!task) throw new Error(`Task not found: ${input.taskId}`);
+      assertCurrentTaskLease(mapTask(task), input.agentId, claimedAt, Date.now());
+      return insert(tx);
+    });
   }
 
   async listLogs(
     workspaceId: string,
-    options: { taskId?: string; agentId?: string; limit?: number } = {}
+    options: ListLogsOptions = {}
   ): Promise<AgentLogRecord[]> {
     const conditions = [eq(schema.agentLogs.workspaceId, workspaceId)];
     if (options.taskId) {
@@ -1228,6 +1268,9 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
     if (options.agentId) {
       conditions.push(eq(schema.agentLogs.agentId, options.agentId));
     }
+
+    if (options.action) conditions.push(eq(schema.agentLogs.action, options.action));
+    if (options.id) conditions.push(eq(schema.agentLogs.id, options.id));
 
     const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
     const rows = await this.db

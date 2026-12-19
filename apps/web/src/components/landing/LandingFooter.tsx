@@ -23,8 +23,8 @@ export function LandingFooter({
             </div>
             <p className="mt-3 text-[13px] leading-[1.6] text-hm-ink-muted">
               Built-in Markdown vault and multi-agent MCP coordinator for
-              Antigravity, Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and
-              ZCode.
+              Antigravity, Claude Code, Cursor, ZCode, Codex, Gemini CLI, and
+              OpenCode.
             </p>
           </div>
 
@@ -146,21 +146,6 @@ export function LandingFooter({
               Buy Me a Coffee
             </a>
           </div>
-        </div>
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none overflow-hidden px-6 pt-4 text-center"
-        style={{
-          maskImage:
-            "linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%)",
-          WebkitMaskImage:
-            "linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%)",
-        }}
-      >
-        <div className="mx-auto mb-0 sm:-mb-2 max-w-[1160px] whitespace-nowrap text-[clamp(1.55rem,7.6vw,6.85rem)] font-medium leading-[0.9] tracking-[-0.03em] text-hm-ink/[0.13]">
-          Pyae Phyo Maung
         </div>
       </div>
     </footer>

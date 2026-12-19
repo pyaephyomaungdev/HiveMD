@@ -19,6 +19,7 @@ import {
 } from "@hivemark/core";
 import type {
   AgentLogRecord,
+  AppendLogInput,
   ClaimNextTaskInput,
   CompleteTaskInput,
   CompleteTaskResult,
@@ -28,6 +29,7 @@ import type {
   HandoffTaskInput,
   HivemarkRepository,
   ListTasksFilter,
+  ListLogsOptions,
   ModelCatalogRecord,
   NodeRecord,
   SyncNodeEdgesInput,
@@ -38,8 +40,9 @@ import type {
   WorkspaceRole,
   WorkspaceTokenRecord,
 } from "../repository.js";
-import { assertRenewableLease } from "../repository.js";
+import { assertCurrentTaskLease, assertRenewableLease } from "../repository.js";
 import { sanitizeLogPayload } from "../sanitize.js";
+import { sqliteScopeSnapshotCondition } from "../scope-guard.js";
 import { ensureSqliteSchema } from "./bootstrap.js";
 
 type SqliteRow = Record<string, unknown>;
@@ -921,10 +924,14 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
         taskClause += ` AND id NOT IN (${excluded.map(() => "?").join(", ")})`;
         params.push(...excluded);
       }
+      if (input.scopeSnapshot) {
+        taskClause += ` AND ${sqliteScopeSnapshotCondition}`;
+        params.push(JSON.stringify(input.scopeSnapshot), nowMs);
+      }
 
       const candidate = this.db
         .prepare(
-          `SELECT * FROM tasks
+          `SELECT t.* FROM tasks AS t
            WHERE workspace_id = ?
              AND status = 'ready'
              AND complexity IN (${placeholders})${clusterClause}${taskClause}
@@ -932,8 +939,8 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
                SELECT 1 FROM task_dependencies td
                LEFT JOIN tasks dep
                  ON dep.workspace_id = td.workspace_id AND dep.id = td.depends_on_task_id
-               WHERE td.workspace_id = tasks.workspace_id
-                 AND td.task_id = tasks.id
+               WHERE td.workspace_id = t.workspace_id
+                 AND td.task_id = t.id
                  AND COALESCE(dep.status, 'backlog') != 'done'
              )
            ORDER BY created_at ASC, id ASC
@@ -954,7 +961,7 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
           `UPDATE tasks
            SET status = 'claimed',
                assignee = ?,
-               resolved_model = ?,
+               resolved_model = CASE WHEN ? THEN resolved_model ELSE ? END,
                claimed_at = ?,
                lease_expires_at = ?,
                version = version + 1,
@@ -963,6 +970,7 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
         )
         .run(
           input.agentId,
+          input.preserveResolvedModel ? 1 : 0,
           input.resolvedModel ?? null,
           nowMs,
           leaseExpiresMs,
@@ -1188,7 +1196,8 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
   async releaseLock(
     workspaceId: string,
     taskId: string,
-    actorId: string
+    actorId: string,
+    expectedVersion?: number
   ): Promise<TaskRecord> {
     return this.withImmediateTransaction(() => {
       const nowMs = Date.now();
@@ -1199,6 +1208,9 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
 
       if (!existing) {
         throw new Error(`Task not found: ${normalizedId}`);
+      }
+      if (expectedVersion !== undefined && existing.version !== expectedVersion) {
+        throw new Error(`Concurrent modification on task ${normalizedId}`);
       }
 
       const currentStatus = String(existing.status) as TaskStatus;
@@ -1280,20 +1292,23 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
     );
   }
 
-  async appendLog(input: {
-    workspaceId: string;
-    taskId?: string | null;
-    agentId: string;
-    model?: string | null;
-    action: string;
-    payload?: Record<string, unknown>;
-  }): Promise<AgentLogRecord> {
-    return this.withImmediateTransaction(() => this.insertLogSync(input));
+  async appendLog(input: AppendLogInput): Promise<AgentLogRecord> {
+    return this.withImmediateTransaction(() => {
+      const nowMs = Date.now();
+      if (input.leaseClaimedAt) {
+        const row = this.db
+          .prepare("SELECT * FROM tasks WHERE workspace_id = ? AND id = ?")
+          .get(input.workspaceId, input.taskId ?? "") as SqliteRow | undefined;
+        if (!row) throw new Error(`Task not found: ${input.taskId}`);
+        assertCurrentTaskLease(mapTask(row), input.agentId, input.leaseClaimedAt, nowMs);
+      }
+      return this.insertLogSync({ ...input, nowMs });
+    });
   }
 
   async listLogs(
     workspaceId: string,
-    options: { taskId?: string; agentId?: string; limit?: number } = {}
+    options: ListLogsOptions = {}
   ): Promise<AgentLogRecord[]> {
     const clauses = ["workspace_id = ?"];
     const params: (string | number)[] = [workspaceId];
@@ -1307,6 +1322,14 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
       params.push(options.agentId);
     }
 
+    if (options.action) {
+      clauses.push("action = ?");
+      params.push(options.action);
+    }
+    if (options.id) {
+      clauses.push("id = ?");
+      params.push(options.id);
+    }
     const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
     params.push(limit);
 

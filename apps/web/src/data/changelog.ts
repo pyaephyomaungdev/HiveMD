@@ -29,6 +29,57 @@ export const CHANGE_KIND_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "unreleased",
+    date: null,
+    title: "Task checkpoints, agent handoffs and dashboard fixes",
+    changes: [
+      {
+        kind: "added",
+        text: "Agents can save checkpoints with the local and Cloudflare `report_progress` MCP tool and use `resume_task` to claim the same task from a selected checkpoint",
+      },
+      {
+        kind: "added",
+        text: "The Task Inspector shows checkpoint history, Resume from checkpoint, and local Git commits and committed diffs. Cloud workspaces show Git metadata reported by the agent",
+      },
+      {
+        kind: "changed",
+        text: "The MCP `get_task` tool includes recent checkpoints, and the local and Cloudflare `next-task` prompt guides agents through saving progress and resuming work",
+      },
+      {
+        kind: "changed",
+        text: "Landing, Docs, Legal and Changelog share a fixed header. The content scrollbar starts below it, and app scroll regions use shadcn `ScrollArea`",
+      },
+      {
+        kind: "changed",
+        text: "The public demo uses the same Try Demo label throughout. The landing page keeps the task handoff example, trims repeated explanations and drops the unverified 94% estimate",
+      },
+      {
+        kind: "changed",
+        text: "The CLI and source builds require Node.js 22.13.0 or later",
+      },
+      {
+        kind: "fixed",
+        text: "Overlapping task scopes are checked at claim time on SQLite, PostgreSQL and D1, including simultaneous claims and directory scopes that intersect wildcard patterns",
+      },
+      {
+        kind: "fixed",
+        text: "A failed worktree request releases the task lease so another agent can claim the task",
+      },
+      {
+        kind: "fixed",
+        text: "On narrow screens, Vault opens a full-width editor with a file drawer, the Board stacks columns with a status filter, and Docs keeps the Dashboard action visible",
+      },
+      {
+        kind: "fixed",
+        text: "Primary buttons have higher contrast in dark mode, and copy controls report success only after the clipboard write completes",
+      },
+      {
+        kind: "fixed",
+        text: "Dashboard integration coverage is split into shorter tests to reduce timeouts on cold runs",
+      },
+    ],
+  },
+  {
     version: "0.1.12",
     date: "2026-12-17",
     title: "Path locks, task worktrees and safer self-update",

@@ -62,12 +62,15 @@ When the user invokes \`/next-hivemd\` (or asks you to pick up the next HiveMD t
 1. **Claim a task:** Call \`claim_next_task\` with your \`current_model\` (or \`"auto"\` to let HiveMD pick the best tier model) and optional \`cluster\`.
    - Use \`list_tasks\` if you need to inspect backlog/claimed tasks first.
    - If \`claimed: false\`, report that no matching ready tasks remain and stop.
+   - If the user supplies a HiveMD checkpoint, start with \`resume_task\` and verify the checkout from its response.
 2. **Auto-Route Model (if supported):** Check \`modelRouting.resolvedModel\` and \`modelRouting.compatible\` in the response.
    - If your host supports spawning a subagent with a specific model (\`flash\`/\`haiku\` for \`low\`, \`sonnet\` for \`medium\`, \`pro\`/\`opus\` for \`high\`), delegate execution using \`modelRouting.resolvedModel\`.
    - If \`modelRouting.compatible === false\` and your host cannot switch models, call \`handoff_task\` with \`next_complexity\` and clear \`notes\`.
 3. **Load Graph-Aware Context:** Call \`get_graph_context\` with \`task_id\` and \`depth: 1\` (use \`depth: 2\` only if you need broader architecture context). Use \`search_vault_notes\`, \`read_vault_note\`, or \`list_vault_tree\` if you need additional docs, and \`write_vault_note\` to document architecture notes under \`knowledge/\` or \`clusters/\`. Do NOT scan unrelated files.
 4. **Execute & Verify:**
-   - Implement the task objective cleanly.
+   - Use the returned task worktree when present and stay inside the task scope. Renew the lease during long work.
+   - Save \`report_progress\` after meaningful edits, test runs, or a blocker. Use the same agent ID and the claim response's \`task.claimedAt\` as \`claimed_at\`.
+   - Before handoff, save the next step and any Git state the next agent needs.
    - Run the project's real test/typecheck/lint suite and record the exact passing summary.
    - Commit your changes cleanly in git (\`git commit\`).
 5. **Complete or Handoff:**

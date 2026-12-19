@@ -1,3 +1,4 @@
+import { ScrollTextarea } from "@/components/ui/scroll-textarea";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownSelect } from "@/components/ui/dropdown-menu";
@@ -139,13 +140,13 @@ export function CreateTaskDialog({
           >
             Objective
           </label>
-          <textarea
+          <ScrollTextarea
             id="hm-task-objective"
             rows={3}
             value={objective}
             onChange={(e) => setObjective(e.target.value)}
             placeholder="Describe what needs to be implemented and verified..."
-            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 text-[13px] text-hm-ink focus:border-hm-accent"
+            className="mt-1 w-full"
           />
         </div>
 
@@ -206,14 +207,14 @@ export function CreateTaskDialog({
           >
             Scope (optional)
           </label>
-          <textarea
+          <ScrollTextarea
             id="hm-task-scope"
             rows={2}
             value={scopeText}
             onChange={(e) => setScopeText(e.target.value)}
             placeholder={"apps/web/**\npackages/db/src/sqlite/adapter.ts"}
             aria-describedby="hm-task-scope-hint"
-            className="mt-1 w-full rounded-[6px] border border-hm-border bg-hm-surface px-3 py-2 font-mono text-[13px] text-hm-ink focus:border-hm-accent"
+            className="mt-1 w-full font-mono"
           />
           <p id="hm-task-scope-hint" className="mt-1 text-[12px] text-hm-ink-muted">
             Files or folders this task will change, one per line. While it is

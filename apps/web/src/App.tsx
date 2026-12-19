@@ -1,4 +1,6 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { runViewTransition } from "@/lib/view-transition";
 import { LandingPage } from "@/pages/LandingPage";
 import type { LegalPageKind } from "@/pages/LegalPage";
@@ -31,6 +33,7 @@ function getRouteFromLocation(): AppRoute {
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>(getRouteFromLocation);
+  const pageBodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onPopState = () => {
@@ -40,13 +43,26 @@ export function App() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
+  useEffect(() => {
+    const titles: Partial<Record<AppRoute, string>> = {
+      app: "Dashboard", docs: "Documentation", changelog: "Changelog",
+      privacy: "Privacy Policy", terms: "Terms & Conditions", security: "Security",
+    };
+    const title = titles[route];
+    document.title = title ? `${title} · HiveMD` : "HiveMD · Markdown workspace for coding agents";
+  }, [route]);
+
   const navigate = (nextRoute: AppRoute) => {
     const targetPath = nextRoute === "landing" ? "/" : `/${nextRoute}`;
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, "", targetPath);
     }
     runViewTransition(
-      () => setRoute(nextRoute),
+      () => {
+        const pageBody = pageBodyRef.current;
+        if (pageBody?.scrollTop) pageBody.scrollTo({ top: 0, behavior: "instant" });
+        setRoute(nextRoute);
+      },
       nextRoute === "app" ? "dashboard-view-heading" : undefined
     );
   };
@@ -62,51 +78,42 @@ export function App() {
     );
   }
 
+  const headerPage = route === "docs" || route === "changelog" || route === "landing" ? route : "legal";
+  let page: ReactNode;
   if (route === "docs") {
-    return (
-      <Suspense fallback={<div className="min-h-screen bg-hm-canvas" />}>
-        <DocsPage
-          onOpenDashboard={() => navigate("app")}
-          onNavigateLanding={() => navigate("landing")}
-          onOpenLegal={(page) => navigate(page)}
-          onOpenChangelog={() => navigate("changelog")}
-        />
-      </Suspense>
-    );
-  }
-
-  if (route === "changelog") {
-    return (
-      <Suspense fallback={<div className="min-h-screen bg-hm-canvas" />}>
-        <ChangelogPage
-          onOpenDocs={() => navigate("docs")}
-          onOpenDashboard={() => navigate("app")}
-          onNavigateLanding={() => navigate("landing")}
-        />
-      </Suspense>
-    );
-  }
-
-  if (route === "privacy" || route === "terms" || route === "security") {
-    return (
-      <Suspense fallback={<div className="min-h-screen bg-hm-canvas" />}>
-        <LegalPage
-          page={route}
-          onSelectPage={(page) => navigate(page)}
-          onOpenDocs={() => navigate("docs")}
-          onOpenDashboard={() => navigate("app")}
-          onNavigateLanding={() => navigate("landing")}
-        />
-      </Suspense>
+    page = <DocsPage onOpenLegal={(page) => navigate(page)} />;
+  } else if (route === "changelog") {
+    page = <ChangelogPage />;
+  } else if (route === "privacy" || route === "terms" || route === "security") {
+    page = <LegalPage page={route} onSelectPage={(page) => navigate(page)} />;
+  } else {
+    page = (
+      <LandingPage
+        onOpenDashboard={() => navigate("app")}
+        onOpenDocs={() => navigate("docs")}
+        onOpenLegal={(page) => navigate(page)}
+        onOpenChangelog={() => navigate("changelog")}
+      />
     );
   }
 
   return (
-    <LandingPage
-      onOpenDashboard={() => navigate("app")}
-      onOpenDocs={() => navigate("docs")}
-      onOpenLegal={(page) => navigate(page)}
-      onOpenChangelog={() => navigate("changelog")}
-    />
+    <div className="fixed inset-0 overflow-hidden bg-hm-canvas pt-16 text-hm-ink">
+      <SiteHeader key={headerPage} page={headerPage} onNavigate={navigate} />
+      <ScrollArea
+        type="auto"
+        className="h-full"
+        viewportRef={pageBodyRef}
+        viewportClassName="overscroll-y-contain scroll-smooth motion-reduce:scroll-auto"
+        viewportProps={{
+          id: "site-page-body",
+          role: "region",
+          "aria-label": "Page content",
+          tabIndex: 0,
+        }}
+      >
+        <Suspense fallback={null}>{page}</Suspense>
+      </ScrollArea>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { cn } from "@/lib/cn";
 
 const buttonVariants = cva(
@@ -8,7 +8,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-hm-accent text-white hover:bg-hm-accent-hover border border-transparent",
+          "bg-hm-action text-white hover:bg-hm-action-hover border border-transparent",
         secondary:
           "bg-hm-subtle text-hm-ink hover:bg-hm-subtle-hover border border-hm-border",
         outline:
@@ -33,7 +33,7 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>,
+  extends ComponentPropsWithRef<"button">,
     VariantProps<typeof buttonVariants> {}
 
 export function Button({

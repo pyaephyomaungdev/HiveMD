@@ -1,40 +1,21 @@
-import { Check, Copy } from "lucide-react";
 import type { ReactNode } from "react";
+import { CopyButton } from "@/components/ui/copy-button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
-export function CodeSnippet({
-  label,
-  code,
-  copiedKey,
-  onCopy,
-}: {
-  label: string;
-  code: string;
-  copiedKey: string | null;
-  onCopy: (key: string, text: string) => void;
-}) {
-  const isCopied = copiedKey === label;
+export function CodeSnippet({ label, code }: { label: string; code: string }) {
   return (
-    <div className="overflow-hidden rounded-[8px] border border-hm-border bg-hm-canvas">
-      <div className="flex items-center justify-between border-b border-hm-border bg-hm-subtle/70 px-3 py-1.5">
-        <span className="font-mono text-[11px] font-medium text-hm-ink-muted">
-          {label}
-        </span>
-        <button
-          type="button"
-          onClick={() => onCopy(label, code)}
-          className="inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[11px] font-medium text-hm-ink-muted hover:bg-hm-surface hover:text-hm-ink cursor-pointer"
-        >
-          {isCopied ? (
-            <Check className="h-3 w-3 text-hm-accent" />
-          ) : (
-            <Copy className="h-3 w-3" />
-          )}
-          {isCopied ? "Copied" : "Copy"}
-        </button>
+    <div className="min-w-0 overflow-hidden rounded-lg border border-hm-border bg-hm-canvas">
+      <div className="flex min-w-0 items-center justify-between gap-2 border-b border-hm-border bg-hm-subtle px-3 py-1.5">
+        <span className="min-w-0 text-[13px] font-medium text-hm-ink-muted">{label}</span>
+        <CopyButton text={code} accessibleLabel={`Copy ${label}`} />
       </div>
-      <pre className="p-3.5 font-mono text-[12px] leading-relaxed text-hm-ink whitespace-pre-wrap break-all">
-        {code}
-      </pre>
+      <ScrollArea
+        type="auto"
+        orientation="horizontal"
+        viewportProps={{ role: "region", "aria-label": label, tabIndex: 0 }}
+      >
+        <pre className="p-3.5 font-mono text-[13px] leading-relaxed text-hm-ink">{code}</pre>
+      </ScrollArea>
     </div>
   );
 }
@@ -53,7 +34,7 @@ export function SectionCard({
   return (
     <section
       id={id}
-      className="scroll-mt-6 rounded-[12px] border border-hm-border bg-hm-surface p-6 space-y-4"
+      className="min-w-0 scroll-mt-6 space-y-4 border-t border-hm-border py-5 sm:rounded-xl sm:border sm:bg-hm-surface sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hm-border pb-3">
         <h2 className="text-[18px] font-medium text-hm-ink">

@@ -41,7 +41,7 @@ export function FeaturesSection() {
       name: "One-step IDE connect",
       mechanism: "hivemd connect (.bak backup)",
       detail:
-        "Detects Antigravity, Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and ZCode on your machine and registers HiveMD without touching your other MCP servers.",
+        "Connects detected coding tools and backs up their existing MCP configuration.",
     },
   ];
 
@@ -63,7 +63,7 @@ export function FeaturesSection() {
   return (
     <section
       id="features"
-      className="scroll-mt-16 border-t border-hm-border bg-hm-canvas"
+      className="scroll-mt-6 border-t border-hm-border bg-hm-canvas"
     >
       <div className="mx-auto grid max-w-[1160px] gap-12 px-6 py-20 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
         <div className="space-y-6 lg:sticky lg:top-24">

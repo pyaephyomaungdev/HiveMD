@@ -31,7 +31,5 @@ export function useVaultShortcuts({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-    // The toggle/cycle callbacks only call state setters, so re-binding on
-    // the save handler and active note is enough.
-  }, [activePath, onSave]);
+  }, [activePath, onSave, onToggleQuickSwitcher, onCycleEditorMode]);
 }

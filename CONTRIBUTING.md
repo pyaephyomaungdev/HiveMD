@@ -4,7 +4,7 @@ Thank you for your interest in contributing to **HiveMD**!
 
 ## Prerequisites
 
-- **Node.js `>= 22.5.0`** (required for built-in `node:sqlite`)
+- **Node.js `>= 22.13.0`** (required for built-in `node:sqlite`)
 - **pnpm `>= 10.12.1`** (`corepack enable`)
 
 ## Local Development Setup

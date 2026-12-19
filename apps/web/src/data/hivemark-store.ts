@@ -9,6 +9,7 @@ import type {
   HealthInfo,
   ModelItem,
   TaskDetails,
+  TaskGitDiff,
   TaskItem,
   UpdateInfo,
   VaultAssetResult,
@@ -60,6 +61,7 @@ export interface HivemarkStore {
     dataBase64: string
   ) => Promise<VaultAssetResult>;
   fetchTaskDetails: (taskId: string) => Promise<TaskDetails>;
+  fetchTaskGitDiff: (taskId: string) => Promise<TaskGitDiff>;
   createTask: (payload: CreateTaskPayload) => Promise<TaskItem>;
   claimTask: (
     agentId: string,

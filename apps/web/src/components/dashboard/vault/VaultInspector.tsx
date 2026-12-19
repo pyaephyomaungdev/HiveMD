@@ -1,5 +1,7 @@
-import { Link2, ListTree, Network } from "lucide-react";
+import { Link2, ListTree, Network, X } from "lucide-react";
 import { VaultLocalGraph } from "@/components/dashboard/VaultLocalGraph";
+import type { RefObject } from "react";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { GraphEdgeItem, GraphNodeItem } from "@/data/types";
 import type { VaultHeading } from "@/lib/vault-markdown";
@@ -7,6 +9,8 @@ import type { RightPaneTab } from "./vault-shared";
 
 export interface VaultInspectorProps {
   width: number;
+  drawerClose?: RefObject<HTMLButtonElement | null>;
+  onClose?: () => void;
   tab: RightPaneTab;
   onTabChange: (tab: RightPaneTab) => void;
   activeNode: GraphNodeItem | null;
@@ -23,6 +27,8 @@ export interface VaultInspectorProps {
 /** Right pane: outgoing links and backlinks, document outline, local graph. */
 export function VaultInspector({
   width,
+  drawerClose,
+  onClose,
   tab: rightPaneTab,
   onTabChange,
   activeNode,
@@ -37,10 +43,21 @@ export function VaultInspector({
 }: VaultInspectorProps) {
   return (
     <aside
+      id="vault-inspector"
       aria-label="Note links and backlinks"
-      style={{ width: `${width}px` }}
-      className="hidden h-full shrink-0 flex-col overflow-hidden bg-hm-surface xl:flex"
+      style={onClose ? undefined : { width: `${width}px` }}
+      className={onClose
+        ? "absolute inset-y-0 right-0 z-20 flex w-[min(20rem,100%)] flex-col overflow-hidden border-l border-hm-border bg-hm-surface"
+        : "hidden h-full shrink-0 flex-col overflow-hidden bg-hm-surface xl:flex"}
     >
+      {onClose && (
+        <div className="flex shrink-0 items-center justify-between border-b border-hm-border px-3 py-2">
+          <h2 className="text-sm font-semibold">Note inspector</h2>
+          <Button ref={drawerClose} size="icon" variant="ghost" aria-label="Close inspector pane" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
       <div className="flex shrink-0 items-center justify-between border-b border-hm-border px-2.5 py-2">
         <div className="inline-flex rounded-[6px] border border-hm-border bg-hm-subtle p-0.5">
           {(

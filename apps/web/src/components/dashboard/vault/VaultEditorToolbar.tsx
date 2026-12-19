@@ -21,6 +21,7 @@ import type { EditorMode } from "./vault-shared";
 export interface VaultEditorToolbarProps {
   activePath: string | null;
   editorMode: EditorMode;
+  compact: boolean;
   onEditorModeChange: (mode: EditorMode) => void;
   insertSnippet: (snippet: string) => void;
   wrapSelection: (before: string, after: string, fallbackText: string) => void;
@@ -37,6 +38,7 @@ export interface VaultEditorToolbarProps {
 export function VaultEditorToolbar({
   activePath,
   editorMode,
+  compact,
   onEditorModeChange,
   insertSnippet,
   wrapSelection,
@@ -140,6 +142,8 @@ export function VaultEditorToolbar({
             <button
               key={mode}
               type="button"
+              hidden={compact && mode === "split"}
+              aria-pressed={editorMode === mode}
               onClick={() => onEditorModeChange(mode)}
               className={`rounded-[6px] px-2.5 py-0.5 text-[12px] font-medium capitalize transition-colors cursor-pointer ${
                 editorMode === mode

@@ -1,5 +1,6 @@
 import { Menu, PanelLeftOpen, Plus, Search } from "lucide-react";
-import { useState } from "react";
+import { CopyButton } from "@/components/ui/copy-button";
+import { INSTALL_COMMAND } from "@/data/site";
 import { Button } from "@/components/ui/button";
 import {
   DropdownSelect,
@@ -38,7 +39,7 @@ export function DashboardHeader({
   onCreateTask,
 }: DashboardHeaderProps) {
   return (
-    <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hm-border bg-hm-surface px-5 py-3">
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hm-border bg-hm-surface px-3 py-2.5 sm:px-5 sm:py-3">
       <div className="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
@@ -68,10 +69,10 @@ export function DashboardHeader({
         </h1>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className={`flex flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5 ${activeTab === "board" ? "w-full" : ""}`}>
         {activeTab === "board" && (
           <>
-            <div className="relative">
+            <div className="relative min-w-0 flex-[1_0_100%] sm:flex-none">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-hm-ink-muted" />
               <input
                 type="search"
@@ -79,7 +80,7 @@ export function DashboardHeader({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Filter tasks..."
                 aria-label="Filter tasks"
-                className="h-8 w-44 rounded-[6px] border border-hm-border bg-hm-canvas pl-8 pr-2.5 text-[13px] text-hm-ink"
+                className="h-9 w-full rounded-[6px] sm:h-8 sm:w-44 border border-hm-border bg-hm-canvas pl-8 pr-2.5 text-[13px] text-hm-ink"
               />
             </div>
             <DropdownSelect
@@ -87,7 +88,7 @@ export function DashboardHeader({
               onChange={onClusterFilterChange}
               options={clusterOptions}
               ariaLabel="Filter by cluster"
-              className="w-44"
+              className="min-w-0 flex-1 sm:w-44 sm:flex-none"
             />
           </>
         )}
@@ -102,29 +103,13 @@ export function DashboardHeader({
 
 /** Amber banner shown on the hosted example demo, with a copy-CLI button. */
 export function DemoBanner() {
-  const [demoCliCopied, setDemoCliCopied] = useState(false);
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hm-amber-border bg-hm-amber-tint px-5 py-2 text-[12px] text-hm-amber-ink">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-hm-amber-border bg-hm-amber-tint px-3 py-1.5 text-[12px] text-hm-amber-ink sm:px-5">
       <span>
-        <strong>Example Demo:</strong> In-browser preview only. Run{" "}
-        <code className="rounded bg-hm-surface/70 px-1.5 py-0.5 font-mono text-[12px] text-hm-ink">
-          npx -y hivemd@latest init
-        </code>{" "}
-        in your project terminal to launch your real local vault.
+        <strong>Demo workspace.</strong>{" "}
+        Install locally with <code className="break-words font-mono text-hm-ink">{INSTALL_COMMAND}</code>.
       </span>
-      <button
-        type="button"
-        onClick={() => {
-          void navigator.clipboard
-            ?.writeText("npx -y hivemd@latest init")
-            .catch(() => undefined);
-          setDemoCliCopied(true);
-          window.setTimeout(() => setDemoCliCopied(false), 1800);
-        }}
-        className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-hm-amber-border bg-hm-surface px-2 py-0.5 text-[11px] font-medium text-hm-ink hover:bg-hm-subtle cursor-pointer"
-      >
-        {demoCliCopied ? "Copied CLI" : "Copy CLI"}
-      </button>
+      <CopyButton text={INSTALL_COMMAND} label="Copy" className="text-hm-amber-ink" />
     </div>
   );
 }

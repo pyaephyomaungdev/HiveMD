@@ -20,6 +20,8 @@ import {
   type CatalogModelEntry,
   type EvidencePayload,
   type EvidenceRequirement,
+  type ReportProgressInput,
+  type ResumeTaskInput,
   type SubgraphEdge,
   type SubgraphNode,
   type TaskComplexity,
@@ -29,6 +31,10 @@ import {
   WorkerD1BindingExecutor,
   claimNextTaskWithScopeGuard,
   describeScopeConflicts,
+  getResumeCheckpoint,
+  listTaskCheckpoints,
+  recordTaskProgress,
+  reportedTaskGit,
   type D1DatabaseLike,
   type ListTasksFilter,
   type TaskRecord,
@@ -665,6 +671,7 @@ export class CloudHivemarkService {
       });
     }
 
+    const [checkpoint] = await listTaskCheckpoints(this.repo, this.workspace.id, claimed.id, 1);
     return {
       claimed: true,
       task: claimed,
@@ -672,6 +679,7 @@ export class CloudHivemarkService {
       modelRouting,
       scope: guarded.scope,
       ...(scopeConflicts ? { scopeConflicts } : {}),
+      ...(checkpoint ? { checkpoint } : {}),
     };
   }
 
@@ -810,6 +818,37 @@ export class CloudHivemarkService {
       task,
       relPath: file ? relPath : null,
       markdown: file ? file.content : null,
+      checkpoints: await listTaskCheckpoints(this.repo, this.workspace.id, task.id),
+    };
+  }
+
+  async getTaskActivity(taskId: string) {
+    const checkpoints = await listTaskCheckpoints(this.repo, this.workspace.id, taskId);
+    return { checkpoints, git: reportedTaskGit(checkpoints), diff: undefined };
+  }
+
+  async reportProgress(input: ReportProgressInput) {
+    return recordTaskProgress(this.repo, this.workspace.id, this.defaultAgentId, input);
+  }
+
+  async resumeTask(input: ResumeTaskInput) {
+    const checkpoint = await getResumeCheckpoint(this.repo, this.workspace.id, input.task_id, input.checkpoint_id);
+    if (checkpoint.git?.dirty && !input.previous_agent_stopped) {
+      return { claimed: false, checkpoint, reason: "Confirm the previous agent has stopped and use the original checkout to recover uncommitted changes before resuming." };
+    }
+    const result = await this.claimNextTask({
+      taskId: input.task_id,
+      agentId: input.agent_id,
+      currentModel: input.current_model ?? "auto",
+    });
+    return {
+      ...result,
+      checkpoint,
+      ...(result.claimed && checkpoint.git ? {
+        checkout: checkpoint.git.dirty
+          ? "Verify the saved uncommitted changes are present in the original checkout before editing."
+          : "Check out the task branch and verify that it contains the checkpoint commit before editing.",
+      } : {}),
     };
   }
 

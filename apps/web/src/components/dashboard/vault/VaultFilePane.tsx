@@ -8,6 +8,7 @@ import {
   FolderPlus,
   MoreHorizontal,
   Search,
+  X,
 } from "lucide-react";
 import type {
   Dispatch,
@@ -16,6 +17,7 @@ import type {
   SetStateAction,
 } from "react";
 import { Button } from "@/components/ui/button";
+import type { RefObject } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { VaultSearchResult, VaultTreeEntry } from "@/data/types";
 import { isPathDirty, type LeftPaneTab } from "./vault-shared";
@@ -23,6 +25,8 @@ import { isPathDirty, type LeftPaneTab } from "./vault-shared";
 export interface VaultFilePaneProps {
   tree: VaultTreeEntry[];
   width: number;
+  drawerClose?: RefObject<HTMLButtonElement | null>;
+  onClose?: () => void;
   tab: LeftPaneTab;
   onTabChange: (tab: LeftPaneTab) => void;
   treeFilter: string;
@@ -57,6 +61,8 @@ export interface VaultFilePaneProps {
 export function VaultFilePane({
   tree,
   width,
+  drawerClose,
+  onClose,
   tab: leftPaneTab,
   onTabChange,
   treeFilter,
@@ -193,10 +199,21 @@ export function VaultFilePane({
 
   return (
     <section
+      id="vault-files"
       aria-label="Vault files"
-      style={{ width: `${width}px` }}
-      className="flex h-full shrink-0 flex-col overflow-hidden bg-hm-surface"
+      style={onClose ? undefined : { width: `${width}px` }}
+      className={onClose
+        ? "absolute inset-y-0 left-0 z-20 flex w-[min(20rem,100%)] flex-col overflow-hidden border-r border-hm-border bg-hm-surface"
+        : "flex h-full shrink-0 flex-col overflow-hidden bg-hm-surface"}
     >
+      {onClose && (
+        <div className="flex shrink-0 items-center justify-between border-b border-hm-border px-3 py-2">
+          <h2 className="text-sm font-semibold">Vault files</h2>
+          <Button ref={drawerClose} size="icon" variant="ghost" aria-label="Close file explorer" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
       <div className="shrink-0 space-y-2 border-b border-hm-border p-3">
         <div className="flex items-center justify-between gap-1.5">
           <div className="inline-flex rounded-[6px] border border-hm-border bg-hm-subtle p-0.5">

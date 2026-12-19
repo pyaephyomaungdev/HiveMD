@@ -237,10 +237,17 @@ export function DashboardSidebar({
                         ? "Updating..."
                         : updateState === "restarting"
                           ? "Restarting..."
-                          : `Update v${store.updateInfo.latestVersion}`}
+                          : updateState === "copy-error"
+                            ? "Retry update"
+                            : `Update v${store.updateInfo.latestVersion}`}
                   </span>
                 </span>
               </button>
+            )}
+            {updateState === "copy-error" && (
+              <p role="status" className="text-[12px] text-hm-ink-muted">
+                Copy failed. Run <code className="break-all">{store.updateInfo?.updateCommand ?? "npm install -g hivemd@latest"}</code> in your terminal.
+              </p>
             )}
             <div className="flex items-center justify-between gap-2">
               <Badge tone={store.mode === "live" ? "accent" : "neutral"} className="truncate">
@@ -248,7 +255,7 @@ export function DashboardSidebar({
                   ? `Live · ${store.health?.dialect ?? "sqlite"}`
                   : store.loading
                     ? "Connecting..."
-                    : "Example Demo"}
+                    : "Demo workspace"}
               </Badge>
               <div className="flex items-center gap-1">
                 <ThemeToggle className="h-7 w-7 border-transparent bg-transparent" />

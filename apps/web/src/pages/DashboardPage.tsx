@@ -21,6 +21,7 @@ import {
 import { useSelfUpdate } from "@/components/dashboard/shell/useSelfUpdate";
 import type { DropdownOption } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { IS_DEMO_SITE } from "@/data/site";
 import type { TaskItem } from "@/data/types";
 import { useHivemark } from "@/data/use-hivemark";
 import { runViewTransition } from "@/lib/view-transition";
@@ -171,7 +172,7 @@ export function DashboardPage({
 
   const isExampleDemo =
     !store.loading &&
-    (store.mode === "demo" || import.meta.env.VITE_DEMO_SITE === "true");
+    (store.mode === "demo" || IS_DEMO_SITE);
 
   const switchTab = (tab: DashboardTab) => {
     runViewTransition(() => {
@@ -253,9 +254,10 @@ export function DashboardPage({
           {activeTab === "board" && (
             <>
               <ScrollArea
-                orientation="horizontal"
-                className="min-w-0 flex-1 h-full"
-                viewportClassName="[&>div]:!h-full [&>div]:!min-w-max p-5"
+                type="auto"
+                orientation="both"
+                className="h-full min-w-0 flex-1"
+                viewportClassName="p-3 sm:p-5 [&>div]:!block lg:[&>div]:!h-full"
               >
                 <KanbanView
                   tasks={filteredTasks}
@@ -278,8 +280,10 @@ export function DashboardPage({
               {selectedTask && (
                 <div className="fixed inset-y-0 right-0 z-20 w-full max-w-[480px] border-l border-hm-border bg-hm-surface shadow-[-12px_0_30px_-16px_rgba(23,22,20,0.18)] lg:static lg:z-auto lg:w-[460px] xl:w-[480px] lg:shrink-0 lg:shadow-none h-full overflow-hidden">
                   <TaskDrawer
+                    key={selectedTask.id}
                     task={selectedTask}
                     fetchTaskDetails={store.fetchTaskDetails}
+                    fetchTaskGitDiff={store.fetchTaskGitDiff}
                     onClose={() => setSelectedTaskId(null)}
                     onClaim={async (task) => {
                       await store.claimTask(

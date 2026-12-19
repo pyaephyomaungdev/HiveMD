@@ -73,10 +73,10 @@ export function HeroBoardPreview() {
   return (
     <figure
       aria-label="HiveMD task board with verified evidence for TASK-042"
-      className="overflow-hidden rounded-[14px] border border-hm-border bg-hm-surface shadow-[0_8px_24px_rgba(23,22,20,0.06)]"
+      className="min-w-0 overflow-hidden rounded-[14px] border border-hm-border bg-hm-surface"
     >
       <div className="flex h-11 items-center justify-between border-b border-hm-border px-4">
-        <span className="text-[13px] font-medium text-hm-ink">Task Board</span>
+        <span className="text-[13px] font-medium text-hm-ink">Example task board</span>
         <span className="font-mono text-[12px] text-hm-ink-muted">vault/tasks</span>
       </div>
 
@@ -93,13 +93,12 @@ export function HeroBoardPreview() {
             {column.tasks.map((task) => (
               <div
                 key={task.id}
-                className={`rounded-[8px] border bg-hm-surface p-3 ${
-                  task.tone === "done" ? "border-hm-accent-border" : "border-hm-border"
-                }`}
+                className={`border-t bg-hm-surface px-2 py-3 ${task.tone === "done" ? "border-hm-accent-border" : "border-hm-border"
+                  }`}
               >
-                <div className="font-mono text-[11px] text-hm-ink-muted">{task.id}</div>
+                <div className="font-mono text-[12px] text-hm-ink-muted">{task.id}</div>
                 <p className="mt-1 text-[13px] leading-[1.4] text-hm-ink">{task.title}</p>
-                <div className="mt-3 text-[11px] text-hm-ink-muted font-mono">{task.meta}</div>
+                <div className="mt-3 text-[12px] text-hm-ink-muted font-mono">{task.meta}</div>
               </div>
             ))}
           </div>
@@ -115,7 +114,7 @@ export function HeroBoardPreview() {
           {EVIDENCE_ROWS.map((row) => (
             <div
               key={row.check}
-              className="grid grid-cols-[16px_96px_1fr] items-center gap-3 px-3 py-2.5 font-mono text-[12px] sm:grid-cols-[16px_104px_1fr_auto]"
+              className="grid grid-cols-[16px_minmax(0,0.8fr)_minmax(0,1fr)] items-center gap-3 px-3 py-2.5 font-mono text-[12px] sm:grid-cols-[16px_104px_1fr_auto]"
             >
               <Check className="h-4 w-4 text-hm-accent" aria-hidden="true" />
               <dt className="text-hm-ink-muted">{row.check}</dt>
