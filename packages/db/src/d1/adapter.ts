@@ -15,6 +15,7 @@ import {
 } from "@hivemark/core";
 import type {
   AgentLogRecord,
+  AppendLogInput,
   ClaimNextTaskInput,
   CompleteTaskInput,
   CompleteTaskResult,
@@ -24,6 +25,7 @@ import type {
   HandoffTaskInput,
   HivemarkRepository,
   ListTasksFilter,
+  ListLogsOptions,
   ModelCatalogRecord,
   NodeRecord,
   SyncNodeEdgesInput,
@@ -1159,21 +1161,21 @@ export class D1HivemarkRepository implements HivemarkRepository {
     return releasedIds;
   }
 
-  async appendLog(input: {
-    workspaceId: string;
-    taskId?: string | null;
-    agentId: string;
-    model?: string | null;
-    action: string;
-    payload?: Record<string, unknown>;
-  }): Promise<AgentLogRecord> {
+  async appendLog(input: AppendLogInput): Promise<AgentLogRecord> {
     await this.ensureReady();
     const id = globalThis.crypto.randomUUID();
     const createdAtMs = Date.now();
     const sanitized = sanitizeLogPayload(input.payload);
-    await this.executor.execute(
+    const guard = input.leaseClaimedAt
+      ? `SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (
+           SELECT 1 FROM tasks WHERE workspace_id = ? AND id = ? AND assignee = ?
+             AND claimed_at = ? AND status IN ('claimed', 'in_progress')
+             AND (lease_expires_at IS NULL OR lease_expires_at > ?)
+         )`
+      : "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    const result = await this.executor.execute(
       `INSERT INTO agent_logs (id, workspace_id, task_id, agent_id, model, action, payload_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       ${guard}`,
       [
         id,
         input.workspaceId,
@@ -1183,8 +1185,14 @@ export class D1HivemarkRepository implements HivemarkRepository {
         input.action,
         JSON.stringify(sanitized),
         createdAtMs,
+        ...(input.leaseClaimedAt
+          ? [input.workspaceId, input.taskId ?? "", input.agentId, input.leaseClaimedAt.getTime(), createdAtMs]
+          : []),
       ]
     );
+    if (input.leaseClaimedAt && result.changes === 0) {
+      throw new Error(`Task ${input.taskId} has no matching active lease. Check agent_id and claimed_at.`);
+    }
     return {
       id,
       workspaceId: input.workspaceId,
@@ -1199,7 +1207,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
 
   async listLogs(
     workspaceId: string,
-    options: { taskId?: string; agentId?: string; limit?: number } = {}
+    options: ListLogsOptions = {}
   ): Promise<AgentLogRecord[]> {
     await this.ensureReady();
     const clauses = ["workspace_id = ?"];
@@ -1211,6 +1219,14 @@ export class D1HivemarkRepository implements HivemarkRepository {
     if (options.agentId) {
       clauses.push("agent_id = ?");
       params.push(options.agentId);
+    }
+    if (options.action) {
+      clauses.push("action = ?");
+      params.push(options.action);
+    }
+    if (options.id) {
+      clauses.push("id = ?");
+      params.push(options.id);
     }
     const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
     params.push(limit);

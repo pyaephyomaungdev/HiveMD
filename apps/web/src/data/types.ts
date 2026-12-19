@@ -179,10 +179,39 @@ export interface CreateTaskPayload {
   scope?: string[];
 }
 
+export interface TaskCheckpoint {
+  id: string;
+  agentId: string;
+  createdAt: string;
+  stage: "reading" | "editing" | "testing" | "review" | "blocked";
+  summary: string;
+  next_step: string;
+  tests?: Array<{ command: string; exit_code: number; summary?: string }>;
+  git?: { branch?: string; base_sha?: string; commit_sha?: string; dirty?: boolean; changed_files?: string[] };
+}
+
+export interface TaskGitActivity {
+  source: "local" | "reported";
+  branch?: string;
+  baseSha?: string;
+  headSha?: string;
+  dirty?: boolean;
+  files: string[];
+  commits: Array<{ sha: string; subject: string; authoredAt?: string }>;
+  truncated?: boolean;
+}
+
+export interface TaskGitDiff {
+  patch: string | null;
+  truncated: boolean;
+}
+
 export interface TaskDetails {
   dependencies: string[];
   markdown: string | null;
   scope: string[];
+  checkpoints: TaskCheckpoint[];
+  git?: TaskGitActivity;
 }
 
 export interface CompleteTaskPayload {

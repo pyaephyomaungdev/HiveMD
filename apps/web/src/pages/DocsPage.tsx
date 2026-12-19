@@ -63,7 +63,7 @@ const DOC_SECTIONS: DocSectionMeta[] = [
   {
     id: "mcp-reference",
     title: "MCP Server Reference",
-    subtitle: "14 tools, resources, prompt & /next-hivemd execution loop",
+    subtitle: "16 tools, resources, prompt & /next-hivemd execution loop",
     icon: Terminal,
     keywords: "mcp tools claim_next_task complete_task evidence gate next",
   },
@@ -416,11 +416,11 @@ pnpm run disconnect`}
 
       <SectionCard
         id="mcp-reference"
-        title="4. MCP Server Reference (14 Tools + /next-hivemd)"
+        title="4. MCP Server Reference (16 Tools + /next-hivemd)"
         badge="Stdio & Streamable HTTP"
       >
         <p>
-          HiveMD exposes 14 tools over both local{" "}
+          HiveMD exposes 16 tools over both local{" "}
           <code className="font-mono text-hm-ink">stdio</code> and Streamable HTTP (
           <code className="font-mono text-hm-ink">/api/mcp</code>):
         </p>
@@ -440,7 +440,9 @@ pnpm run disconnect`}
                 ["handoff_task", "Release lock & append ## Agent Handoff Notes"],
                 ["complete_task", "Verify git SHA + passing tests, unlock backlog tasks"],
                 ["list_tasks", "List tasks after reaping expired leases"],
-                ["get_task", "Read one task: fields, lease & Markdown source"],
+                ["get_task", "Read task details, Markdown and recent checkpoints"],
+                ["report_progress", "Save a checkpoint against your active task lease"],
+                ["resume_task", "Claim a specific task and continue from its checkpoint"],
                 ["renew_lease", "Heartbeat: extend your task lease before it expires"],
                 ["recommend_model", "Suggest model for a task or complexity (read-only)"],
                 ["release_task_lock", "Manually unlock a claimed task"],

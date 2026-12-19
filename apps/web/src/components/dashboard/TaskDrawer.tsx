@@ -11,6 +11,7 @@ import {
   Unlock,
   X,
 } from "lucide-react";
+import { TaskActivity } from "@/components/dashboard/TaskActivity";
 import { ScrollTextarea } from "@/components/ui/scroll-textarea";
 import { useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -18,11 +19,12 @@ import { Button } from "@/components/ui/button";
 import { DropdownSelect } from "@/components/ui/dropdown-menu";
 import { MarkdownView } from "@/components/ui/markdown-view";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { TaskComplexity, TaskDetails, TaskItem } from "@/data/types";
+import type { TaskComplexity, TaskDetails, TaskGitDiff, TaskItem } from "@/data/types";
 
 export interface TaskDrawerProps {
   task: TaskItem | null;
   fetchTaskDetails: (taskId: string) => Promise<TaskDetails>;
+  fetchTaskGitDiff: (taskId: string) => Promise<TaskGitDiff>;
   onClose: () => void;
   onClaim: (task: TaskItem) => Promise<void>;
   onHandoff: (
@@ -40,6 +42,7 @@ export interface TaskDrawerProps {
 export function TaskDrawer({
   task,
   fetchTaskDetails,
+  fetchTaskGitDiff,
   onClose,
   onClaim,
   onHandoff,
@@ -49,9 +52,11 @@ export function TaskDrawer({
   onNavigateToGraphNode,
   onEditInVault,
 }: TaskDrawerProps) {
-  const [dependencies, setDependencies] = useState<string[]>([]);
-  const [scope, setScope] = useState<string[]>([]);
-  const [markdown, setMarkdown] = useState<string | null>(null);
+  const [details, setDetails] = useState<TaskDetails | null>(null);
+  const [detailsError, setDetailsError] = useState(false);
+  const dependencies = details?.dependencies ?? [];
+  const scope = details?.scope ?? [];
+  const markdown = details?.markdown ?? null;
   const [loading, setLoading] = useState(false);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [handoffNotes, setHandoffNotes] = useState("");
@@ -69,20 +74,35 @@ export function TaskDrawer({
     setConfirmDelete(false);
     setDeleting(false);
     setActionError(null);
+  }, [taskId]);
+
+  useEffect(() => {
     if (!taskId) return;
     let active = true;
+    let inFlight = false;
+    const refresh = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const next = await fetchTaskDetails(taskId);
+        if (!active) return;
+        setDetails(next);
+        setDetailsError(false);
+      } catch {
+        if (active) setDetailsError(true);
+      } finally {
+        inFlight = false;
+        if (active) setLoading(false);
+      }
+    };
     setLoading(true);
-    void fetchTaskDetails(taskId).then((res) => {
-      if (!active) return;
-      setDependencies(res.dependencies);
-      setScope(res.scope);
-      setMarkdown(res.markdown);
-      setLoading(false);
-    });
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 10_000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
-  }, [fetchTaskDetails, taskId]);
+  }, [fetchTaskDetails, taskId, task?.status]);
 
   if (!task) return null;
 
@@ -258,6 +278,16 @@ export function TaskDrawer({
               </div>
             )}
           </div>
+        )}
+
+        {detailsError && <p role="status" className="text-[12px] text-hm-ink-muted">Task activity could not refresh. Retrying shortly.</p>}
+        {details && (
+          <TaskActivity
+            task={task}
+            checkpoints={details.checkpoints}
+            git={details.git}
+            fetchDiff={fetchTaskGitDiff}
+          />
         )}
 
         {/* Markdown Body */}

@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
+import { TaskActivity } from "@/components/dashboard/TaskActivity";
 import { CopyButton } from "@/components/ui/copy-button";
 import { NativeDialog } from "@/components/ui/native-dialog";
+import { SAMPLE_TASKS } from "@/data/sample-data";
 import { safeSetHTML } from "@/lib/sanitize";
 
 afterEach(() => {
@@ -19,6 +21,33 @@ async function renderOfflineDashboard() {
 }
 
 describe("Hivemark Web App", () => {
+  it("shows task checkpoints, prepares a resume instruction, and loads the committed diff", async () => {
+    const [first] = SAMPLE_TASKS;
+    const task = { ...first!, status: "ready" as const };
+    const checkpoint = {
+      id: "e2057313-0617-4c6b-86e9-ee81a373b02f",
+      agentId: "agent-a",
+      createdAt: "2026-12-19T12:00:00.000Z",
+      stage: "testing" as const,
+      summary: "Saved a working commit",
+      next_step: "Run the final check",
+    };
+    const fetchDiff = vi.fn().mockResolvedValue({ patch: "+Saved change", truncated: false });
+    render(<TaskActivity task={task} checkpoints={[checkpoint, { ...checkpoint, id: "earlier", summary: "Started work" }]}
+      git={{ source: "local", files: ["README.md"], commits: [{ sha: "a".repeat(40), subject: "Document task" }] }}
+      fetchDiff={fetchDiff} />);
+
+    expect(screen.getByText("Saved a working commit")).toBeInTheDocument();
+    expect(screen.getByText("Checkpoint history · 2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Resume from checkpoint" }));
+    expect(screen.queryByRole("button", { name: "Copy resume instruction" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "The previous agent has stopped editing the task." }));
+    expect(screen.getByText(/Call HiveMD's resume_task/)).toHaveTextContent(checkpoint.id);
+    fireEvent.click(screen.getByRole("button", { name: "View committed diff" }));
+    expect(await screen.findByText("+Saved change")).toBeInTheDocument();
+    expect(fetchDiff).toHaveBeenCalledWith(task.id);
+  });
+
   it("reports clipboard failure and only shows success after a successful retry", async () => {
     const writeText = vi.fn()
       .mockRejectedValueOnce(new Error("Clipboard permission denied"))

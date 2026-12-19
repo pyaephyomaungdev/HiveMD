@@ -651,8 +651,10 @@ export function DashboardPage({
               {selectedTask && (
                 <div className="fixed inset-y-0 right-0 z-20 w-full max-w-[480px] border-l border-hm-border bg-hm-surface shadow-[-12px_0_30px_-16px_rgba(23,22,20,0.18)] lg:static lg:z-auto lg:w-[460px] xl:w-[480px] lg:shrink-0 lg:shadow-none h-full overflow-hidden">
                   <TaskDrawer
+                    key={selectedTask.id}
                     task={selectedTask}
                     fetchTaskDetails={store.fetchTaskDetails}
+                    fetchTaskGitDiff={store.fetchTaskGitDiff}
                     onClose={() => setSelectedTaskId(null)}
                     onClaim={async (task) => {
                       await store.claimTask(

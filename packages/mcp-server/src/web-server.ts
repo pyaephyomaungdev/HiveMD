@@ -698,6 +698,19 @@ export async function startLocalWebServer(
         return;
       }
 
+      const taskGitDiffMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/git-diff$/);
+      if (method === "GET" && taskGitDiffMatch) {
+        const taskId = decodeURIComponent(taskGitDiffMatch[1]!);
+        const task = await repo.getTask(workspace.id, taskId);
+        if (!task) {
+          sendJson(res, 404, { error: `Task not found: ${taskId.toUpperCase()}` });
+          return;
+        }
+        const { diff } = await service.getTaskActivity(task, true);
+        sendJson(res, 200, diff ?? { patch: null, truncated: false });
+        return;
+      }
+
       const taskIdMatch = pathname.match(/^\/api\/tasks\/([^/]+)$/);
       if (taskIdMatch) {
         const taskId = decodeURIComponent(taskIdMatch[1]!);
@@ -734,6 +747,7 @@ export async function startLocalWebServer(
             markdown,
             frontmatter,
             scope: parseTaskScope(frontmatter),
+            ...await service.getTaskActivity(task),
           });
           return;
         }

@@ -124,6 +124,8 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     const mcpText = await mcpRes.text();
     expect(mcpText).toContain("claim_next_task");
     expect(mcpText).toContain("write_vault_note");
+    expect(mcpText).toContain("report_progress");
+    expect(mcpText).toContain("resume_task");
 
     // 6. Invalid role on POST /api/auth/tokens is rejected (400)
     const badRoleRes = await worker.fetch(
@@ -213,6 +215,43 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
       env
     );
     expect(claimRes.status).toBe(200);
+    const claimed = await claimRes.json() as { task: { id: string; claimedAt: string } };
+    const progressRes = await worker.fetch(new Request("https://hivemd.example/api/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: {
+          name: "report_progress",
+          arguments: {
+            task_id: claimed.task.id,
+            claimed_at: claimed.task.claimedAt,
+            agent_id: "ci-agent",
+            stage: "testing",
+            summary: "Cloud checkpoint",
+            next_step: "Finish smoke test",
+            git: { branch: "hivemd/task-001", commit_sha: "a".repeat(40) },
+          },
+        },
+      }),
+    }), env);
+    expect(progressRes.status).toBe(200);
+    const progressBody = await progressRes.text();
+    expect(progressBody).toContain("Cloud checkpoint");
+    expect(progressBody).not.toContain('"isError":true');
+    const detailsRes = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001", {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    }), env);
+    expect(await detailsRes.json()).toMatchObject({
+      checkpoints: [{ summary: "Cloud checkpoint", agentId: "ci-agent" }],
+      git: { source: "reported", branch: "hivemd/task-001" },
+    });
 
     const filteredTasksRes = await worker.fetch(
       new Request("https://hivemd.example/api/tasks?status=claimed", {
@@ -240,5 +279,36 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     };
     expect(filteredLogsJson.logs.length).toBeGreaterThan(0);
     expect(filteredLogsJson.logs.every((l) => l.taskId === "TASK-001")).toBe(true);
+
+    const handoff = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001/handoff", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ agentId: "ci-agent", notes: "Continue with the saved checkpoint" }),
+    }), env);
+    expect(handoff.status).toBe(200);
+
+    const resume = await worker.fetch(new Request("https://hivemd.example/api/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name: "resume_task", arguments: { task_id: "TASK-001", agent_id: "next-agent" } },
+      }),
+    }), env);
+    expect(resume.status).toBe(200);
+    expect(await resume.text()).toContain("Finish smoke test");
+    const resumedDetails = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001", {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    }), env);
+    expect(await resumedDetails.json()).toMatchObject({
+      task: { status: "claimed", assignee: "next-agent" },
+      checkpoints: [{ summary: "Cloud checkpoint", agentId: "ci-agent" }],
+    });
   });
 });

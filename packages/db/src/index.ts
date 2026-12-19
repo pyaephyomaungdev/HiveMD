@@ -9,3 +9,4 @@ export * from "./pg/adapter.js";
 export * from "./sqlite/schema.js";
 export * from "./sqlite/bootstrap.js";
 export * from "./sqlite/adapter.js";
+export * from "./task-progress.js";

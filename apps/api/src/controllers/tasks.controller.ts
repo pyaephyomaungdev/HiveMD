@@ -150,7 +150,17 @@ export class TasksController {
       markdown,
       frontmatter,
       scope: parseTaskScope(frontmatter),
+      ...await this.runtime.service.getTaskActivity(task),
     };
+  }
+
+  @Get(":id/git-diff")
+  async getTaskGitDiff(@Param("id") id: string) {
+    const service = this.runtime.service;
+    const task = await service.getRepository().getTask(service.getWorkspace().id, id);
+    if (!task) throw new NotFoundException(`Task not found: ${id.toUpperCase()}`);
+    const { diff } = await service.getTaskActivity(task, true);
+    return diff ?? { patch: null, truncated: false };
   }
 
   @Post()

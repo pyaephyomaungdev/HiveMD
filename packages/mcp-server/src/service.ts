@@ -43,6 +43,9 @@ import {
   type EvidenceRequirement,
   type FetchLike,
   type HivemarkConfig,
+  type ReportProgressInput,
+  type ResumeTaskInput,
+  type TaskCheckpoint,
   type RemoveTaskWorktreeResult,
   type ResolveModelForTaskResult,
   type TaskWorktreeInfo,
@@ -52,8 +55,13 @@ import {
 } from "@hivemark/core";
 import {
   claimNextTaskWithScopeGuard,
+  assertCurrentTaskLease,
   createHivemarkDb,
   describeScopeConflicts,
+  getResumeCheckpoint,
+  listTaskCheckpoints,
+  recordTaskProgress,
+  reportedTaskGit,
   type HivemarkRepository,
   type ScopeConflict,
   type ListTasksFilter,
@@ -61,6 +69,7 @@ import {
   type WorkspaceRecord,
 } from "@hivemark/db";
 import { VaultSyncService, isIgnoredVaultPath } from "./vault-sync.js";
+import { inspectTaskBranch, isGitAncestor, readGitCommit, readTaskGitActivity } from "./task-git.js";
 
 export interface VaultTreeEntry {
   name: string;
@@ -118,6 +127,7 @@ export interface ClaimNextTaskOutput {
   /** Isolated git worktree to work in, when worktrees are enabled. */
   worktree?: TaskWorktreeInfo;
   worktreeError?: string;
+  checkpoint?: TaskCheckpoint;
 }
 
 export interface GraphContextDocument {
@@ -377,6 +387,7 @@ export class HivemarkService {
     taskId?: string;
     /** Override `use_worktrees` from .hivemark config for this claim. */
     worktree?: boolean;
+    worktreeBaseRef?: string;
   }): Promise<ClaimNextTaskOutput> {
     this.ensureInitialized();
 
@@ -416,10 +427,22 @@ export class HivemarkService {
     let worktree: TaskWorktreeInfo | undefined;
     if (useWorktree) {
       try {
+        const existingBranch = await inspectTaskBranch(this.defaultRepoRoot, claimed.id);
         worktree = await ensureTaskWorktree({
           repoRoot: this.defaultRepoRoot,
           taskId: claimed.id,
+          baseRef: input.worktreeBaseRef,
         });
+        if (!existingBranch) {
+          const checkout = await inspectTaskBranch(this.defaultRepoRoot, claimed.id);
+          await this.repo.appendLog({
+            workspaceId: this.workspace.id,
+            taskId: claimed.id,
+            agentId,
+            action: "task.worktree_started",
+            payload: { branch: worktree.branch, baseSha: checkout?.headSha ?? null },
+          });
+        }
       } catch (error) {
         const worktreeError = error instanceof Error ? error.message : String(error);
         await this.repo.releaseLock(this.workspace.id, claimed.id, agentId, claimed.version);
@@ -453,6 +476,7 @@ export class HivemarkService {
     };
 
     const relPath = await this.updateTaskMarkdownFile(finalTask);
+    const [checkpoint] = await listTaskCheckpoints(this.repo, this.workspace.id, claimed.id, 1);
 
     return {
       claimed: true,
@@ -462,7 +486,72 @@ export class HivemarkService {
       scope: guarded.scope,
       ...(scopeConflicts ? { scopeConflicts } : {}),
       ...(worktree ? { worktree } : {}),
+      ...(checkpoint ? { checkpoint } : {}),
     };
+  }
+
+  async getTaskActivity(task: TaskRecord, includeDiff = false) {
+    const [checkpoints, [worktreeStart]] = await Promise.all([
+      listTaskCheckpoints(this.repo, this.workspace.id, task.id),
+      this.repo.listLogs(this.workspace.id, { taskId: task.id, action: "task.worktree_started", limit: 1 }),
+    ]);
+    const baseSha = worktreeStart?.payload.baseSha;
+    const local = await readTaskGitActivity({
+      repoRoot: this.defaultRepoRoot,
+      taskId: task.id,
+      baseSha: typeof baseSha === "string" ? baseSha : undefined,
+      evidenceSha: task.evidence?.git_commit?.commitSha,
+      includeDiff,
+    });
+    return { checkpoints, git: local?.git ?? reportedTaskGit(checkpoints), diff: local?.diff };
+  }
+
+  async reportProgress(input: ReportProgressInput): Promise<TaskCheckpoint> {
+    this.ensureInitialized();
+    const task = await this.repo.getTask(this.workspace.id, input.task_id);
+    if (!task) throw new Error(`Task not found: ${input.task_id}`);
+    assertCurrentTaskLease(task, input.agent_id ?? this.defaultAgentId, new Date(input.claimed_at), Date.now());
+    const { git } = await this.getTaskActivity(task);
+    return recordTaskProgress(this.repo, this.workspace.id, this.defaultAgentId, {
+      ...input,
+      ...(git?.source === "local" ? { git: {
+        branch: git.branch,
+        base_sha: git.baseSha,
+        commit_sha: git.headSha,
+        dirty: git.dirty,
+        changed_files: git.files,
+      } } : {}),
+    });
+  }
+
+  async resumeTask(input: ResumeTaskInput) {
+    this.ensureInitialized();
+    const task = await this.repo.getTask(this.workspace.id, input.task_id);
+    if (!task) throw new Error(`Task not found: ${input.task_id}`);
+    const checkpoint = await getResumeCheckpoint(this.repo, this.workspace.id, task.id, input.checkpoint_id);
+    const checkout = await inspectTaskBranch(this.defaultRepoRoot, task.id);
+    if (checkout?.worktree && !input.previous_agent_stopped) {
+      return { claimed: false, checkpoint, reason: "Stop the previous agent before reusing its worktree, then retry with previous_agent_stopped=true." };
+    }
+    if (checkpoint.git?.dirty && !checkout?.worktree) {
+      return { claimed: false, checkpoint, reason: "This checkpoint includes uncommitted changes. Resume on the machine with the original worktree or save those changes in a commit first." };
+    }
+    const savedSha = checkpoint.git?.commit_sha;
+    const baseRef = savedSha ? await readGitCommit(this.defaultRepoRoot, savedSha) : undefined;
+    if (savedSha && !baseRef) {
+      return { claimed: false, checkpoint, reason: `Fetch the task branch containing checkpoint commit ${savedSha} and retry.` };
+    }
+    if (baseRef && checkout && !await isGitAncestor(this.defaultRepoRoot, baseRef, checkout.headSha)) {
+      return { claimed: false, checkpoint, reason: "The task branch no longer contains the selected checkpoint. Inspect its Git history before resuming." };
+    }
+    const result = await this.claimNextTask({
+      taskId: task.id,
+      agentId: input.agent_id,
+      currentModel: input.current_model ?? "auto",
+      worktree: checkout || baseRef ? true : undefined,
+      worktreeBaseRef: baseRef,
+    });
+    return { ...result, checkpoint };
   }
 
   async getGraphContext(input: {
@@ -877,6 +966,7 @@ export class HivemarkService {
     relPath: string | null;
     markdown: string | null;
     scope: string[];
+    checkpoints: TaskCheckpoint[];
   }> {
     this.ensureInitialized();
     await this.reapAndSyncExpiredLocks();
@@ -889,11 +979,12 @@ export class HivemarkService {
       task.id.toLowerCase()
     );
     const scope = parseTaskScope(node?.frontmatter);
+    const checkpoints = await listTaskCheckpoints(this.repo, this.workspace.id, task.id);
     try {
       const note = await this.readVaultNoteByPathOrSlug(task.id.toLowerCase());
-      return { task, relPath: note.relPath, markdown: note.content, scope };
+      return { task, relPath: note.relPath, markdown: note.content, scope, checkpoints };
     } catch {
-      return { task, relPath: null, markdown: null, scope };
+      return { task, relPath: null, markdown: null, scope, checkpoints };
     }
   }
 

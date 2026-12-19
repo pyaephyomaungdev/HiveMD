@@ -54,6 +54,18 @@ export const CHANGELOG: ChangelogRelease[] = [
         text: "This changelog page at `/changelog`",
       },
       {
+        kind: "added",
+        text: "Agents can save checkpoints with the local and Cloudflare `report_progress` MCP tool and use `resume_task` to claim the same task from a selected checkpoint",
+      },
+      {
+        kind: "added",
+        text: "The Task Inspector shows checkpoint history, Resume from checkpoint, and local Git commits and committed diffs. Cloud workspaces show Git metadata reported by the agent",
+      },
+      {
+        kind: "changed",
+        text: "The MCP `get_task` tool includes recent checkpoints, and the local and Cloudflare `next-task` prompt guides agents through saving progress and resuming work",
+      },
+      {
         kind: "changed",
         text: "Landing, docs, legal and dashboard type, spacing and labels follow one scale",
       },

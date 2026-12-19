@@ -21,6 +21,7 @@ import type {
   HealthInfo,
   ModelItem,
   TaskDetails,
+  TaskGitDiff,
   TaskItem,
   UpdateInfo,
   VaultAssetResult,
@@ -73,6 +74,7 @@ export interface HivemarkStore {
     dataBase64: string
   ) => Promise<VaultAssetResult>;
   fetchTaskDetails: (taskId: string) => Promise<TaskDetails>;
+  fetchTaskGitDiff: (taskId: string) => Promise<TaskGitDiff>;
   createTask: (payload: CreateTaskPayload) => Promise<TaskItem>;
   claimTask: (
     agentId: string,
@@ -416,26 +418,31 @@ export function useHivemark(): HivemarkStore {
     async (taskId: string): Promise<TaskDetails> => {
       if (mode === "live") {
         const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`);
-        if (!res.ok) return { dependencies: [], markdown: null, scope: [] };
-        const json = (await res.json()) as {
-          dependencies: string[];
-          markdown: string | null;
-          scope?: string[];
-        };
+        if (!res.ok) throw new Error("Could not load task details.");
+        const json = (await res.json()) as Partial<TaskDetails>;
         return {
-          dependencies: json.dependencies,
-          markdown: json.markdown,
+          dependencies: json.dependencies ?? [],
+          markdown: json.markdown ?? null,
           scope: json.scope ?? [],
+          checkpoints: json.checkpoints ?? [],
+          git: json.git,
         };
       }
       return {
         dependencies: SAMPLE_DEPENDENCIES[taskId.toUpperCase()] ?? [],
         markdown: SAMPLE_MARKDOWN_BY_SLUG[taskId.toLowerCase()] ?? null,
         scope: SAMPLE_SCOPES[taskId.toUpperCase()] ?? [],
+        checkpoints: [],
       };
     },
     [mode]
   );
+
+  const fetchTaskGitDiff = useCallback(async (taskId: string): Promise<TaskGitDiff> => {
+    const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/git-diff`);
+    if (!res.ok) throw new Error("Could not load the Git diff.");
+    return res.json() as Promise<TaskGitDiff>;
+  }, []);
 
   const createTask = useCallback(
     async (payload: CreateTaskPayload): Promise<TaskItem> => {
@@ -1145,6 +1152,7 @@ export function useHivemark(): HivemarkStore {
     renameVaultFile,
     uploadVaultAsset,
     fetchTaskDetails,
+    fetchTaskGitDiff,
     createTask,
     claimTask,
     handoffTask,

@@ -3,8 +3,10 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { HivemarkService } from "../src/index.js";
+import { HivemarkService, createHivemarkMcpServer } from "../src/index.js";
 
 const tempDirs: string[] = [];
 
@@ -48,6 +50,72 @@ async function setup(initialCommit = true) {
 }
 
 describe("path-scope locks + task worktrees", () => {
+  it("resumes the original checkout after a lease expires and preserves its checkpoint and committed diff", async () => {
+    const { service } = await setup();
+    const client = new Client({ name: "checkpoint-test", version: "1.0.0" });
+    const server = createHivemarkMcpServer(service);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const result = await client.callTool({ name, arguments: args });
+      const [content] = result.content as Array<{ text: string }>;
+      return { error: result.isError, data: JSON.parse(content!.text) };
+    };
+    try {
+      const { task } = await service.createTask({ title: "Document feature", objective: "Edit README.md", scope: ["README.md"] });
+      const first = await call("claim_next_task", { task_id: task.id, agent_id: "agent-a", worktree: true });
+      expect(first.data).toMatchObject({ claimed: true, task: { id: task.id } });
+      const checkout: string = first.data.worktree.path;
+      await writeFile(path.join(checkout, "README.md"), "Documented feature\n");
+      git(checkout, "add", "README.md");
+      git(checkout, "commit", "-q", "-m", "docs: document feature");
+      const head = git(checkout, "rev-parse", "HEAD");
+      await writeFile(path.join(checkout, "README.md"), "Documented feature\nUncommitted detail\n");
+
+      const report = {
+        task_id: task.id,
+        claimed_at: first.data.task.claimedAt,
+        agent_id: "agent-a",
+        stage: "testing",
+        summary: "Saved documentation draft",
+        next_step: "Review the uncommitted detail",
+        tests: [{ command: "pnpm test", exit_code: 1, summary: "One test to rerun" }],
+      };
+      const wrongOwner = await call("report_progress", { ...report, agent_id: "agent-b" });
+      expect(wrongOwner.error).toBe(true);
+      const saved = await call("report_progress", report);
+      expect(saved.error).toBeFalsy();
+      expect(saved.data.checkpoint).toMatchObject({ next_step: report.next_step, git: { commit_sha: head, dirty: true } });
+
+      const repo = service.getRepository();
+      await repo.reapExpiredLocks(service.getWorkspace().id, new Date(Date.now() + 31 * 60_000));
+      expect((await call("report_progress", report)).error).toBe(true);
+      const resumeArgs = { task_id: task.id, checkpoint_id: saved.data.checkpoint.id, agent_id: "agent-b" };
+      const unconfirmed = await call("resume_task", resumeArgs);
+      expect(unconfirmed.data).toMatchObject({ claimed: false });
+      const resumed = await call("resume_task", { ...resumeArgs, previous_agent_stopped: true });
+      expect(resumed.data).toMatchObject({
+        claimed: true,
+        task: { assignee: "agent-b" },
+        worktree: { path: checkout, created: false },
+        checkpoint: { id: saved.data.checkpoint.id },
+      });
+      expect(await readFile(path.join(checkout, "README.md"), "utf8")).toContain("Uncommitted detail");
+
+      const current = await service.getTask(task.id);
+      const activity = await service.getTaskActivity(current.task, true);
+      expect(activity.checkpoints).toHaveLength(1);
+      expect(activity.git).toMatchObject({ dirty: true, files: ["README.md"], commits: [{ sha: head }] });
+      expect(activity.diff?.patch).toContain("+Documented feature");
+      expect(activity.diff?.patch).not.toContain("Uncommitted detail");
+    } finally {
+      await client.close();
+      await server.close();
+      await service.close();
+    }
+  });
+
   it("lets parallel agents work on disjoint scopes in separate worktrees", async () => {
     const { repo, vault, service } = await setup();
     try {
