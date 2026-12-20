@@ -188,6 +188,16 @@ export class TasksController {
     return result;
   }
 
+  @Post(":id/checkpoints/:checkpointId/remote")
+  @HttpCode(HttpStatus.OK)
+  @RequireRole("agent")
+  async saveRemoteCommitCheck(@Param("id") id: string, @Param("checkpointId") checkpointId: string, @Req() req: Request & { principal?: AuthPrincipal }) {
+    if (!z.string().uuid().safeParse(checkpointId).success) throw new NotFoundException();
+    const result = await this.runtime.service.verifyRemoteCommit(id, checkpointId, true, req.principal?.subject ?? "dashboard");
+    if (!result) throw new NotFoundException();
+    return result;
+  }
+
   @Get(":id/git-diff")
   async getTaskGitDiff(@Param("id") id: string) {
     const service = this.runtime.service;

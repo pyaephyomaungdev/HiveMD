@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { HivemarkService, createHivemarkMcpServer } from "../src/index.js";
 
 const tempDirs: string[] = [];
@@ -51,7 +51,8 @@ async function setup(initialCommit = true) {
 
 describe("path-scope locks + task worktrees", () => {
   it("resumes the original checkout after a lease expires and preserves its checkpoint and committed diff", async () => {
-    const { service } = await setup();
+    const { service, repo: repoPath } = await setup();
+    git(repoPath, "remote", "add", "origin", "https://github.com/example/project.git");
     const client = new Client({ name: "checkpoint-test", version: "1.0.0" });
     const server = createHivemarkMcpServer(service);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -80,7 +81,7 @@ describe("path-scope locks + task worktrees", () => {
         summary: "Saved documentation draft",
         next_step: "Review the uncommitted detail",
         context: { decisions: ["Keep the current vault format"], references: ["README.md"], blocker: "Test needs a rerun" },
-        tests: [{ command: "pnpm test", exit_code: 1, summary: "One test to rerun" }],
+        tests: [{ command: "pnpm test", exit_code: 1, summary: "One test to rerun", ran_at: "2026-12-19T12:00:00.000Z" }],
       };
       const wrongOwner = await call("report_progress", { ...report, agent_id: "agent-b" });
       expect(wrongOwner.error).toBe(true);
@@ -99,6 +100,14 @@ describe("path-scope locks + task worktrees", () => {
       expect(portableReport.data.checkpoint.git).toMatchObject({
         commit_sha: head, dirty: false, published_branch: publishedBranch,
       });
+      const remoteFetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ commit: { sha: head } }));
+      try {
+        const verified = await call("verify_remote_commit", { task_id: task.id, checkpoint_id: portableReport.data.checkpoint.id });
+        expect(verified.data).toMatchObject({ status: "verified", commitSha: head, checkedAt: expect.any(String), checkedBy: "tester" });
+        const reread = await call("get_task", { task_id: task.id });
+        expect(reread.data.checkpoints.find((item: { id: string }) => item.id === portableReport.data.checkpoint.id)).toMatchObject({ remoteVerification: verified.data });
+      } finally { remoteFetch.mockRestore(); }
+
       // A second checkout can fetch exactly the commit recorded in the handoff.
       const remote = await mkdtemp(path.join(os.tmpdir(), "hm-handoff-remote-"));
       const second = await mkdtemp(path.join(os.tmpdir(), "hm-handoff-next-"));
@@ -114,7 +123,7 @@ describe("path-scope locks + task worktrees", () => {
       await writeFile(path.join(checkout, "README.md"), "Documented feature\nUncommitted detail\n");
       const saved = await call("report_progress", report);
       expect(saved.error).toBeFalsy();
-      expect(saved.data.checkpoint).toMatchObject({ next_step: report.next_step, git: { commit_sha: head, dirty: true } });
+      expect(saved.data.checkpoint).toMatchObject({ next_step: report.next_step, tests: [{ ran_at: "2026-12-19T12:00:00.000Z" }], git: { commit_sha: head, dirty: true, observed_at: expect.any(String) } });
 
       const pr = { ...report, url: "https://github.com/example/repo/pull/17", move_to_review: false };
       expect((await call("link_task_pull_request", { ...pr, agent_id: "agent-b" })).error).toBe(true);

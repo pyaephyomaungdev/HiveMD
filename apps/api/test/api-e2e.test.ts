@@ -9,6 +9,7 @@ import { io as createSocketClient, type Socket } from "socket.io-client";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 import { ApiConfigSchema, createHivemarkApiApp } from "../src/index.js";
+import { HivemarkRuntime } from "../src/hivemark/hivemark.provider.js";
 
 const execFileAsync = promisify(execFile);
 const tempDirs: string[] = [];
@@ -142,6 +143,12 @@ describe("NestJS API + WebSockets + Auth E2E", () => {
         .expect(200);
       expect(claimRes.body.claimed).toBe(true);
       expect(claimRes.body.task.id).toBe("TASK-042");
+
+      const checkpoint = await app.get(HivemarkRuntime).service.reportProgress({ task_id: "TASK-042", agent_id: "antigravity", claimed_at: claimRes.body.task.claimedAt, stage: "testing", summary: "Prepared handoff", next_step: "Run checks" });
+      const remoteCheck = await request(httpServer).post(`/api/tasks/TASK-042/checkpoints/${checkpoint.id}/remote`).expect(200);
+      expect(remoteCheck.body).toMatchObject({ status: "checkpoint_incomplete", checkedAt: expect.any(String), checkedBy: expect.any(String) });
+      const savedHandoff = await request(httpServer).get("/api/tasks/TASK-042").expect(200);
+      expect(savedHandoff.body.checkpoints).toEqual(expect.arrayContaining([expect.objectContaining({ id: checkpoint.id, remoteVerification: remoteCheck.body })]));
 
       // Attempt complete with placeholder test summary -> 422 EvidenceGateError
       const badComplete = await request(httpServer)

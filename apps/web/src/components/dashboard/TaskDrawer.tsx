@@ -290,6 +290,7 @@ export function TaskDrawer({
             task={task}
             resumeRequest={resumeRequest}
             checkpoints={details.checkpoints}
+            scope={scope}
             git={details.git}
             fetchDiff={fetchTaskGitDiff}
             pullRequests={details.pullRequests}

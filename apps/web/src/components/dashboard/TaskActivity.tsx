@@ -1,5 +1,5 @@
-import { dashboardPath } from "@/lib/dashboard-route";
 import { useState } from "react";
+import { CheckpointReference } from "./CheckpointReference";
 import { TaskPullRequests } from "./TaskPullRequests";
 import { TaskResumeReadiness } from "./TaskResumeReadiness";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ interface TaskActivityProps {
   task: TaskItem;
   resumeRequest?: number;
   checkpoints: TaskCheckpoint[];
+  scope?: string[];
   git?: TaskGitActivity;
   fetchDiff: (taskId: string) => Promise<TaskGitDiff>;
   pullRequests?: TaskPullRequest[];
@@ -17,7 +18,7 @@ interface TaskActivityProps {
   fetchPullRequest: (taskId: string, linkId: string) => Promise<TaskPullRequestDetails>;
 }
 
-export function TaskActivity({ task, resumeRequest, checkpoints, git, fetchDiff, pullRequests = [], events = [], fetchPullRequest }: TaskActivityProps) {
+export function TaskActivity({ task, resumeRequest, checkpoints, scope = [], git, fetchDiff, pullRequests = [], events = [], fetchPullRequest }: TaskActivityProps) {
   const latest = checkpoints[0];
   const [diff, setDiff] = useState<TaskGitDiff | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
@@ -54,7 +55,7 @@ export function TaskActivity({ task, resumeRequest, checkpoints, git, fetchDiff,
                 </ol>
               </details>
             )}
-            <TaskResumeReadiness task={task} checkpoints={checkpoints} openRequest={resumeRequest} />
+            <TaskResumeReadiness task={task} checkpoints={checkpoints} scope={scope} pullRequests={pullRequests} openRequest={resumeRequest} />
           </>
         ) : <p className="text-[12px] text-hm-ink-muted">No checkpoints yet. Agents can save one with <code>report_progress</code>.</p>}
         {events.length > 0 && (
@@ -148,6 +149,7 @@ const EVENT_LABELS: Record<string, string> = {
   "task.claimed": "Task claimed",
   "task.worktree_started": "Worktree opened",
   "task.progress": "Checkpoint saved",
+  "task.remote_commit_verified": "Remote commit checked",
   "task.pull_request_linked": "Pull request linked",
   "task.pull_request_status_changed": "Pull request update",
   "task.github_webhook": "GitHub event",
@@ -200,17 +202,4 @@ function CheckpointEntry({ checkpoint }: { checkpoint: TaskCheckpoint }) {
       )}
     </div>
   );
-}
-
-function CheckpointReference({ reference }: { reference: string }) {
-  const trimmed = reference.trim();
-  if (/^https?:\/\//i.test(trimmed)) {
-    return <a href={trimmed} target="_blank" rel="noreferrer" className="break-all text-hm-accent underline">{reference}</a>;
-  }
-  const wikilink = /^\[\[([^\]]+)\]\]$/.exec(trimmed);
-  const target = (wikilink?.[1] ?? trimmed).split("|")[0];
-  if (!target || (!wikilink && !/\.md(?:#|$)/i.test(target))) return <code>{reference}</code>;
-  const [note, ...headingParts] = target.split("#");
-  if (!note) return <code>{reference}</code>;
-  return <a href={dashboardPath({ tab: "vault", note, heading: headingParts.join("#") || undefined })} className="break-words text-hm-accent underline">{reference}</a>;
 }

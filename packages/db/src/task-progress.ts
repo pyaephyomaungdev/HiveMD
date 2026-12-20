@@ -1,13 +1,36 @@
 import {
   ReportProgressToolSchema,
+  RemoteCommitVerificationSchema,
   TaskProgressSchema,
   type ReportProgressInput,
   type TaskCheckpoint,
   type TaskGitActivity,
+  type RemoteCommitVerification,
 } from "@hivemark/core";
 import type { AgentLogRecord, HivemarkRepository, TaskRecord } from "./repository.js";
 
 const PROGRESS_ACTION = "task.progress";
+const REMOTE_CHECK_ACTION = "task.remote_commit_verified";
+export async function recordRemoteCommitVerification(repo: HivemarkRepository, workspaceId: string, taskId: string, checkpointId: string, result: RemoteCommitVerification, actor: string) {
+  const payload = { checkpointId, result: RemoteCommitVerificationSchema.parse(result) };
+  const log = await repo.appendLog({ workspaceId, taskId: taskId.toUpperCase(), agentId: actor, action: REMOTE_CHECK_ACTION, payload });
+  return { ...payload.result, checkedAt: log.createdAt.toISOString(), checkedBy: log.agentId };
+}
+
+async function attachRemoteChecks(repo: HivemarkRepository, workspaceId: string, taskId: string, checkpoints: TaskCheckpoint[]): Promise<TaskCheckpoint[]> {
+  if (!checkpoints.length) return checkpoints;
+  const checks = await repo.listLogs(workspaceId, { taskId, action: REMOTE_CHECK_ACTION, limit: 200 });
+  const latest = new Map<string, TaskCheckpoint["remoteVerification"]>();
+  for (const log of checks) {
+    const checkpointId = log.payload.checkpointId;
+    const parsed = RemoteCommitVerificationSchema.safeParse(log.payload.result);
+    if (typeof checkpointId === "string" && parsed.success && !latest.has(checkpointId)) latest.set(checkpointId, { ...parsed.data, checkedAt: log.createdAt.toISOString(), checkedBy: log.agentId });
+  }
+  return checkpoints.map((checkpoint) => {
+    const remoteVerification = latest.get(checkpoint.id);
+    return remoteVerification ? { ...checkpoint, remoteVerification } : checkpoint;
+  });
+}
 
 function checkpointFromLog(log: AgentLogRecord): TaskCheckpoint {
   return {
@@ -43,7 +66,7 @@ export async function listTaskCheckpoints(
   limit = 20
 ): Promise<TaskCheckpoint[]> {
   const logs = await repo.listLogs(workspaceId, { taskId, action: PROGRESS_ACTION, limit });
-  return logs.map(checkpointFromLog);
+  return attachRemoteChecks(repo, workspaceId, taskId, logs.map(checkpointFromLog));
 }
 
 export async function findTaskCheckpoint(
@@ -58,7 +81,7 @@ export async function findTaskCheckpoint(
     id: checkpointId,
     limit: 1,
   });
-  return log ? checkpointFromLog(log) : null;
+  return log ? (await attachRemoteChecks(repo, workspaceId, taskId, [checkpointFromLog(log)]))[0] ?? null : null;
 }
 
 export async function getResumeCheckpoint(
