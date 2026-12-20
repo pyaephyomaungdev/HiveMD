@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { getTaskRecoveryState } from "@/data/task-recovery";
-import type { TaskCheckpoint, TaskItem } from "@/data/types";
+import type { RemoteCommitVerification, TaskCheckpoint, TaskItem } from "@/data/types";
 
 function describeReadiness(git: TaskCheckpoint["git"]) {
   if (git?.dirty) {
@@ -36,6 +36,16 @@ function describeReadiness(git: TaskCheckpoint["git"]) {
   } as const;
 }
 
+const REMOTE_RESULTS: Record<RemoteCommitVerification["status"], { label: string; note: string }> = {
+  verified: { label: "Commit verified", note: "The GitHub branch contains this checkpoint commit. The next agent still needs repository and workspace access." },
+  branch_missing: { label: "Shared branch missing", note: "HiveMD can read the repository, but this branch no longer exists on GitHub." },
+  access_required: { label: "Repository access needed", note: "HiveMD could not read this GitHub repository. Check the workspace repository setting and its read access." },
+  commit_not_on_branch: { label: "Commit missing from branch", note: "The branch exists, but it does not contain the checkpoint commit." },
+  repository_unconfigured: { label: "GitHub repository needed", note: "Set the workspace GitHub repository to verify this checkpoint." },
+  checkpoint_incomplete: { label: "Checkpoint details missing", note: "Save a checkpoint with a valid commit SHA and shared branch name." },
+  unavailable: { label: "Remote check unavailable", note: "GitHub could not complete the check. Try again." },
+};
+
 export function TaskResumeReadiness({ task, checkpoints, openRequest }: {
   task: TaskItem; checkpoints: TaskCheckpoint[]; openRequest?: number;
 }) {
@@ -49,10 +59,35 @@ export function TaskResumeReadiness({ task, checkpoints, openRequest }: {
   }, [openRequest]);
   const [checkpointId, setCheckpointId] = useState("");
   const [stopped, setStopped] = useState(false);
+  const [remoteCheck, setRemoteCheck] = useState<{ id: string; result?: RemoteCommitVerification }>();
+  const checkController = useRef<AbortController | null>(null);
+  useEffect(() => () => checkController.current?.abort(), []);
   const selected = checkpoints.find((item) => item.id === checkpointId) ?? checkpoints[0];
   if (!selected) return null;
   const { git } = selected;
   const readiness = describeReadiness(git);
+  const checkoutNeedsConfirmation = git?.dirty !== false;
+  const currentCheck = remoteCheck?.id === selected.id ? remoteCheck : undefined;
+  const result = currentCheck?.result;
+  const status = result && REMOTE_RESULTS[result.status];
+  const checking = Boolean(currentCheck && !result);
+  const verify = async () => {
+    checkController.current?.abort();
+    const controller = new AbortController();
+    checkController.current = controller;
+    setRemoteCheck({ id: selected.id });
+    let result: RemoteCommitVerification = { status: "unavailable" };
+    try {
+      const response = await fetch(
+        `/api/tasks/${encodeURIComponent(task.id)}/checkpoints/${encodeURIComponent(selected.id)}/remote`,
+        { cache: "no-store", signal: controller.signal }
+      );
+      if (response.ok) result = await response.json() as RemoteCommitVerification;
+    } catch {
+      // A failed request is distinct from a verified missing branch or commit.
+    }
+    if (!controller.signal.aborted) setRemoteCheck({ id: selected.id, result });
+  };
   const { active, claimable } = getTaskRecoveryState(task);
   const claimNote = claimable ? null
     : active ? "Wait for the current lease to be released or expire."
@@ -66,7 +101,9 @@ export function TaskResumeReadiness({ task, checkpoints, openRequest }: {
   const instruction = [
     "Connect to the same HiveMD workspace and use the same project repository.",
     claimNote,
-    readiness.note,
+    status && result ? `Remote verification: ${status.label}. ${status.note}` : readiness.note,
+    result?.repository ? `GitHub repository: ${result.repository}` : null,
+    status && checkoutNeedsConfirmation ? readiness.note : null,
     git?.branch ? `Checkpoint branch: ${git.branch}` : null,
     git?.published_branch ? `Shared branch reported by the agent: ${git.published_branch}` : null,
     git?.commit_sha ? `Checkpoint commit: ${git.commit_sha}` : null,
@@ -83,13 +120,26 @@ export function TaskResumeReadiness({ task, checkpoints, openRequest }: {
     <section aria-label="Resume readiness" className="space-y-2 border-t border-hm-border pt-3 text-[12px] text-hm-ink-muted">
       <div className="flex flex-wrap items-center gap-2">
         <h4 ref={heading} tabIndex={-1} className="font-semibold text-hm-ink">Resume readiness</h4>
-        <Badge tone={readiness.tone}>{readiness.label}</Badge>
+        <Badge tone={checkoutNeedsConfirmation ? readiness.tone : result ? (result.status === "verified" ? "accent" : "amber") : readiness.tone}>
+          {checkoutNeedsConfirmation ? readiness.label : status?.label ?? readiness.label}
+        </Badge>
       </div>
-      <p>{readiness.note}</p>
+      <p role={status && !checkoutNeedsConfirmation ? "status" : undefined}>{checkoutNeedsConfirmation ? readiness.note : status?.note ?? readiness.note}</p>
+      {checkoutNeedsConfirmation && status && <p role="status">{status.label}. {status.note}</p>}
+      {(result?.repository || result?.branch) && (
+        <p>{[result.repository, result.branch].filter(Boolean).join(" · ")}</p>
+      )}
       {claimNote && <p>{claimNote}</p>}
-      <Button variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
-        Resume from checkpoint
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+          Resume from checkpoint
+        </Button>
+        {git?.commit_sha && git.published_branch && (
+          <Button variant="outline" size="sm" disabled={checking} onClick={() => void verify()}>
+            {checking ? "Checking remote commit…" : "Verify remote commit"}
+          </Button>
+        )}
+      </div>
       {open && (
         <div className="space-y-2">
           {checkpoints.length > 1 && (

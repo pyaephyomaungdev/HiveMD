@@ -17,3 +17,4 @@ export * from "./evidence/evidence-gate.js";
 export * from "./system/update-checker.js";
 export * from "./tasks/progress.js";
 export * from "./tasks/pull-request.js";
+export * from "./tasks/remote-commit.js";

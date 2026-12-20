@@ -1201,6 +1201,15 @@ async function handleApiRequest(
           : await service.getPullRequestDetails(taskId, linkId);
         return withCors(jsonResponse(details ?? { error: "NotFound" }, details ? 200 : 404));
       }
+      const remoteCheckpoint = pathname.match(/^\/api\/tasks\/([^/]+)\/checkpoints\/([^/]+)\/remote$/);
+      if (request.method === "GET" && remoteCheckpoint) {
+        const checkpointId = z.string().uuid().safeParse(remoteCheckpoint[2]);
+        const result = checkpointId.success
+          ? await service.verifyRemoteCommit(decodeURIComponent(remoteCheckpoint[1]!), checkpointId.data)
+          : null;
+        return withCors(jsonResponse(result ?? { error: "NotFound" }, result ? 200 : 404));
+      }
+
       if (pathname.startsWith("/api/tasks/") && request.method === "GET") {
         const id = decodeURIComponent(pathname.slice("/api/tasks/".length)).toUpperCase();
         const task = await service.repo.getTask(workspace.id, id);

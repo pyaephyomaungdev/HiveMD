@@ -46,20 +46,30 @@ export async function listTaskCheckpoints(
   return logs.map(checkpointFromLog);
 }
 
-export async function getResumeCheckpoint(
+export async function findTaskCheckpoint(
   repo: HivemarkRepository,
   workspaceId: string,
   taskId: string,
   checkpointId?: string
-): Promise<TaskCheckpoint> {
+): Promise<TaskCheckpoint | null> {
   const [log] = await repo.listLogs(workspaceId, {
     taskId,
     action: PROGRESS_ACTION,
     id: checkpointId,
     limit: 1,
   });
-  if (!log) throw new Error(`No matching checkpoint for task ${taskId.toUpperCase()}.`);
-  return checkpointFromLog(log);
+  return log ? checkpointFromLog(log) : null;
+}
+
+export async function getResumeCheckpoint(
+  repo: HivemarkRepository,
+  workspaceId: string,
+  taskId: string,
+  checkpointId?: string
+): Promise<TaskCheckpoint> {
+  const checkpoint = await findTaskCheckpoint(repo, workspaceId, taskId, checkpointId);
+  if (!checkpoint) throw new Error(`No matching checkpoint for task ${taskId.toUpperCase()}.`);
+  return checkpoint;
 }
 
 export function reportedTaskGit(checkpoints: TaskCheckpoint[]): TaskGitActivity | undefined {

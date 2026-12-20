@@ -180,6 +180,15 @@ export interface CreateTaskPayload {
   scope?: string[];
 }
 
+export interface RemoteCommitVerification {
+  status: "verified" | "branch_missing" | "access_required" | "commit_not_on_branch"
+    | "repository_unconfigured" | "checkpoint_incomplete" | "unavailable";
+  repository?: string;
+  branch?: string;
+  commitSha?: string;
+  headSha?: string;
+}
+
 export interface TaskCheckpoint {
   id: string;
   agentId: string;

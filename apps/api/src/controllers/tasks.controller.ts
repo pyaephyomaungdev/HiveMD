@@ -180,6 +180,14 @@ export class TasksController {
     return details;
   }
 
+  @Get(":id/checkpoints/:checkpointId/remote")
+  async verifyRemoteCommit(@Param("id") id: string, @Param("checkpointId") checkpointId: string) {
+    if (!z.string().uuid().safeParse(checkpointId).success) throw new NotFoundException();
+    const result = await this.runtime.service.verifyRemoteCommit(id, checkpointId);
+    if (!result) throw new NotFoundException();
+    return result;
+  }
+
   @Get(":id/git-diff")
   async getTaskGitDiff(@Param("id") id: string) {
     const service = this.runtime.service;

@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { taskWorktreeBranch, taskWorktreePath, type TaskGitActivity, type TaskGitDiff } from "@hivemark/core";
+import { githubRepositoryName, taskWorktreeBranch, taskWorktreePath, type TaskGitActivity, type TaskGitDiff } from "@hivemark/core";
 
 const run = promisify(execFile);
 const SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
@@ -17,6 +17,20 @@ async function optionalGit(cwd: string, argv: string[], raw = false): Promise<st
   try {
     const output = await git(cwd, argv);
     return raw ? output : output.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function readOriginGitHubRepository(repoRoot: string): Promise<string | undefined> {
+  const remote = await optionalGit(repoRoot, ["config", "--get", "remote.origin.url"]);
+  if (!remote) return undefined;
+  const ssh = /^(?:git@github\.com:|ssh:\/\/git@github\.com\/)([^?#]+)$/i.exec(remote);
+  if (ssh?.[1]) return githubRepositoryName(ssh[1].replace(/\/$/, "").replace(/\.git$/i, ""));
+  try {
+    const url = new URL(remote);
+    if (url.protocol !== "https:" || url.host !== "github.com") return undefined;
+    return githubRepositoryName(url.pathname.slice(1).replace(/\/$/, "").replace(/\.git$/i, ""));
   } catch {
     return undefined;
   }

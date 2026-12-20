@@ -48,6 +48,7 @@ import {
   type LinkTaskPullRequestInput,
   type TaskCheckpoint,
   fetchTaskPullRequest,
+  verifyGitHubCheckpoint,
   type RemoveTaskWorktreeResult,
   type ResolveModelForTaskResult,
   type TaskWorktreeInfo,
@@ -61,6 +62,7 @@ import {
   createHivemarkDb,
   describeScopeConflicts,
   getResumeCheckpoint,
+  findTaskCheckpoint,
   listTaskCheckpoints,
   withTaskRecovery,
   findTaskPullRequest,
@@ -78,7 +80,7 @@ import {
   type WorkspaceRecord,
 } from "@hivemark/db";
 import { VaultSyncService, isIgnoredVaultPath } from "./vault-sync.js";
-import { inspectTaskBranch, isGitAncestor, readGitCommit, readTaskGitActivity } from "./task-git.js";
+import { readOriginGitHubRepository, inspectTaskBranch, isGitAncestor, readGitCommit, readTaskGitActivity } from "./task-git.js";
 
 export interface VaultTreeEntry {
   name: string;
@@ -575,6 +577,18 @@ export class HivemarkService {
         changed_files: git.files,
       },
     });
+  }
+
+  async verifyRemoteCommit(taskId: string, checkpointId: string) {
+    this.ensureInitialized();
+    const task = await this.repo.getTask(this.workspace.id, taskId);
+    if (!task) return null;
+    const checkpoint = await findTaskCheckpoint(this.repo, this.workspace.id, task.id, checkpointId);
+    if (!checkpoint) return null;
+    const access = this.githubAccess;
+    const configured = access.repository?.trim();
+    const repository = configured || await readOriginGitHubRepository(this.defaultRepoRoot);
+    return verifyGitHubCheckpoint(checkpoint.git, { repository, token: configured ? access.token : undefined });
   }
 
   async resumeTask(input: ResumeTaskInput) {
