@@ -459,3 +459,168 @@ describe("GitHub webhooks", () => {
     expect((await worker.fetch(new Request("https://hivemd.example/api/notifications"), env)).status).toBe(401);
   });
 });
+
+describe("background push delivery", () => {
+  it("queues an event without an open dashboard, retries a failed push and does not resend a successful one", async () => {
+    const db = createSqliteBackedD1Mock();
+    const adminToken = "hmd_admin_worker_secret_token_32chars_minimum";
+    const keyPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const publicKey = Buffer.from(await crypto.subtle.exportKey("raw", keyPair.publicKey)).toString("base64url");
+    const privateKey = (await crypto.subtle.exportKey("jwk", keyPair.privateKey)).d!;
+    const clientKeys = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    const p256dh = Buffer.from(await crypto.subtle.exportKey("raw", clientKeys.publicKey)).toString("base64url");
+    const auth = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
+    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: adminToken, HIVEMD_VAPID_PUBLIC_KEY: publicKey, HIVEMD_VAPID_PRIVATE_KEY: privateKey, HIVEMD_VAPID_SUBJECT: "mailto:admin@example.com" };
+    const initial = Date.now();
+    const now = vi.spyOn(Date, "now").mockReturnValue(initial);
+    const send = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValue(new Response(null, { status: 201 }));
+    try {
+      const sub = await worker.fetch(new Request("https://hivemd.example/api/push/subscription", { method: "POST", headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/example", keys: { p256dh, auth }, preferences: { lease: false, ci: true, review: false } }) }), env);
+      expect(sub.status).toBe(200);
+      const checkSubscription = () => worker.fetch(new Request("https://hivemd.example/api/push/check", { method: "POST", headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/example" }) }), env);
+      expect(await (await checkSubscription()).json()).toEqual({ registered: true });
+      const workspace = await db.prepare("SELECT id FROM workspaces LIMIT 1").first<{ id: string }>();
+      await db.prepare("INSERT INTO agent_logs (id, workspace_id, task_id, agent_id, action, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind("event-1", workspace!.id, "TASK-001", "github", "task.github_webhook", JSON.stringify({ event: "check_run", action: "completed", details: { conclusion: "failure" } }), initial + 1).run();
+      now.mockReturnValue(initial + 2);
+      await worker.scheduled({}, env);
+      expect(send).toHaveBeenCalledTimes(1);
+      const failed = await db.prepare("SELECT attempts, delivered_at FROM push_jobs").first<{ attempts: number; delivered_at: number | null }>();
+      expect(failed).toMatchObject({ attempts: 1, delivered_at: null });
+      const retryStatus = await worker.fetch(new Request("https://hivemd.example/api/push/status", { headers: { Authorization: `Bearer ${adminToken}` } }), env);
+      expect(await retryStatus.json()).toMatchObject({ pending: 1, retrying: 1 });
+      const forbiddenStatus = await worker.fetch(new Request("https://hivemd.example/api/push/status"), env);
+      expect(forbiddenStatus.status).toBe(401);
+      await worker.scheduled({}, env);
+      expect(send).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(initial + 60003);
+      await worker.scheduled({}, env);
+      expect(send).toHaveBeenCalledTimes(2);
+      const success = await db.prepare("SELECT attempts, delivered_at FROM push_jobs").first<{ attempts: number; delivered_at: number | null }>();
+      expect(success?.attempts).toBe(1);
+      expect(success?.delivered_at).not.toBeNull();
+      await worker.scheduled({}, env);
+      expect(send).toHaveBeenCalledTimes(2);
+
+      const { saveSubscription } = await import("../src/push-delivery.js");
+      await saveSubscription(db, workspace!.id, "token:revoked-id", { endpoint: "https://fcm.googleapis.com/fcm/send/revoked", keys: { p256dh, auth }, preferences: { lease: true, ci: true, review: true } }, publicKey);
+      await saveSubscription(db, workspace!.id, "token:old-key", { endpoint: "https://fcm.googleapis.com/fcm/send/old-key", keys: { p256dh, auth }, preferences: { lease: true, ci: true, review: true } }, "old-key");
+      await worker.scheduled({}, env);
+      const active = await db.prepare("SELECT COUNT(*) AS count FROM push_subscriptions").first<{ count: number }>();
+      expect(active?.count).toBe(1);
+
+      now.mockReturnValue(initial + 60004);
+      const update = await worker.fetch(new Request("https://hivemd.example/api/push/subscription", { method: "POST", headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: "https://fcm.googleapis.com/fcm/send/example", keys: { p256dh, auth }, preferences: { lease: true, ci: true, review: false } }) }), env);
+      expect(update.status).toBe(200);
+      const create = await worker.fetch(new Request("https://hivemd.example/api/tasks", { method: "POST", headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ title: "Lease test", objective: "Check expiry", complexity: "low" }) }), env);
+      expect(create.status).toBe(201);
+      const claimTime = initial + 60005;
+      await db.prepare("UPDATE tasks SET status='claimed', assignee='agent', claimed_at=?, lease_expires_at=? WHERE workspace_id=? AND id='TASK-001'").bind(claimTime, claimTime + 1000, workspace!.id).run();
+      now.mockReturnValue(claimTime + 2000);
+      await worker.scheduled({}, env);
+      expect(send).toHaveBeenCalledTimes(3);
+      const service = new (await import("../src/cloud-vault.js")).CloudHivemarkService(db);
+      await service.initialize();
+      await service.repo.reapExpiredLocks(workspace!.id, new Date(Date.now()));
+      await worker.scheduled({}, env);
+      expect(send).toHaveBeenCalledTimes(3);
+
+      now.mockReturnValue(claimTime + 3000);
+      await db.prepare("INSERT INTO agent_logs (id, workspace_id, task_id, agent_id, action, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind("event-2", workspace!.id, "TASK-001", "github", "task.github_webhook", JSON.stringify({ event: "check_run", action: "completed", details: { conclusion: "failure" } }), Date.now()).run();
+      send.mockResolvedValueOnce(new Response(null, { status: 410 }));
+      await worker.scheduled({}, env);
+      expect(send).toHaveBeenCalledTimes(4);
+      const remaining = await db.prepare("SELECT COUNT(*) AS count FROM push_subscriptions").first<{ count: number }>();
+      expect(remaining?.count).toBe(0);
+      expect(await (await checkSubscription()).json()).toEqual({ registered: false });
+    } finally { now.mockRestore(); send.mockRestore(); }
+  });
+});
+
+describe("webhook to background push", () => {
+  it("persists a signed delivery and sends it during a scheduled run without a dashboard request", async () => {
+    const db = createSqliteBackedD1Mock();
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const client = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    const secret = "test-webhook-secret";
+    const admin = "hmd_admin_worker_secret_token_32chars_minimum";
+    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: admin, HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: secret,
+      HIVEMD_VAPID_PUBLIC_KEY: Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url"),
+      HIVEMD_VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey("jwk", pair.privateKey)).d!, HIVEMD_VAPID_SUBJECT: "mailto:admin@example.com" };
+    const base = Date.now();
+    const now = vi.spyOn(Date, "now").mockReturnValue(base);
+    const push = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 201 }));
+    try {
+      const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/example", keys: { p256dh: Buffer.from(await crypto.subtle.exportKey("raw", client.publicKey)).toString("base64url"), auth: Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url") }, preferences: { lease: false, ci: true, review: false } };
+      const registered = await worker.fetch(new Request("https://hivemd.example/api/push/subscription", { method: "POST", headers: { Authorization: `Bearer ${admin}`, "Content-Type": "application/json" }, body: JSON.stringify(subscription) }), env);
+      expect(registered.status).toBe(200);
+      const workspace = await db.prepare("SELECT id FROM workspaces LIMIT 1").first<{ id: string }>();
+      await db.prepare("INSERT INTO agent_logs (id, workspace_id, task_id, agent_id, action, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind("linked-pr", workspace!.id, "TASK-001", "agent", "task.pull_request_linked", JSON.stringify({ url: "https://github.com/example/project/pull/42" }), base).run();
+      now.mockReturnValue(base + 1000);
+      const body = JSON.stringify({ action: "completed", repository: { full_name: "example/project" }, check_run: { status: "completed", conclusion: "failure", head_sha: "a".repeat(40), pull_requests: [{ number: 42 }] } });
+      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const signature = Buffer.from(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body))).toString("hex");
+      const webhook = await worker.fetch(new Request("https://hivemd.example/api/webhooks/github", { method: "POST", headers: { "x-hub-signature-256": `sha256=${signature}`, "x-github-delivery": "1234-abcd", "x-github-event": "check_run" }, body }), env);
+      expect(webhook.status).toBe(200);
+      expect(push).not.toHaveBeenCalled();
+      now.mockReturnValue(base + 2000);
+      await worker.scheduled({}, env);
+      expect(push).toHaveBeenCalledOnce();
+      expect(push.mock.calls[0]![0]).toBe(subscription.endpoint);
+      const sent = await db.prepare("SELECT delivered_at FROM push_jobs").first<{ delivered_at: number | null }>();
+      expect(sent?.delivered_at).not.toBeNull();
+    } finally { now.mockRestore(); push.mockRestore(); }
+  });
+});
+
+describe("GitHub webhook delivery recovery", () => {
+  it("retries failed GitHub deliveries with backoff and stops when received", async () => {
+    const db = createSqliteBackedD1Mock();
+    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: "hmd_admin_worker_secret_token_32chars_minimum", HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: "test-webhook-secret", HIVEMD_GITHUB_WEBHOOK_ID: "42", HIVEMD_GITHUB_WEBHOOK_TOKEN: "test-webhook-token" };
+    const base = Date.now();
+    const now = vi.spyOn(Date, "now").mockReturnValue(base);
+    let postCount = 0;
+    const gh = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      expect(String(url)).toMatch(/^https:\/\/api\.github\.com\/repos\/example\/project\/hooks\/42\/deliveries/);
+      if (init?.method === "POST") return new Response(null, { status: ++postCount === 1 ? 503 : 202 });
+      return Response.json([{ id: 123, guid: "1234-abcd", status: "Invalid HTTP Response: 503", event: "check_run", delivered_at: new Date(base).toISOString() }], { headers: { Link: '<https://evil.example/steal>; rel="next"' } });
+    });
+    try {
+      await worker.scheduled({}, env);
+      expect(gh.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+      await worker.scheduled({}, env);
+      expect(gh.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+      now.mockReturnValue(base + 60001);
+      await worker.scheduled({}, env);
+      expect(gh.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+      const workspace = await db.prepare("SELECT id FROM workspaces LIMIT 1").first<{ id: string }>();
+      await db.prepare("INSERT INTO github_webhook_events (workspace_id, delivery_id, event, action, repository, pull_numbers, details, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(workspace!.id, "1234-abcd", "check_run", "completed", "example/project", "[]", "{}", Date.now()).run();
+      now.mockReturnValue(base + 180002);
+      await worker.scheduled({}, env);
+      expect(gh.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+      const remaining = await db.prepare("SELECT COUNT(*) AS count FROM github_webhook_retries").first<{ count: number }>();
+      expect(remaining?.count).toBe(0);
+    } finally { now.mockRestore(); gh.mockRestore(); }
+  });
+});
+
+it("honors GitHub webhook delivery API rate limits between scheduled runs", async () => {
+  const db = createSqliteBackedD1Mock();
+  const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: "hmd_admin_worker_secret_token_32chars_minimum", HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: "test-webhook-secret", HIVEMD_GITHUB_WEBHOOK_ID: "42", HIVEMD_GITHUB_WEBHOOK_TOKEN: "token" };
+  const base = Date.now();
+  const now = vi.spyOn(Date, "now").mockReturnValue(base);
+  const github = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 429, headers: { "Retry-After": "120" } }));
+  try {
+    await worker.scheduled({}, env);
+    await worker.scheduled({}, env);
+    expect(github).toHaveBeenCalledTimes(1);
+    const status = await worker.fetch(new Request("https://hivemd.example/api/push/status", { headers: { Authorization: `Bearer ${env.HIVEMARK_ADMIN_TOKEN}` } }), env);
+    expect(await status.json()).toMatchObject({ webhookRecoveryConfigured: true, webhookLastStatus: 429 });
+    now.mockReturnValue(base + 120001);
+    await worker.scheduled({}, env);
+    expect(github).toHaveBeenCalledTimes(2);
+  } finally { now.mockRestore(); github.mockRestore(); }
+});

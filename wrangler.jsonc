@@ -3,7 +3,8 @@
   "name": "hivemd",
   "main": "apps/worker/src/index.ts",
   "compatibility_date": "2026-04-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "triggers": { "crons": ["* * * * *"] },
   "observability": {
     "enabled": true,
     "traces": {

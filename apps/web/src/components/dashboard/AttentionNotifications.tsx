@@ -27,10 +27,120 @@ export function AttentionNotifications({ live }: { live: boolean }) {
   const [preferences, setPreferences] = useState(loadPreferences);
   const [permission, setPermission] = useState(() => typeof Notification === "undefined" ? "unsupported" : Notification.permission);
   const [error, setError] = useState("");
+  const [backgroundEnabled, setBackgroundEnabled] = useState(false);
+  const [backgroundBusy, setBackgroundBusy] = useState(false);
+  const [retrying, setRetrying] = useState(0);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  const [webhookPending, setWebhookPending] = useState(0);
+  const [webhookRecoveryConfigured, setWebhookRecoveryConfigured] = useState<boolean | null>(null);
+  const [webhookLastStatus, setWebhookLastStatus] = useState<number | null>(null);
+  useEffect(() => {
+    if (!backgroundEnabled) return;
+    const controller = new AbortController();
+    const refresh = async () => {
+      try {
+        const response = await fetch("/api/push/status", { credentials: "same-origin", signal: controller.signal });
+        if (response.ok) {
+          const status = await response.json() as { retrying: number; exampleError: string | null; webhookPending: number; webhookLastStatus: number | null; webhookRecoveryConfigured: boolean };
+          setRetrying(status.retrying);
+          setRetryError(status.exampleError ?? null);
+          setWebhookPending(status.webhookPending ?? 0);
+          setWebhookRecoveryConfigured(status.webhookRecoveryConfigured ?? false);
+          setWebhookLastStatus(status.webhookLastStatus ?? null);
+          const registration = await navigator.serviceWorker.getRegistration("/");
+          const subscription = await registration?.pushManager.getSubscription();
+          if (!subscription) {
+            setBackgroundEnabled(false);
+            setError("Background subscription is missing. Enable it again.");
+            return;
+          }
+          const check = await fetch("/api/push/check", { method: "POST", credentials: "same-origin", signal: controller.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
+          if (check.ok && !((await check.json()) as { registered: boolean }).registered) {
+            setBackgroundEnabled(false);
+            setError("Background subscription expired. Enable it again.");
+          }
+        }
+      } catch { /* Keep the last status while offline. */ }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 30000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [backgroundEnabled]);
+  useEffect(() => {
+    if (!live || !("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker.getRegistration("/").then(async (registration) => {
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) { setBackgroundEnabled(false); return; }
+      const response = await fetch("/api/push/check", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
+      setBackgroundEnabled(response.ok && Boolean(((await response.json()) as { registered: boolean }).registered));
+    }).catch(() => setBackgroundEnabled(false));
+  }, [live]);
+
+  const saveBackgroundPreferences = async (subscription: PushSubscription, next: Preferences) => {
+    const response = await fetch("/api/push/subscription", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...subscription.toJSON(), preferences: next }) });
+    if (!response.ok) throw new Error("Could not save background notification settings.");
+  };
+
+  const enableBackground = async () => {
+    setBackgroundBusy(true);
+    setError("");
+    try {
+      if (!Object.values(preferences).some(Boolean)) throw new Error("Select at least one alert type first.");
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("Background notifications are unavailable in this browser.");
+      const permissionResult = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      setPermission(permissionResult);
+      if (permissionResult !== "granted") throw new Error("Allow notifications in your browser settings.");
+      const response = await fetch("/api/push/config", { credentials: "same-origin" });
+      const config = response.ok ? await response.json() as { publicKey?: string } : null;
+      if (!config?.publicKey) throw new Error("Background notifications are not configured for this workspace.");
+      await navigator.serviceWorker.register("/push-sw.js", { scope: "/" });
+      const registration = await navigator.serviceWorker.ready;
+      const encoded = config.publicKey.replace(/-/g, "+").replace(/_/g, "/");
+      const key = Uint8Array.from(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, "=")), (character) => character.charCodeAt(0));
+      let existing = await registration.pushManager.getSubscription();
+      if (existing) {
+        const check = await fetch("/api/push/check", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: existing.endpoint }) });
+        if (!check.ok) throw new Error("Could not verify the existing background subscription.");
+        if (!((await check.json()) as { registered: boolean }).registered) {
+          await existing.unsubscribe();
+          existing = null;
+        }
+      }
+      const subscription = existing ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      try { await saveBackgroundPreferences(subscription, preferences); }
+      catch (cause) { if (!existing) await subscription.unsubscribe(); throw cause; }
+      setBackgroundEnabled(true);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not enable background notifications."); }
+    finally { setBackgroundBusy(false); }
+  };
+
+  const disableBackground = async () => {
+    setBackgroundBusy(true);
+    try {
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        const response = await fetch("/api/push/subscription", { method: "DELETE", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
+        if (!response.ok) throw new Error("Could not disable background notifications.");
+        await subscription.unsubscribe();
+      }
+      setBackgroundEnabled(false);
+      setError("");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not disable background notifications."); }
+    finally { setBackgroundBusy(false); }
+  };
   const [inbox, setInbox] = useState(readInbox);
   const [workspaceId, setWorkspaceId] = useState<string>();
   const visibleInbox = inbox.filter((entry) => entry.workspaceId === workspaceId);
   const enabled = Object.values(preferences).some(Boolean);
+  useEffect(() => {
+    const syncStorage = (event: StorageEvent) => {
+      if (event.key === preferenceKey) setPreferences(loadPreferences());
+      if (event.key === inboxKey) setInbox(readInbox());
+    };
+    window.addEventListener("storage", syncStorage);
+    return () => window.removeEventListener("storage", syncStorage);
+  }, []);
 
   useEffect(() => {
     if (!live) return;
@@ -70,6 +180,14 @@ export function AttentionNotifications({ live }: { live: boolean }) {
       }
     }
     const next = { ...preferences, [reason]: checked };
+    if (backgroundEnabled) {
+      try {
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        const subscription = await registration?.pushManager.getSubscription();
+        if (!subscription) throw new Error("Background subscription is missing. Enable it again.");
+        await saveBackgroundPreferences(subscription, next);
+      } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not update background settings."); return; }
+    }
     setPreferences(next);
     try { window.localStorage.setItem(preferenceKey, JSON.stringify(next)); }
     catch { setError("Notification preferences could not be saved."); }
@@ -160,7 +278,12 @@ export function AttentionNotifications({ live }: { live: boolean }) {
           <time className="text-hm-ink-muted" dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time>
         </li>)}</ul></ScrollArea>}
       </div>
-      <p className="mt-2 text-hm-ink-muted">Keep the HiveMD dashboard open in a browser tab to receive notifications.</p>
+      {live && "serviceWorker" in navigator && <button type="button" disabled={backgroundBusy} onClick={() => void (backgroundEnabled ? disableBackground() : enableBackground())} className="mt-2 rounded-md border border-hm-border px-2 py-1 text-hm-ink disabled:opacity-50">{backgroundEnabled ? "Disable background notifications" : "Enable background notifications"}</button>}
+      <p className="mt-2 text-hm-ink-muted">{backgroundEnabled ? "Background notifications are enabled on this device." : "Keep the HiveMD dashboard open in a browser tab to receive notifications."}</p>
+      {backgroundEnabled && retrying > 0 && <p role="status">{retrying} notification{retrying === 1 ? "" : "s"} waiting to retry{retryError ? ` · ${retryError}` : ""}.</p>}
+      {backgroundEnabled && webhookRecoveryConfigured === false && <p>GitHub webhook delivery recovery is not configured.</p>}
+      {backgroundEnabled && webhookPending > 0 && <p role="status">{webhookPending} GitHub deliver{webhookPending === 1 ? "y" : "ies"} waiting for recovery.</p>}
+      {backgroundEnabled && webhookLastStatus !== null && (webhookLastStatus < 200 || webhookLastStatus >= 300) && <p role="status">GitHub delivery recovery is unavailable{webhookLastStatus > 0 ? ` (HTTP ${webhookLastStatus})` : ""}. Check webhook settings and token access.</p>}
       {permission === "denied" && <p role="status">Allow notifications in your browser settings.</p>}
       {permission === "unsupported" && <p role="status">Browser notifications are unavailable.</p>}
       {!live && <p role="status">Notifications require a connected workspace.</p>}

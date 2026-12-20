@@ -1118,7 +1118,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
     await this.ensureReady();
     const nowMs = now.getTime();
     const candidates = await this.executor.query<D1Row>(
-      `SELECT id, assignee
+      `SELECT id, assignee, claimed_at
        FROM tasks
        WHERE workspace_id = ?
          AND status IN ('claimed', 'in_progress')
@@ -1134,6 +1134,8 @@ export class D1HivemarkRepository implements HivemarkRepository {
         row.assignee == null ? null : String(row.assignee),
       ])
     );
+
+    const claimedById = new Map(candidates.map((row) => [String(row.id), row.claimed_at == null ? null : Number(row.claimed_at)]));
 
     const expired = await this.executor.query<D1Row>(
       `UPDATE tasks
@@ -1160,7 +1162,7 @@ export class D1HivemarkRepository implements HivemarkRepository {
         taskId,
         agentId: "system",
         action: "lock.expired",
-        payload: { previousAssignee: previousById.get(taskId) ?? null },
+        payload: { previousAssignee: previousById.get(taskId) ?? null, previousClaimedAt: claimedById.get(taskId) ?? null },
       });
     }
     return releasedIds;
