@@ -1,3 +1,4 @@
+import { checkPullRequestHistory } from "./pull-request-history-helper.js";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
@@ -52,6 +53,12 @@ function runWorker(
 }
 
 describe("SqliteHivemarkRepository", () => {
+  it("persists pull request transitions once and rejects stale observations", async () => {
+    const repo = new SqliteHivemarkRepository(":memory:");
+    await checkPullRequestHistory(repo);
+    await repo.close();
+  });
+
   it("defaults createHivemarkDb to embedded SQLite inside .hivemark/hivemark.db", async () => {
     const vault = await makeTempDir("hm-factory-");
     const repo = await createHivemarkDb({ vaultPath: vault });

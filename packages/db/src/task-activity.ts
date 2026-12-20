@@ -100,8 +100,30 @@ export async function findTaskPullRequest(repo: HivemarkRepository, workspaceId:
 }
 
 export async function listTaskActivityEvents(repo: HivemarkRepository, workspaceId: string, taskId: string) {
-  const logs = await repo.listLogs(workspaceId, { taskId, limit: 50 });
-  return logs.map(toActivity);
+  const [logs, pullRequestLogs] = await Promise.all([
+    repo.listLogs(workspaceId, { taskId, limit: 50 }),
+    repo.listLogs(workspaceId, { taskId, action: PR_ACTION, limit: 100 }),
+  ]);
+  const events: TaskActivityEvent[] = logs.map(toActivity);
+  for (const log of pullRequestLogs) {
+    const url = PullRequestUrlSchema.safeParse(log.payload.url);
+    if (!url.success || !Array.isArray(log.payload.history)) continue;
+    let previous: TaskPullRequest["snapshot"];
+    for (const [index, entry] of log.payload.history.entries()) {
+      const parsed = TaskPullRequestSnapshotSchema.safeParse(entry);
+      if (!parsed.success) continue;
+      const snapshot = parsed.data;
+      events.push({
+        id: `${log.id}:pr:${index}`,
+        action: "task.pull_request_status_changed",
+        agentId: log.agentId,
+        createdAt: snapshot.checkedAt,
+        pullRequest: { url: url.data, snapshot, ...(previous && { previous }) },
+      });
+      previous = snapshot;
+    }
+  }
+  return events.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 

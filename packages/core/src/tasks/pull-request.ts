@@ -25,6 +25,8 @@ export const TaskPullRequestSnapshotSchema = z.object({
   ci: z.enum(["failed", "pending", "passed", "none", "unknown"]).optional(),
   review: z.enum(["needed", "changes_requested", "approval_recorded", "unknown"]).optional(),
   checkedAt: z.string().datetime(),
+  headSha: z.string().regex(/^[a-f0-9]{40}$/i).optional(),
+  mergeSha: z.string().regex(/^[a-f0-9]{40}$/i).optional(),
 });
 
 export type TaskPullRequestSnapshot = z.infer<typeof TaskPullRequestSnapshotSchema>;
@@ -42,6 +44,7 @@ export interface TaskActivityEvent {
   action: string;
   agentId: string;
   createdAt: string;
+  pullRequest?: { url: string; snapshot: TaskPullRequestSnapshot; previous?: TaskPullRequestSnapshot };
 }
 
 export type TaskPullRequestStatus = "draft" | "open" | "closed" | "merged";
@@ -51,6 +54,8 @@ export interface TaskPullRequestReview {
   ci?: "failed" | "pending" | "passed" | "none" | "unknown";
   review?: "needed" | "changes_requested" | "approval_recorded" | "unknown";
   checkedAt?: string;
+  headSha?: string;
+  mergeSha?: string;
   stale?: boolean;
 }
 
@@ -149,6 +154,7 @@ export async function fetchTaskPullRequestReview(url: string, options: GitHubAcc
   const { read, pullPath } = githubPullRequest(url, options);
   const info = await read(pullPath, pull);
   const status = pullStatus(info);
+  const commitInfo = { headSha: info.head.sha, ...(info.merged && info.merge_commit_sha ? { mergeSha: info.merge_commit_sha } : {}) };
 
   const headPath = `/commits/${info.head.sha}`;
   const [checkRuns, commitStatuses, prReviews] = await Promise.allSettled([
@@ -172,9 +178,9 @@ export async function fetchTaskPullRequestReview(url: string, options: GitHubAcc
   else if (incomplete) ci = "unknown";
   else ci = ciResults.length ? "passed" : "none";
 
-  if (status !== "open") return { status, ci };
+  if (status !== "open") return { status, ci, ...commitInfo };
   const reviewData = prReviews.status === "fulfilled" ? prReviews.value : undefined;
-  if (!reviewData || reviewData.length >= 100) return { status, ci, review: "unknown" };
+  if (!reviewData || reviewData.length >= 100) return { status, ci, review: "unknown", ...commitInfo };
   const opinions = new Map<string, z.infer<typeof reviews>[number]>();
   for (const review of reviewData) {
     if (!review.user) continue;
@@ -182,10 +188,10 @@ export async function fetchTaskPullRequestReview(url: string, options: GitHubAcc
     else if (["APPROVED", "CHANGES_REQUESTED"].includes(review.state)) opinions.set(review.user.login, review);
   }
   const latest = [...opinions.values()];
-  if (latest.some((review) => review.state === "CHANGES_REQUESTED")) return { status, ci, review: "changes_requested" };
+  if (latest.some((review) => review.state === "CHANGES_REQUESTED")) return { status, ci, review: "changes_requested", ...commitInfo };
   const requested = Boolean(info.requested_reviewers?.length || info.requested_teams?.length);
   const approved = latest.some((review) => review.state === "APPROVED" && review.commit_id === info.head.sha);
-  return { status, ci, review: !requested && approved ? "approval_recorded" : "needed" };
+  return { status, ci, review: !requested && approved ? "approval_recorded" : "needed", ...commitInfo };
 }
 
 export async function fetchTaskPullRequest(

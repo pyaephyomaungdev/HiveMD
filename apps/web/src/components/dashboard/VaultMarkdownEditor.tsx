@@ -205,9 +205,9 @@ export function VaultMarkdownEditor({
     <ScrollArea
       className="h-full w-full min-h-0 bg-hm-surface"
       viewportRef={viewportRef}
-      viewportClassName="[&>div]:!min-h-full"
+      viewportClassName="[&>div]:!grid [&>div]:!min-h-full"
     >
-      <div className="flex min-h-full w-full">
+      <div className="flex w-full">
         {/* Line Numbers Gutter */}
         <div
           aria-hidden="true"
@@ -218,11 +218,11 @@ export function VaultMarkdownEditor({
           ))}
         </div>
 
-        {/* Auto-growing CSS Grid: Highlight Backdrop + Transparent Textarea */}
-        <div className="grid min-w-0 flex-1">
+        {/* The highlight layer grows with the note and sizes the textarea. */}
+        <div className="relative grid min-w-0 flex-1">
           <pre
             aria-hidden="true"
-            className="hm-md-layer col-start-1 row-start-1 pointer-events-none m-0 min-h-full w-full p-5 text-hm-ink"
+            className="hm-md-layer pointer-events-none m-0 w-full p-5 text-hm-ink"
           >
             {highlightedNodes}
             {value.endsWith("\n") ? " " : ""}
@@ -241,7 +241,7 @@ export function VaultMarkdownEditor({
             onKeyDown={onKeyDown}
             onPaste={handlePaste}
             spellCheck={false}
-            className="hm-md-layer col-start-1 row-start-1 relative z-10 min-h-full w-full resize-none overflow-hidden bg-transparent p-5 text-transparent caret-hm-accent selection:bg-hm-accent-tint/70 focus:outline-none"
+            className="hm-md-layer absolute inset-0 z-10 h-full w-full resize-none overflow-hidden bg-transparent p-5 text-transparent caret-hm-accent selection:bg-hm-accent-tint/70 focus:outline-none"
           />
         </div>
       </div>

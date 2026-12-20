@@ -71,6 +71,18 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "added",
+        text: "Optional browser notifications for expired leases, failed CI and requested reviews link to the task Inspector while the dashboard is open",
+      },
+      {
+        kind: "added",
+        text: "Share Vault note and heading links, and open note references directly from checkpoint history",
+      },
+      {
+        kind: "added",
+        text: "Task Inspector history records observed pull request, CI and review changes with the checked time and commit SHAs",
+      },
+      {
+        kind: "added",
         text: "Dashboard tabs, task inspectors and resume instructions have shareable URLs with refresh and browser history support",
       },
       {
@@ -100,6 +112,10 @@ export const CHANGELOG: ChangelogRelease[] = [
       {
         kind: "fixed",
         text: "The mobile Board header grows to fit wrapped controls",
+      },
+      {
+        kind: "fixed",
+        text: "The Vault Markdown editor and line numbers fill the space between the toolbar and the status bar, even for short notes",
       },
       {
         kind: "fixed",

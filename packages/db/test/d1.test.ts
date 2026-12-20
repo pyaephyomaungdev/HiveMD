@@ -1,3 +1,4 @@
+import { checkPullRequestHistory } from "./pull-request-history-helper.js";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -53,6 +54,13 @@ function createSqliteBackedD1Mock(): D1DatabaseLike {
 }
 
 describe("Cloudflare D1 adapter & security", () => {
+  it("persists pull request transitions once and rejects stale observations", async () => {
+    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
+    await repo.initialize();
+    await checkPullRequestHistory(repo);
+    await repo.close();
+  });
+
   it("claims only one overlapping task when concurrent agents target different rows", async () => {
     const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
     await repo.initialize();

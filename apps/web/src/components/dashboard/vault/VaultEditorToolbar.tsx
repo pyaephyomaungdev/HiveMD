@@ -11,6 +11,8 @@ import {
   Table2,
 } from "lucide-react";
 import type { ChangeEvent, RefObject } from "react";
+import { dashboardPath } from "@/lib/dashboard-route";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Button } from "@/components/ui/button";
 import {
   DropdownSelect,
@@ -164,6 +166,7 @@ export function VaultEditorToolbar({
           className="w-36"
         />
 
+        {activePath && <CopyButton text={window.location.origin + dashboardPath({ tab: "vault", note: activePath })} label="Copy note link" />}
         <Button
           variant="primary"
           size="sm"
