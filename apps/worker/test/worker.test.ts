@@ -659,3 +659,40 @@ describe("integration health", () => {
     } finally { github.mockRestore(); }
   });
 });
+
+describe("background test push", () => {
+  it("queues only the owner's device, retries, and reports push-service acceptance", async () => {
+    const db = createSqliteBackedD1Mock();
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const client = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    const admin = "hmd_admin_worker_secret_token_32chars_minimum";
+    const agent = "hmd_agent_worker_secret_token_32chars_minimum";
+    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: admin, HIVEMARK_AGENT_API_TOKEN: agent, HIVEMD_VAPID_PUBLIC_KEY: Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url"), HIVEMD_VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey("jwk", pair.privateKey)).d!, HIVEMD_VAPID_SUBJECT: "mailto:admin@example.com" };
+    const endpoint = "https://fcm.googleapis.com/fcm/send/test";
+    const headers = { Authorization: `Bearer ${admin}`, "Content-Type": "application/json" };
+    const request = (method: string, path: string, body?: unknown, token = admin) => worker.fetch(new Request(`https://hivemd.example${path}`, { method, headers: { ...headers, Authorization: `Bearer ${token}` }, ...(body ? { body: JSON.stringify(body) } : {}) }), env);
+    const base = Date.now();
+    const now = vi.spyOn(Date, "now").mockReturnValue(base);
+    const push = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValue(new Response(null, { status: 201 }));
+    try {
+      expect((await request("POST", "/api/push/test", { endpoint })).status).toBe(404);
+      const subscription = { endpoint, keys: { p256dh: Buffer.from(await crypto.subtle.exportKey("raw", client.publicKey)).toString("base64url"), auth: Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url") }, preferences: { lease: false, ci: true, review: false } };
+      expect((await request("POST", "/api/push/subscription", subscription)).status).toBe(200);
+      const queued = await request("POST", "/api/push/test", { endpoint });
+      expect(queued.status).toBe(202);
+      const { id } = await queued.json() as { id: string };
+      const statusPath = `/api/push/test?id=${encodeURIComponent(id)}`;
+      expect(await (await request("GET", statusPath)).json()).toMatchObject({ status: "queued", attempts: 0 });
+      expect((await request("GET", statusPath, undefined, agent)).status).toBe(404);
+      expect((await request("POST", "/api/push/test", { endpoint }, agent)).status).toBe(404);
+      expect((await request("POST", "/api/push/test", { endpoint })).status).toBe(429);
+      await worker.scheduled({}, env);
+      expect(await (await request("GET", statusPath)).json()).toMatchObject({ status: "retrying", attempts: 1, error: "Push service HTTP 503" });
+      now.mockReturnValue(base + 60001);
+      await worker.scheduled({}, env);
+      expect(await (await request("GET", statusPath)).json()).toMatchObject({ status: "accepted", attempts: 1, error: null });
+      expect(push).toHaveBeenCalledTimes(2);
+      expect((await request("POST", "/api/push/test", { endpoint })).status).toBe(429);
+    } finally { now.mockRestore(); push.mockRestore(); }
+  });
+});

@@ -11,6 +11,8 @@ type Preferences = Record<Reason, boolean>;
 const preferenceKey = "hivemd.attention.notifications";
 const stateKey = "hivemd.attention.notification-state";
 const inboxKey = "hivemd.attention.inbox";
+const testPushKey = "hivemd.attention.test-push";
+type TestPushStatus = { status: "queued" | "retrying" | "accepted"; attempts: number; nextRetryAt: string | null; error: string | null };
 interface InboxEntry { id: string; taskId: string; workspaceId: string; reason: Reason; title: string; createdAt: string; read: boolean }
 function readInbox(): InboxEntry[] {
   try { const data: unknown = JSON.parse(window.localStorage.getItem(inboxKey) ?? "[]"); return Array.isArray(data) ? data : []; }
@@ -35,6 +37,43 @@ export function AttentionNotifications({ live }: { live: boolean }) {
   const [webhookPending, setWebhookPending] = useState(0);
   const [webhookRecoveryConfigured, setWebhookRecoveryConfigured] = useState<boolean | null>(null);
   const [webhookLastStatus, setWebhookLastStatus] = useState<number | null>(null);
+  const [testId, setTestId] = useState(() => { try { return window.localStorage.getItem(testPushKey) ?? ""; } catch { return ""; } });
+  const [testStatus, setTestStatus] = useState<TestPushStatus | null>(null);
+  const [testError, setTestError] = useState("");
+  const [testBusy, setTestBusy] = useState(false);
+  useEffect(() => {
+    if (!live || !testId || testStatus?.status === "accepted") return;
+    const controller = new AbortController();
+    const refresh = async () => {
+      try {
+        const response = await fetch(`/api/push/test?id=${encodeURIComponent(testId)}`, { credentials: "same-origin", signal: controller.signal });
+        if (response.status === 404) { setTestError("Test not found or the subscription expired. Enable background notifications and try again."); setTestStatus(null); setTestId(""); try { window.localStorage.removeItem(testPushKey); } catch { /* Storage may be unavailable. */ } return; }
+        if (!response.ok) throw new Error("Could not check the test push status.");
+        setTestStatus(await response.json() as TestPushStatus);
+        setTestError("");
+      } catch { if (!controller.signal.aborted) setTestError("Could not check the test push status. Try again when connected."); }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [live, testId, testStatus?.status]);
+
+  const sendTestPush = async () => {
+    setTestBusy(true);
+    setTestError("");
+    try {
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      const subscription = await registration?.pushManager.getSubscription();
+      if (!subscription) throw new Error("Enable background notifications on this device first.");
+      const response = await fetch("/api/push/test", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: subscription.endpoint }) });
+      const result = await response.json() as { id?: string; message?: string };
+      if (!response.ok || !result.id) throw new Error(result.message ?? "Could not queue the test push.");
+      setTestStatus({ status: "queued", attempts: 0, nextRetryAt: null, error: null });
+      setTestId(result.id);
+      try { window.localStorage.setItem(testPushKey, result.id); } catch { /* The status remains available while this tab is open. */ }
+    } catch (cause) { setTestError(cause instanceof Error ? cause.message : "Could not queue the test push."); }
+    finally { setTestBusy(false); }
+  };
   useEffect(() => {
     if (!backgroundEnabled) return;
     const controller = new AbortController();
@@ -281,6 +320,9 @@ export function AttentionNotifications({ live }: { live: boolean }) {
       </div>
       {live && "serviceWorker" in navigator && <button type="button" disabled={backgroundBusy} onClick={() => void (backgroundEnabled ? disableBackground() : enableBackground())} className="mt-2 rounded-md border border-hm-border px-2 py-1 text-hm-ink disabled:opacity-50">{backgroundEnabled ? "Disable background notifications" : "Enable background notifications"}</button>}
       <p className="mt-2 text-hm-ink-muted">{backgroundEnabled ? "Background notifications are enabled on this device." : "Keep the HiveMD dashboard open in a browser tab to receive notifications."}</p>
+      {backgroundEnabled && <button type="button" disabled={testBusy} onClick={() => void sendTestPush()} className="mt-2 rounded-md border border-hm-border px-2 py-1 text-hm-ink disabled:opacity-50">Send test push</button>}
+      {testStatus && <p role="status" className="mt-1">{testStatus.status === "accepted" ? "Push service accepted the test. Check this device for a notification; acceptance does not confirm it was displayed." : testStatus.status === "retrying" ? `Test delivery failed and will retry${testStatus.nextRetryAt ? ` after ${new Date(testStatus.nextRetryAt).toLocaleString()}` : ""}${testStatus.error ? ` · ${testStatus.error}` : ""}.` : "Test queued. The worker checks the queue every minute; you can close this tab."}</p>}
+      {testError && <p role="status">{testError}</p>}
       {backgroundEnabled && retrying > 0 && <p role="status">{retrying} notification{retrying === 1 ? "" : "s"} waiting to retry{retryError ? ` · ${retryError}` : ""}.</p>}
       {backgroundEnabled && webhookRecoveryConfigured === false && <p>GitHub webhook delivery recovery is not configured.</p>}
       {backgroundEnabled && webhookPending > 0 && <p role="status">{webhookPending} GitHub deliver{webhookPending === 1 ? "y" : "ies"} waiting for recovery.</p>}

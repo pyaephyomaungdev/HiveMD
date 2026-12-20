@@ -1039,7 +1039,7 @@ async function handleApiRequest(
 
     // MCP Streamable HTTP uses POST even for read-only tools; viewer write attempts are enforced inside createWorkerMcpServer
     const minRole: WorkspaceRole =
-      pathname === "/api/mcp" || pathname === "/api/push/subscription" || pathname === "/api/push/check" || !isMutation ? "viewer" : "agent";
+      pathname === "/api/mcp" || pathname === "/api/push/subscription" || pathname === "/api/push/check" || pathname === "/api/push/test" || !isMutation ? "viewer" : "agent";
     if ((ROLE_RANK[principal.role] ?? -1) < ROLE_RANK[minRole]) {
       return withCors(
         jsonResponse(
@@ -1101,6 +1101,30 @@ async function handleApiRequest(
           webhookLastStatus = scan?.last_status ?? null;
         }
         return jsonResponse({ pending: row?.pending ?? 0, retrying: row?.retrying ?? 0, nextRetryAt: row?.next_retry ? new Date(row.next_retry).toISOString() : null, exampleError: row?.example_error ?? null, webhookRecoveryConfigured, webhookPending, webhookLastStatus });
+      }
+      if (pathname === "/api/push/test" && request.method === "POST") {
+        if (!env.HIVEMD_VAPID_PUBLIC_KEY || !env.HIVEMD_VAPID_PRIVATE_KEY || !env.HIVEMD_VAPID_SUBJECT) return jsonResponse({ message: "Background notifications are not configured." }, 503);
+        const body = z.object({ endpoint: SubscriptionSchema.shape.endpoint }).parse(await request.json());
+        await ensurePushTables(env.DB);
+        const id = await subscriptionId(workspace.id, pushSubject, body.endpoint);
+        const exists = await env.DB.prepare("SELECT id FROM push_subscriptions WHERE id = ? AND workspace_id = ? AND subject = ? AND vapid_public = ?").bind(id, workspace.id, pushSubject, env.HIVEMD_VAPID_PUBLIC_KEY).first();
+        if (!exists) return jsonResponse({ message: "Background subscription is missing or expired. Enable it again." }, 404);
+        const eventId = `test:${crypto.randomUUID()}`;
+        const now = Date.now();
+        const inserted = await env.DB.prepare(`INSERT INTO push_jobs (event_id, subscription_id, workspace_id, task_id, reason, next_at)
+          SELECT ?, id, workspace_id, '', 'test', ? FROM push_subscriptions s WHERE s.id = ? AND s.workspace_id = ? AND s.subject = ? AND s.vapid_public = ?
+          AND NOT EXISTS (SELECT 1 FROM push_jobs j WHERE j.subscription_id = s.id AND j.reason = 'test' AND (j.delivered_at IS NULL OR j.delivered_at > ?))`)
+          .bind(eventId, now, id, workspace.id, pushSubject, env.HIVEMD_VAPID_PUBLIC_KEY, now - 30000).run();
+        if (!inserted.meta?.changes) return jsonResponse({ message: "A test is already pending or was recently sent. Try again later." }, 429);
+        return jsonResponse({ id: eventId, status: "queued" }, 202);
+      }
+      if (pathname === "/api/push/test" && request.method === "GET") {
+        const eventId = url.searchParams.get("id") ?? "";
+        if (!/^test:[0-9a-f-]{36}$/i.test(eventId)) return jsonResponse({ message: "Invalid test ID." }, 400);
+        await ensurePushTables(env.DB);
+        const job = await env.DB.prepare(`SELECT j.delivered_at, j.attempts, j.next_at, j.last_error FROM push_jobs j JOIN push_subscriptions s ON s.id = j.subscription_id WHERE j.event_id = ? AND j.reason = 'test' AND j.workspace_id = ? AND s.subject = ?`).bind(eventId, workspace.id, pushSubject).first<{ delivered_at: number | null; attempts: number; next_at: number; last_error: string | null }>();
+        if (!job) return jsonResponse({ message: "Test not found or subscription expired." }, 404);
+        return jsonResponse({ status: job.delivered_at ? "accepted" : job.attempts > 0 ? "retrying" : "queued", attempts: job.attempts, nextRetryAt: job.attempts > 0 && !job.delivered_at ? new Date(job.next_at).toISOString() : null, acceptedAt: job.delivered_at ? new Date(job.delivered_at).toISOString() : null, error: job.last_error });
       }
       if (pathname === "/api/push/check" && request.method === "POST") {
         const body = z.object({ endpoint: SubscriptionSchema.shape.endpoint }).parse(await request.json());

@@ -75,3 +75,28 @@ it("registers background push with the selected alert preferences", async () => 
   expect(save).toBeDefined();
   expect(registration.pushManager.subscribe).toHaveBeenCalledOnce();
 });
+
+it("queues a test for this browser and distinguishes acceptance from display", async () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value), removeItem: (key: string) => storage.delete(key) });
+  class MockNotification { static permission = "granted"; }
+  vi.stubGlobal("Notification", MockNotification);
+  const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/example" };
+  const serviceWorker = { getRegistration: vi.fn(async () => ({ pushManager: { getSubscription: async () => subscription } })) };
+  vi.stubGlobal("navigator", Object.create(navigator, { serviceWorker: { value: serviceWorker } }));
+  const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
+    if (url === "/api/push/check") return Response.json({ registered: true });
+    if (url === "/api/push/test" && options?.method === "POST") return Response.json({ id: "test:12345678-1234-1234-1234-123456789abc", status: "queued" }, { status: 202 });
+    if (url.startsWith("/api/push/test?id=")) return Response.json({ status: "accepted", attempts: 0, nextRetryAt: null, error: null });
+    if (url === "/api/notifications") return Response.json({ workspaceId: "ws", notifications: [] });
+    return Response.json({ retrying: 0 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<AttentionNotifications live />);
+  fireEvent.click(screen.getByText("Notifications"));
+  fireEvent.click(await screen.findByRole("button", { name: "Send test push" }));
+  expect(await screen.findByText(/acceptance does not confirm it was displayed/)).toBeVisible();
+  const call = fetchMock.mock.calls.find(([url]) => url === "/api/push/test");
+  expect(JSON.parse(String(call?.[1]?.body))).toEqual({ endpoint: subscription.endpoint });
+  expect(storage.get("hivemd.attention.test-push")).toMatch(/^test:/);
+});

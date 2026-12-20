@@ -35,6 +35,10 @@ export const CHANGELOG: ChangelogRelease[] = [
     changes: [
       {
         kind: "added",
+        text: "Send a background test push to the current device and track whether it is queued, retrying, or accepted by the push service",
+      },
+      {
+        kind: "added",
         text: "Workspace administrators can check Cloudflare GitHub repository access, webhook and recovery settings, recent deliveries, and background push configuration from Notifications",
       },
       {
