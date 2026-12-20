@@ -23,6 +23,7 @@ import {
   type ReportProgressInput,
   type LinkTaskPullRequestInput,
   fetchTaskPullRequest,
+  verifyGitHubCheckpoint,
   type ResumeTaskInput,
   type SubgraphEdge,
   type SubgraphNode,
@@ -34,6 +35,7 @@ import {
   claimNextTaskWithScopeGuard,
   describeScopeConflicts,
   getResumeCheckpoint,
+  findTaskCheckpoint,
   listTaskCheckpoints,
   withTaskRecovery,
   findTaskPullRequest,
@@ -874,6 +876,14 @@ export class CloudHivemarkService {
 
   async reportProgress(input: ReportProgressInput) {
     return recordTaskProgress(this.repo, this.workspace.id, this.defaultAgentId, input);
+  }
+
+  async verifyRemoteCommit(taskId: string, checkpointId: string) {
+    const task = await this.repo.getTask(this.workspace.id, taskId);
+    if (!task) return null;
+    const checkpoint = await findTaskCheckpoint(this.repo, this.workspace.id, task.id, checkpointId);
+    if (!checkpoint) return null;
+    return verifyGitHubCheckpoint(checkpoint.git, this.github ?? {});
   }
 
   async resumeTask(input: ResumeTaskInput) {

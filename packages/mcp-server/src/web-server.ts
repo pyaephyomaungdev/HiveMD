@@ -717,6 +717,16 @@ export async function startLocalWebServer(
         return;
       }
 
+      const remoteCheckpoint = pathname.match(/^\/api\/tasks\/([^/]+)\/checkpoints\/([^/]+)\/remote$/);
+      if (method === "GET" && remoteCheckpoint) {
+        const checkpointId = z.string().uuid().safeParse(remoteCheckpoint[2]);
+        const result = checkpointId.success
+          ? await service.verifyRemoteCommit(decodeURIComponent(remoteCheckpoint[1]!), checkpointId.data)
+          : null;
+        sendJson(res, result ? 200 : 404, result ?? { error: "Checkpoint not found" });
+        return;
+      }
+
       const taskGitDiffMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/git-diff$/);
       if (method === "GET" && taskGitDiffMatch) {
         const taskId = decodeURIComponent(taskGitDiffMatch[1]!);

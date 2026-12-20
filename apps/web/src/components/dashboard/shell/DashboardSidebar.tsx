@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { dashboardPath, isDashboardNavigation } from "@/lib/dashboard-route";
 import type { HivemarkStore } from "@/data/use-hivemark";
 import { DASHBOARD_NAV_ITEMS, type DashboardTab } from "./dashboard-tabs";
 import type { SelfUpdateState } from "./useSelfUpdate";
@@ -101,12 +102,17 @@ export function DashboardSidebar({
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
-                <button
+                <a
                   key={item.id}
-                  type="button"
+                  href={dashboardPath({ tab: item.id })}
+                  aria-current={active ? "page" : undefined}
                   aria-label={item.label}
                   title={item.label}
-                  onClick={() => onSwitchTab(item.id)}
+                  onClick={(event) => {
+                    if (!isDashboardNavigation(event)) return;
+                    event.preventDefault();
+                    onSwitchTab(item.id);
+                  }}
                   className={`flex w-full min-w-0 items-center rounded-[6px] text-[13px] font-medium transition-colors cursor-pointer ${
                     sidebarCollapsed
                       ? "justify-center px-0 py-2"
@@ -123,7 +129,7 @@ export function DashboardSidebar({
                   {!sidebarCollapsed && (
                     <span className="truncate">{item.label}</span>
                   )}
-                </button>
+                </a>
               );
             })}
           </nav>

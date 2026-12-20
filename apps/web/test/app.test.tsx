@@ -298,7 +298,7 @@ describe("Hivemark Web App", () => {
     fireEvent.click(screen.getByRole("menuitemradio", { name: "All clusters" }));
 
     // Test ContextMenu on TASK-042 via right-click and navigate to Graph
-    const task42Btn = screen.getByRole("button", { name: "TASK-042" });
+    const task42Btn = screen.getByRole("link", { name: "TASK-042" });
     fireEvent.contextMenu(task42Btn, { clientX: 120, clientY: 160 });
     expect(
       screen.getByRole("menu", { name: "Actions for TASK-042" })
@@ -309,7 +309,7 @@ describe("Hivemark Web App", () => {
     ).toBeInTheDocument();
 
     // Switch back to Board, then Graph, Agents & Logs, and Models views
-    fireEvent.click(screen.getByRole("button", { name: "Board" }));
+    fireEvent.click(screen.getByRole("link", { name: "Board" }));
     expect(
       screen.getByRole("heading", { name: "Task Board" })
     ).toBeInTheDocument();
@@ -326,7 +326,7 @@ describe("Hivemark Web App", () => {
     await renderOfflineDashboard();
 
     // Switch to Built-in Vault view, edit a note, and create a new note
-    fireEvent.click(screen.getByRole("button", { name: "Vault" }));
+    fireEvent.click(screen.getByRole("link", { name: "Vault" }));
     expect(
       screen.getByRole("heading", { name: "Markdown Vault" })
     ).toBeInTheDocument();
@@ -401,24 +401,69 @@ describe("Hivemark Web App", () => {
     await renderOfflineDashboard();
 
     const nav = screen.getByRole("navigation", { name: "Dashboard sections" });
-    fireEvent.click(within(nav).getByRole("button", { name: "Graph" }));
+    fireEvent.click(within(nav).getByRole("link", { name: "Graph" }));
     expect(
       screen.getByRole("heading", { name: "Wikilink Graph" })
     ).toBeInTheDocument();
 
     // Switch to Agents & Logs view
-    fireEvent.click(screen.getByRole("button", { name: "Agents & Logs" }));
+    fireEvent.click(screen.getByRole("link", { name: "Agents & Logs" }));
     expect(
       screen.getByRole("heading", { name: "Agents & Audit Logs" })
     ).toBeInTheDocument();
     expect(screen.getByText("Execution Audit Log")).toBeInTheDocument();
 
     // Switch to Models view
-    fireEvent.click(screen.getByRole("button", { name: "Models" }));
+    fireEvent.click(screen.getByRole("link", { name: "Models" }));
     expect(
       screen.getByRole("heading", { name: "Model Auto-Tiering" })
     ).toBeInTheDocument();
     expect(screen.getByText("Tier 1 · Low")).toBeInTheDocument();
+  });
+
+  it("opens dashboard deep links and follows browser history", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    window.history.pushState({}, "", "/app/tasks/TASK-042");
+    render(<App />);
+
+    expect(await screen.findByRole("button", { name: "Close task inspector" })).toBeInTheDocument();
+    const vault = screen.getByRole("link", { name: "Vault" });
+    expect(vault).toHaveAttribute("href", "/app/vault");
+    fireEvent.click(vault);
+    expect(window.location.pathname).toBe("/app/vault");
+    expect(screen.getByRole("heading", { name: "Markdown Vault" })).toBeInTheDocument();
+    // Feed the location changes that browser Back and Forward emit.
+    window.history.replaceState({}, "", "/app/tasks/TASK-042");
+    fireEvent(window, new PopStateEvent("popstate"));
+    expect(await screen.findByRole("button", { name: "Close task inspector" })).toBeInTheDocument();
+    window.history.replaceState({}, "", "/app/vault");
+    fireEvent(window, new PopStateEvent("popstate"));
+    expect(await screen.findByRole("heading", { name: "Markdown Vault" })).toBeInTheDocument();
+  });
+
+  it("checks the selected checkpoint and distinguishes access from a missing branch", async () => {
+    const task = { ...SAMPLE_TASKS[0]!, status: "ready" as const };
+    const checkpoint = {
+      id: "e2057313-0617-4c6b-86e9-ee81a373b02f",
+      agentId: "agent-a", createdAt: "2026-12-19T12:00:00.000Z",
+      stage: "testing" as const, summary: "Checkpoint", next_step: "Test",
+      git: { commit_sha: "a".repeat(40), dirty: false, published_branch: "handoff/task" },
+    };
+    const fetchRemote = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ status: "access_required", repository: "example/project" }))
+      .mockResolvedValueOnce(Response.json({ status: "branch_missing", repository: "example/project" }))
+      .mockResolvedValueOnce(Response.json({ status: "verified", repository: "example/project" }));
+    render(<TaskActivity task={task} checkpoints={[checkpoint]} fetchDiff={vi.fn()} fetchPullRequest={vi.fn()} />);
+    const verify = screen.getByRole("button", { name: "Verify remote commit" });
+
+    fireEvent.click(verify);
+    expect(await screen.findByText("Repository access needed")).toBeVisible();
+    expect(fetchRemote).toHaveBeenCalledWith(`/api/tasks/${task.id}/checkpoints/${checkpoint.id}/remote`,
+      expect.objectContaining({ cache: "no-store" }));
+    fireEvent.click(verify);
+    expect(await screen.findByText("Shared branch missing")).toBeVisible();
+    fireEvent.click(verify);
+    expect(await screen.findByText("Commit verified")).toBeVisible();
   });
 
   it("opens the task inspector when clicking anywhere on a Kanban card", async () => {
@@ -432,7 +477,7 @@ describe("Hivemark Web App", () => {
     });
 
     const cardWrap = screen
-      .getByRole("button", { name: "TASK-042" })
+      .getByRole("link", { name: "TASK-042" })
       .closest(".hm-task-card-wrap");
     const clickableCard = cardWrap?.firstElementChild as HTMLElement | null;
     expect(clickableCard).not.toBeNull();

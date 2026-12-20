@@ -66,6 +66,14 @@ export const CHANGELOG: ChangelogRelease[] = [
         text: "The Board's Needs attention filter shows expired leases, resumable checkpoints, CI failures and review requests. Resume available opens the copyable instruction in the Task Inspector",
       },
       {
+        kind: "added",
+        text: "Resume readiness can verify that a checkpoint commit is in its shared GitHub branch and distinguish missing branches, missing commits and repository access errors",
+      },
+      {
+        kind: "added",
+        text: "Dashboard tabs, task inspectors and resume instructions have shareable URLs with refresh and browser history support",
+      },
+      {
         kind: "changed",
         text: "Vault wikilinks open note headings and display aliases. Suggestions match note paths and prefer exact matches",
       },

@@ -21,6 +21,7 @@ import {
   type ContextMenuEntry,
 } from "@/components/ui/context-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { dashboardPath, isDashboardNavigation } from "@/lib/dashboard-route";
 import { getTaskRecoveryState } from "@/data/task-recovery";
 import type { TaskComplexity, TaskItem, TaskStatus } from "@/data/types";
 
@@ -277,16 +278,18 @@ export function KanbanView({
                           } ${isDimmed ? "opacity-45" : "opacity-100"}`}
                         >
                           <div className="flex items-center justify-between gap-2 min-w-0">
-                            <button
-                              type="button"
+                            <a
+                              href={dashboardPath({ tab: "board", taskId: task.id })}
                               onClick={(e) => {
                                 e.stopPropagation();
+                                if (!isDashboardNavigation(e)) return;
+                                e.preventDefault();
                                 onSelectTask(task);
                               }}
                               className="min-w-0 truncate font-mono text-[12px] font-semibold text-hm-ink hover:text-hm-accent cursor-pointer"
                             >
                               {task.id}
-                            </button>
+                            </a>
                             <div className="flex shrink-0 items-center gap-1">
                               <Badge tone={tier.tone}>{tier.text}</Badge>
                               <button

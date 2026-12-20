@@ -216,6 +216,10 @@ Use `report_progress` after milestones and before handing off. Put decisions, va
 
 For a cross-machine handoff, include `git.commit_sha`, `git.dirty: false` and `git.published_branch` in `report_progress` after verifying the branch in the shared repository contains the checkpoint commit. In the Task Inspector, **Resume readiness** shows whether the agent reported a fetchable commit or the original checkout is still needed. Copy the selected checkpoint's resume instruction and use it with the same HiveMD workspace. Confirm the previous agent has stopped before reusing its worktree.
 
+**Verify remote commit** checks whether the selected checkpoint commit is still in the shared GitHub branch. On a local setup it uses the configured GitHub repository or the project's GitHub `origin`. Set `HIVEMD_GITHUB_REPOSITORY=owner/repo` on Cloudflare or to select a different shared repository. Private repositories need a read-only `HIVEMD_GITHUB_TOKEN` with Contents access. Verification checks HiveMD's access to GitHub. The next agent uses its own Git credentials to fetch the branch.
+
+Dashboard links can be refreshed or shared. Use `/app` for the Board, `/app/vault`, `/app/graph`, `/app/agents`, and `/app/models` for other tabs, and `/app/tasks/TASK-001` to open a task in the Inspector. Append `?resume=1` to open its resume instructions.
+
 After opening a PR for a task, call `link_task_pull_request` with the current lease. HiveMD links the PR, moves the task to **Review**, and releases the lease. Provide optional handoff `notes`. Use `move_to_review: false` to attach a reference and continue working.
 
 Review cards show the latest linked PR's status, CI on the PR head, and GitHub review activity. Approval recorded means an approval exists for that head. GitHub branch protections and HiveMD's existing completion rules still apply. Merging a PR leaves the task in Review until it is completed through the workspace's Evidence Gate.
@@ -303,6 +307,8 @@ The dashboard also serves these notes at `/changelog` (source: `apps/web/src/dat
 * The Task Inspector shows the saved PR status, CI summary, and last checked time when opened.
 * Vault wikilinks open note headings and show aliases. Suggestions match note paths and prefer exact matches.
 * Modal dialogs softly blur the workspace behind them.
+* Verify a checkpoint against its shared GitHub branch in Resume readiness. HiveMD distinguishes a missing branch, missing commit, and missing repository access.
+* Dashboard tabs and task inspectors have shareable URLs with refresh and browser history support.
 * The Board's **Needs attention** filter shows expired leases, resumable checkpoints, CI failures and review requests. Use **Resume available** to open the checkpoint's copyable instruction.
 * The Task Inspector shows cross-machine resume readiness and lets you copy an instruction for the selected checkpoint.
 * The mobile Board header grows to fit wrapped controls.

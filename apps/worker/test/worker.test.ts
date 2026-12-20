@@ -274,12 +274,31 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     const detailsRes = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001", {
       headers: { Authorization: `Bearer ${adminToken}` },
     }), env);
-    expect(await detailsRes.json()).toMatchObject({
+    const taskDetails = await detailsRes.json() as { checkpoints: Array<{ id: string }> };
+    expect(taskDetails).toMatchObject({
       checkpoints: [{ summary: "Cloud checkpoint", agentId: "ci-agent" }],
       git: { source: "reported", branch: "hivemd/task-001" },
       pullRequests: [{ url: pullUrl, agentId: "ci-agent" }],
       events: expect.arrayContaining([expect.objectContaining({ action: "task.pull_request_linked" })]),
     });
+
+    const checkpointId = taskDetails.checkpoints[0]!.id;
+    const remote = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      expect(String(url)).toBe("https://api.github.com/repos/example/project/branches/handoff%2Ftask-001");
+      return Response.json({ commit: { sha: "a".repeat(40) } });
+    });
+    try {
+      const verify = (taskId: string) => worker.fetch(new Request(
+        `https://hivemd.example/api/tasks/${taskId}/checkpoints/${checkpointId}/remote`,
+        { headers: { Authorization: `Bearer ${adminToken}` } }
+      ), { ...env, HIVEMD_GITHUB_REPOSITORY: "example/project" });
+      const verified = await verify("TASK-001");
+      expect(await verified.json()).toMatchObject({ status: "verified", repository: "example/project" });
+      expect((await verify("TASK-999")).status).toBe(404);
+      expect(remote).toHaveBeenCalledTimes(1);
+    } finally {
+      remote.mockRestore();
+    }
 
     const filteredTasksRes = await worker.fetch(
       new Request("https://hivemd.example/api/tasks?status=claimed", {

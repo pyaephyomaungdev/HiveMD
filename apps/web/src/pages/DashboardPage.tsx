@@ -14,29 +14,31 @@ import {
   DemoBanner,
 } from "@/components/dashboard/shell/DashboardHeader";
 import { DashboardSidebar } from "@/components/dashboard/shell/DashboardSidebar";
-import {
-  DASHBOARD_HEADING_ID,
-  type DashboardTab,
-} from "@/components/dashboard/shell/dashboard-tabs";
+import type { DashboardTab } from "@/components/dashboard/shell/dashboard-tabs";
 import { useSelfUpdate } from "@/components/dashboard/shell/useSelfUpdate";
+import { Button } from "@/components/ui/button";
 import type { DropdownOption } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { IS_DEMO_SITE } from "@/data/site";
 import type { TaskItem } from "@/data/types";
 import { useHivemark } from "@/data/use-hivemark";
-import { runViewTransition } from "@/lib/view-transition";
+import type { DashboardRoute } from "@/lib/dashboard-route";
 
 export interface DashboardPageProps {
+  route: DashboardRoute;
+  onNavigateDashboard: (route: DashboardRoute) => void;
   onNavigateLanding: () => void;
   onOpenDocs?: () => void;
 }
 
 export function DashboardPage({
+  route,
+  onNavigateDashboard,
   onNavigateLanding,
   onOpenDocs,
 }: DashboardPageProps) {
   const store = useHivemark();
-  const [activeTab, setActiveTab] = useState<DashboardTab>("board");
+  const { tab: activeTab, taskId: selectedTaskId } = route;
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -45,10 +47,9 @@ export function DashboardPage({
       return false;
     }
   });
+  const [resumeRequests, setResumeRequests] = useState(0);
   const [search, setSearch] = useState("");
   const [clusterFilter, setClusterFilter] = useState("all");
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [resumeRequest, setResumeRequest] = useState<number>();
   const [selectedVaultPath, setSelectedVaultPath] = useState<string | null>(null);
   const [selectedGraphSlug, setSelectedGraphSlug] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -57,8 +58,7 @@ export function DashboardPage({
   const { updateState, handleSelfUpdate } = useSelfUpdate(store);
 
   const selectTask = (taskId: string | null) => {
-    setResumeRequest(undefined);
-    setSelectedTaskId(taskId);
+    onNavigateDashboard({ tab: "board", taskId: taskId ?? undefined });
   };
 
   const resolveDashboardClaimModel = (task: TaskItem): string => {
@@ -181,17 +181,13 @@ export function DashboardPage({
     (store.mode === "demo" || IS_DEMO_SITE);
 
   const switchTab = (tab: DashboardTab) => {
-    runViewTransition(() => {
-      setActiveTab(tab);
-      setMobileNavOpen(false);
-    }, DASHBOARD_HEADING_ID);
+    setMobileNavOpen(false);
+    onNavigateDashboard({ tab });
   };
 
   const handleNavigateToGraphNode = (slug: string) => {
-    runViewTransition(() => {
-      setSelectedGraphSlug(slug.toLowerCase());
-      setActiveTab("graph");
-    }, DASHBOARD_HEADING_ID);
+    setSelectedGraphSlug(slug.toLowerCase());
+    switchTab("graph");
   };
 
   const handleOpenInVault = (relPathOrSlug: string) => {
@@ -202,10 +198,8 @@ export function DashboardPage({
         n.nodeType !== "phantom"
     );
     const targetPath = matched?.relPath ?? relPathOrSlug;
-    runViewTransition(() => {
-      setSelectedVaultPath(targetPath);
-      setActiveTab("vault");
-    }, DASHBOARD_HEADING_ID);
+    setSelectedVaultPath(targetPath);
+    switchTab("vault");
   };
 
   return (
@@ -268,11 +262,11 @@ export function DashboardPage({
                 <KanbanView
                   tasks={filteredTasks}
                   live={store.mode === "live"}
-                  selectedTaskId={selectedTaskId}
+                  selectedTaskId={selectedTaskId ?? null}
                   onSelectTask={(task) => selectTask(task.id)}
                   onOpenResume={(task) => {
-                    setSelectedTaskId(task.id);
-                    setResumeRequest((previous) => (previous ?? 0) + 1);
+                    setResumeRequests((count) => count + 1);
+                    onNavigateDashboard({ tab: "board", taskId: task.id, resume: true });
                   }}
                   onClaimTask={async (task) => {
                     await store.claimTask(
@@ -288,12 +282,18 @@ export function DashboardPage({
                   onEditInVault={handleOpenInVault}
                 />
               </ScrollArea>
+              {selectedTaskId && !selectedTask && !store.loading && (
+                <div role="status" className="fixed inset-x-3 bottom-3 z-20 flex items-center justify-between gap-2 rounded-md border border-hm-border bg-hm-surface p-3 text-sm lg:left-auto">
+                  <span>Task {selectedTaskId} was not found in this workspace.</span>
+                  <Button size="sm" onClick={() => selectTask(null)}>Back to Board</Button>
+                </div>
+              )}
               {selectedTask && (
                 <div className="fixed inset-y-0 right-0 z-20 w-full max-w-[480px] border-l border-hm-border bg-hm-surface shadow-[-12px_0_30px_-16px_rgba(23,22,20,0.18)] lg:static lg:z-auto lg:w-[460px] xl:w-[480px] lg:shrink-0 lg:shadow-none h-full overflow-hidden">
                   <TaskDrawer
                     key={selectedTask.id}
                     task={selectedTask}
-                    resumeRequest={resumeRequest}
+                    resumeRequest={route.resume ? resumeRequests : undefined}
                     fetchTaskDetails={store.fetchTaskDetails}
                     fetchTaskGitDiff={store.fetchTaskGitDiff}
                     fetchTaskPullRequest={store.fetchTaskPullRequest}
