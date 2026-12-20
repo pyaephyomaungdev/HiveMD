@@ -29,9 +29,9 @@ export const CHANGE_KIND_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
-    version: "unreleased",
-    date: null,
-    title: "Task checkpoints, agent handoffs and dashboard fixes",
+    version: "0.2.0",
+    date: "2026-12-20",
+    title: "Agent handoffs, review tracking and background notifications",
     changes: [
       {
         kind: "added",

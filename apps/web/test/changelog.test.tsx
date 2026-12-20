@@ -11,7 +11,7 @@ describe("changelog", () => {
   it("lists every release once, newest first", () => {
     const versions = CHANGELOG.map((release) => release.version);
     expect(new Set(versions).size).toBe(versions.length);
-    expect(versions.slice(0, 2)).toEqual(["unreleased", "0.1.12"]);
+    expect(versions.slice(0, 2)).toEqual(["0.2.0", "0.1.12"]);
 
     const tagged = CHANGELOG.filter((release) => release.date);
     const dates = tagged.map((release) => release.date!);

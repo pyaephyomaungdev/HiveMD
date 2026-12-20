@@ -305,8 +305,14 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 The dashboard also serves these notes at `/changelog` (source: `apps/web/src/data/changelog.ts`).
 
 <details open>
-<summary><strong>[Unreleased] — Task Checkpoints, Agent Handoffs & Dashboard Fixes</strong></summary>
+<summary><strong>[0.2.0] - 2026-12-20 — Agent Handoffs, Review Tracking & Background Notifications</strong></summary>
 
+* Resume preflight brings remote verification, reported checkout state, next steps and test results together in the Task Inspector.
+* Record observed pull request, CI and review changes with commit SHAs in task history.
+* Cloudflare workspaces can receive signed GitHub webhooks, save task events, and optionally recover failed webhook deliveries.
+* Opt in to Cloudflare Web Push for lease expiry, failed CI and review requests. D1 stores delivery jobs and retries failed pushes while the dashboard is closed.
+* Open checkpoint references directly in the Vault and share note or heading links. The Markdown editor fills the available height.
+* The notification inbox shows device-local read status and Cloudflare webhook alerts.
 * Hardened task scope locks on SQLite, PostgreSQL and Cloudflare D1 against simultaneous claims and directory scopes that intersect wildcard patterns.
 * Failed worktree requests release the task lease so another agent can claim the task.
 * Save progress against an active lease with `report_progress`, then use `resume_task` to claim the task with its checkpoint. The Task Inspector shows recent checkpoints, local Git commits and committed diffs. Cloud workspaces display Git metadata reported by the agent.

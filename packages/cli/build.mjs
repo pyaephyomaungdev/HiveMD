@@ -102,7 +102,7 @@ async function main() {
   const pkgVersion =
     typeof rootPkg.version === "string" && rootPkg.version.trim()
       ? rootPkg.version.trim()
-      : "0.1.12";
+      : "0.2.0";
 
   const distPkg = {
     name: "hivemd",
