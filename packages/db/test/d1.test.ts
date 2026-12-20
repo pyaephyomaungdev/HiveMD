@@ -1,3 +1,4 @@
+import { checkHandoffVerification } from "./handoff-verification-helper.js";
 import { checkPullRequestHistory } from "./pull-request-history-helper.js";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
@@ -59,6 +60,11 @@ describe("Cloudflare D1 adapter & security", () => {
     await repo.initialize();
     await checkPullRequestHistory(repo);
     await repo.close();
+  });
+
+  it("persists checkpoint verification for the next agent", async () => {
+    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
+    try { await repo.initialize(); await checkHandoffVerification(repo); } finally { await repo.close(); }
   });
 
   it("claims only one overlapping task when concurrent agents target different rows", async () => {

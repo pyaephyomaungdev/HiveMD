@@ -718,10 +718,10 @@ export async function startLocalWebServer(
       }
 
       const remoteCheckpoint = pathname.match(/^\/api\/tasks\/([^/]+)\/checkpoints\/([^/]+)\/remote$/);
-      if (method === "GET" && remoteCheckpoint) {
+      if ((method === "GET" || method === "POST") && remoteCheckpoint) {
         const checkpointId = z.string().uuid().safeParse(remoteCheckpoint[2]);
         const result = checkpointId.success
-          ? await service.verifyRemoteCommit(decodeURIComponent(remoteCheckpoint[1]!), checkpointId.data)
+          ? await service.verifyRemoteCommit(decodeURIComponent(remoteCheckpoint[1]!), checkpointId.data, method === "POST")
           : null;
         sendJson(res, result ? 200 : 404, result ?? { error: "Checkpoint not found" });
         return;

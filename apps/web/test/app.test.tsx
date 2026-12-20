@@ -451,20 +451,61 @@ describe("Hivemark Web App", () => {
       git: { commit_sha: "a".repeat(40), dirty: false, published_branch: "handoff/task" },
     };
     const fetchRemote = vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(Response.json({ status: "access_required", repository: "example/project" }))
-      .mockResolvedValueOnce(Response.json({ status: "branch_missing", repository: "example/project" }))
-      .mockResolvedValueOnce(Response.json({ status: "verified", repository: "example/project" }));
+      .mockResolvedValueOnce(Response.json({ status: "access_required", repository: "example/project", checkedAt: "2026-12-20T12:01:00.000Z", checkedBy: "agent-b" }))
+      .mockResolvedValueOnce(Response.json({ status: "branch_missing", repository: "example/project", checkedAt: "2026-12-20T12:02:00.000Z", checkedBy: "agent-b" }))
+      .mockResolvedValueOnce(Response.json({ status: "verified", repository: "example/project", checkedAt: "2026-12-20T12:03:00.000Z", checkedBy: "agent-b" }));
     render(<TaskActivity task={task} checkpoints={[checkpoint]} fetchDiff={vi.fn()} fetchPullRequest={vi.fn()} />);
     const verify = screen.getByRole("button", { name: "Verify remote commit" });
 
     fireEvent.click(verify);
     expect(await screen.findByText("Repository access needed")).toBeVisible();
     expect(fetchRemote).toHaveBeenCalledWith(`/api/tasks/${task.id}/checkpoints/${checkpoint.id}/remote`,
-      expect.objectContaining({ cache: "no-store" }));
+      expect.objectContaining({ method: "POST", cache: "no-store" }));
     fireEvent.click(verify);
     expect(await screen.findByText("Shared branch missing")).toBeVisible();
     fireEvent.click(verify);
     expect(await screen.findByText("Commit verified")).toBeVisible();
+    expect(screen.getByText(/Remote checked/)).toHaveTextContent("agent-b");
+  });
+
+  it("includes checkpoint context and saved verification times in the handoff package", async () => {
+    const task = { ...SAMPLE_TASKS[0]!, status: "ready" as const };
+    const checkpoint = {
+      id: "e2057313-0617-4c6b-86e9-ee81a373b02f", agentId: "agent-a", createdAt: "2026-12-19T12:00:00.000Z",
+      stage: "testing" as const, summary: "Implemented the draft", next_step: "Rerun tests",
+      context: { blocker: "CI unavailable", decisions: ["Keep current schema"], references: ["knowledge/schema.md#Fields"] },
+      tests: [{ command: "pnpm test", exit_code: 1, summary: "One failure", ran_at: "2026-12-19T11:55:00.000Z" }, { command: "pnpm lint", exit_code: 0 }],
+      git: { commit_sha: "a".repeat(40), dirty: false, published_branch: "handoff/task", changed_files: ["src/a.ts"], observed_at: "2026-12-19T11:59:00.000Z" },
+      remoteVerification: { status: "verified" as const, repository: "example/project", checkedAt: "2026-12-20T12:03:00.000Z", checkedBy: "agent-b" },
+    };
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: { writeText } } }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ status: "open", checkedAt: "2026-12-20T12:02:00.000Z" }));
+    render(<TaskActivity task={task} checkpoints={[checkpoint]} scope={["src/**"]} pullRequests={[{ id: "pr-1", url: "https://github.com/example/project/pull/1", agentId: "agent-a", createdAt: "2026-12-20T12:00:00.000Z", snapshot: { status: "open", checkedAt: "2026-12-20T12:02:00.000Z" } }]} fetchDiff={vi.fn()} fetchPullRequest={vi.fn()} />);
+    expect(screen.getByText("Commit verified")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Resume from checkpoint" }));
+    expect(screen.getByText("Handoff package")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Copy resume instruction" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    const text = writeText.mock.calls[0]![0] as string;
+    for (const value of [checkpoint.id, checkpoint.createdAt, checkpoint.summary, checkpoint.context.blocker, checkpoint.context.decisions[0], checkpoint.context.references[0], checkpoint.tests[0]!.command, checkpoint.tests[0]!.ran_at, checkpoint.git.changed_files[0], checkpoint.git.observed_at, checkpoint.remoteVerification.checkedAt, "agent-b", "src/**", "https://github.com/example/project/pull/1", "2026-12-20T12:02:00.000Z"]) expect(text).toContain(value);
+    expect(text).toContain("run time not recorded");
+    expect(text).toContain("recheck before editing");
+  });
+
+  it("keeps the previous check time when a recheck cannot be saved", async () => {
+    const task = { ...SAMPLE_TASKS[0]!, status: "ready" as const };
+    const checkpoint = {
+      id: "e2057313-0617-4c6b-86e9-ee81a373b02f", agentId: "agent-a", createdAt: "2026-12-19T12:00:00.000Z",
+      stage: "testing" as const, summary: "Saved", next_step: "Test", git: { commit_sha: "a".repeat(40), dirty: false, published_branch: "handoff/task" },
+      remoteVerification: { status: "verified" as const, checkedAt: "2026-12-20T12:03:00.000Z", checkedBy: "agent-b" },
+    };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 403 }));
+    render(<TaskActivity task={task} checkpoints={[checkpoint]} fetchDiff={vi.fn()} fetchPullRequest={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Verify remote commit" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Agent access is required");
+    expect(screen.getByText("Commit verified")).toBeVisible();
+    expect(screen.getByText(/Remote checked/)).toHaveTextContent("agent-b");
   });
 
   it("opens the task inspector when clicking anywhere on a Kanban card", async () => {

@@ -31,8 +31,16 @@ export const CHANGELOG: ChangelogRelease[] = [
   {
     version: "unreleased",
     date: null,
-    title: "Integration health and setup",
+    title: "Handoff verification and integration health",
     changes: [
+      {
+        kind: "added",
+        text: "Task Inspector handoff packages collect scope, PR links, checkpoint context, test results, reported Git state and saved remote verification with its check time for the next agent",
+      },
+      {
+        kind: "added",
+        text: "Agents can save a timestamped remote checkpoint check with the local and Cloudflare `verify_remote_commit` MCP tool; saved checks are included in checkpoints returned by `get_task` and `resume_task`",
+      },
       {
         kind: "added",
         text: "Send a background test push to the current device and track whether it is queued, retrying, or accepted by the push service",

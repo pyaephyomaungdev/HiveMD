@@ -125,6 +125,7 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     expect(mcpText).toContain("claim_next_task");
     expect(mcpText).toContain("write_vault_note");
     expect(mcpText).toContain("report_progress");
+    expect(mcpText).toContain("verify_remote_commit");
     expect(mcpText).toContain("resume_task");
 
     // 6. Invalid role on POST /api/auth/tokens is rejected (400)
@@ -237,7 +238,8 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
             summary: "Cloud checkpoint",
             next_step: "Finish smoke test",
             context: { references: ["knowledge/smoke-test.md"] },
-            git: { branch: "hivemd/task-001", commit_sha: "a".repeat(40), dirty: false, published_branch: "handoff/task-001" },
+            tests: [{ command: "pnpm test", exit_code: 0, ran_at: "2026-12-19T12:00:00.000Z" }],
+            git: { branch: "hivemd/task-001", commit_sha: "a".repeat(40), dirty: false, observed_at: "2026-12-19T12:01:00.000Z", published_branch: "handoff/task-001" },
           },
         },
       }),
@@ -276,7 +278,7 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     }), env);
     const taskDetails = await detailsRes.json() as { checkpoints: Array<{ id: string }> };
     expect(taskDetails).toMatchObject({
-      checkpoints: [{ summary: "Cloud checkpoint", agentId: "ci-agent" }],
+      checkpoints: [{ summary: "Cloud checkpoint", agentId: "ci-agent", tests: [{ ran_at: "2026-12-19T12:00:00.000Z" }], git: { observed_at: "2026-12-19T12:01:00.000Z" } }],
       git: { source: "reported", branch: "hivemd/task-001" },
       pullRequests: [{ url: pullUrl, agentId: "ci-agent" }],
       events: expect.arrayContaining([expect.objectContaining({ action: "task.pull_request_linked" })]),
@@ -294,8 +296,15 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
       ), { ...env, HIVEMD_GITHUB_REPOSITORY: "example/project" });
       const verified = await verify("TASK-001");
       expect(await verified.json()).toMatchObject({ status: "verified", repository: "example/project" });
+      const saved = await worker.fetch(new Request(`https://hivemd.example/api/tasks/TASK-001/checkpoints/${checkpointId}/remote`, { method: "POST", headers: { Authorization: `Bearer ${adminToken}` } }), { ...env, HIVEMD_GITHUB_REPOSITORY: "example/project" });
+      const savedResult = await saved.json();
+      expect(savedResult).toMatchObject({ status: "verified", checkedAt: expect.any(String), checkedBy: expect.any(String) });
+      const reread = await worker.fetch(new Request("https://hivemd.example/api/tasks/TASK-001", { headers: { Authorization: `Bearer ${adminToken}` } }), env);
+      expect(await reread.json()).toMatchObject({ checkpoints: [{ id: checkpointId, remoteVerification: savedResult }] });
+      const mcpVerify = await worker.fetch(new Request("https://hivemd.example/api/mcp", { method: "POST", headers: { Authorization: `Bearer ${adminToken}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 80, method: "tools/call", params: { name: "verify_remote_commit", arguments: { task_id: "TASK-001", checkpoint_id: checkpointId } } }) }), { ...env, HIVEMD_GITHUB_REPOSITORY: "example/project" });
+      expect(await mcpVerify.text()).toContain("checkedAt");
       expect((await verify("TASK-999")).status).toBe(404);
-      expect(remote).toHaveBeenCalledTimes(1);
+      expect(remote).toHaveBeenCalledTimes(3);
     } finally {
       remote.mockRestore();
     }

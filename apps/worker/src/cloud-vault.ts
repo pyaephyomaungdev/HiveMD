@@ -45,6 +45,7 @@ import {
   listTaskReviews,
   listTaskActivityEvents,
   recordTaskProgress,
+  recordRemoteCommitVerification,
   reportedTaskGit,
   type D1DatabaseLike,
   type ListTasksFilter,
@@ -878,12 +879,13 @@ export class CloudHivemarkService {
     return recordTaskProgress(this.repo, this.workspace.id, this.defaultAgentId, input);
   }
 
-  async verifyRemoteCommit(taskId: string, checkpointId: string) {
+  async verifyRemoteCommit(taskId: string, checkpointId: string, save = false, actor = "dashboard") {
     const task = await this.repo.getTask(this.workspace.id, taskId);
     if (!task) return null;
     const checkpoint = await findTaskCheckpoint(this.repo, this.workspace.id, task.id, checkpointId);
     if (!checkpoint) return null;
-    return verifyGitHubCheckpoint(checkpoint.git, this.github ?? {});
+    const result = await verifyGitHubCheckpoint(checkpoint.git, this.github ?? {});
+    return save ? recordRemoteCommitVerification(this.repo, this.workspace.id, task.id, checkpoint.id, result, actor) : result;
   }
 
   async resumeTask(input: ResumeTaskInput) {

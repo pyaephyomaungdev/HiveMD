@@ -367,7 +367,8 @@ const UploadVaultAssetBodySchema = z.object({
 
 function createWorkerMcpServer(
   service: CloudHivemarkService,
-  readOnly: boolean
+  readOnly: boolean,
+  actor: string
 ): McpServer {
   const server = new McpServer({ name: "hivemd", version: "0.2.0" });
   const assertWrite = () => {
@@ -643,6 +644,22 @@ function createWorkerMcpServer(
       } catch (error) {
         return fail(error);
       }
+    }
+  );
+
+  server.registerTool(
+    "verify_remote_commit",
+    {
+      description: "Check whether a checkpoint commit is on its shared GitHub branch and save the result and check time for the next agent. This does not check the next agent's repository access.",
+      inputSchema: { task_id: z.string().trim().min(1).max(64), checkpoint_id: z.string().uuid() },
+    },
+    async (args) => {
+      try {
+        assertWrite();
+        const result = await service.verifyRemoteCommit(args.task_id, args.checkpoint_id, true, actor);
+        if (!result) throw new Error("Checkpoint not found for this task.");
+        return ok(result);
+      } catch (error) { return fail(error); }
     }
   );
 
@@ -1216,7 +1233,8 @@ async function handleApiRequest(
         });
         const mcpServer = createWorkerMcpServer(
           service,
-          principal.role === "viewer"
+          principal.role === "viewer",
+          principal.subject
         );
         await mcpServer.connect(transport);
         return await transport.handleRequest(request);
@@ -1343,10 +1361,10 @@ async function handleApiRequest(
         return withCors(jsonResponse(details ?? { error: "NotFound" }, details ? 200 : 404));
       }
       const remoteCheckpoint = pathname.match(/^\/api\/tasks\/([^/]+)\/checkpoints\/([^/]+)\/remote$/);
-      if (request.method === "GET" && remoteCheckpoint) {
+      if ((request.method === "GET" || request.method === "POST") && remoteCheckpoint) {
         const checkpointId = z.string().uuid().safeParse(remoteCheckpoint[2]);
         const result = checkpointId.success
-          ? await service.verifyRemoteCommit(decodeURIComponent(remoteCheckpoint[1]!), checkpointId.data)
+          ? await service.verifyRemoteCommit(decodeURIComponent(remoteCheckpoint[1]!), checkpointId.data, request.method === "POST", principal.subject)
           : null;
         return withCors(jsonResponse(result ?? { error: "NotFound" }, result ? 200 : 404));
       }

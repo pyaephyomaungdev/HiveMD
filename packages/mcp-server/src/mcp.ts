@@ -427,6 +427,22 @@ export function createHivemarkMcpServer(
   );
 
   server.registerTool(
+    "verify_remote_commit",
+    {
+      description: "Check whether a checkpoint commit is on its shared GitHub branch and save the result and check time for the next agent. Repository access is checked by HiveMD, not by the next agent's machine.",
+      inputSchema: { task_id: z.string().trim().min(1).max(64), checkpoint_id: z.string().uuid() },
+    },
+    async (args) => {
+      try {
+        assertWritable();
+        const result = await service.verifyRemoteCommit(args.task_id, args.checkpoint_id, true, service.defaultAgentId);
+        if (!result) throw new Error("Checkpoint not found for this task.");
+        return toJsonText(result);
+      } catch (error) { return toErrorResult(error); }
+    }
+  );
+
+  server.registerTool(
     "resume_task",
     {
       description: "Claim a specific task and read its saved checkpoint. Stop the previous agent before reusing its local worktree. Review the returned next_step and Git state before editing.",

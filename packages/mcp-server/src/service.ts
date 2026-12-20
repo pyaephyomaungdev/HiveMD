@@ -72,6 +72,7 @@ import {
   listTaskReviews,
   listTaskActivityEvents,
   recordTaskProgress,
+  recordRemoteCommitVerification,
   reportedTaskGit,
   type HivemarkRepository,
   type ScopeConflict,
@@ -574,12 +575,13 @@ export class HivemarkService {
         ...(git.headSha && { commit_sha: git.headSha }),
         ...(publishedBranch && { published_branch: publishedBranch }),
         ...(git.dirty !== undefined && { dirty: git.dirty }),
+        observed_at: new Date().toISOString(),
         changed_files: git.files,
       },
     });
   }
 
-  async verifyRemoteCommit(taskId: string, checkpointId: string) {
+  async verifyRemoteCommit(taskId: string, checkpointId: string, save = false, actor = "dashboard") {
     this.ensureInitialized();
     const task = await this.repo.getTask(this.workspace.id, taskId);
     if (!task) return null;
@@ -588,7 +590,8 @@ export class HivemarkService {
     const access = this.githubAccess;
     const configured = access.repository?.trim();
     const repository = configured || await readOriginGitHubRepository(this.defaultRepoRoot);
-    return verifyGitHubCheckpoint(checkpoint.git, { repository, token: configured ? access.token : undefined });
+    const result = await verifyGitHubCheckpoint(checkpoint.git, { repository, token: configured ? access.token : undefined });
+    return save ? recordRemoteCommitVerification(this.repo, this.workspace.id, task.id, checkpoint.id, result, actor) : result;
   }
 
   async resumeTask(input: ResumeTaskInput) {

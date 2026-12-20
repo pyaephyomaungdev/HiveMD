@@ -1,3 +1,4 @@
+import { checkHandoffVerification } from "./handoff-verification-helper.js";
 import { checkPullRequestHistory } from "./pull-request-history-helper.js";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -57,6 +58,11 @@ describe("SqliteHivemarkRepository", () => {
     const repo = new SqliteHivemarkRepository(":memory:");
     await checkPullRequestHistory(repo);
     await repo.close();
+  });
+
+  it("persists checkpoint verification for the next agent", async () => {
+    const repo = new SqliteHivemarkRepository(":memory:");
+    try { await checkHandoffVerification(repo); } finally { await repo.close(); }
   });
 
   it("defaults createHivemarkDb to embedded SQLite inside .hivemark/hivemark.db", async () => {

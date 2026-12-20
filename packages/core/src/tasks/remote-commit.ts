@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { TaskCheckpoint } from "./progress.js";
 
+export const RemoteCommitVerificationSchema = z.object({
+  status: z.enum(["verified", "branch_missing", "access_required", "commit_not_on_branch", "repository_unconfigured", "checkpoint_incomplete", "unavailable"]),
+  repository: z.string().optional(), branch: z.string().optional(), commitSha: z.string().optional(), headSha: z.string().optional(),
+});
+
 export interface RemoteCommitVerification {
   status: "verified" | "branch_missing" | "access_required" | "commit_not_on_branch"
     | "repository_unconfigured" | "checkpoint_incomplete" | "unavailable";

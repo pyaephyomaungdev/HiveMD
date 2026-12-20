@@ -187,6 +187,8 @@ export interface RemoteCommitVerification {
   branch?: string;
   commitSha?: string;
   headSha?: string;
+  checkedAt?: string;
+  checkedBy?: string;
 }
 
 export interface TaskCheckpoint {
@@ -197,8 +199,9 @@ export interface TaskCheckpoint {
   summary: string;
   next_step: string;
   context?: { decisions?: string[]; references?: string[]; blocker?: string };
-  tests?: Array<{ command: string; exit_code: number; summary?: string }>;
-  git?: { branch?: string; base_sha?: string; commit_sha?: string; published_branch?: string; dirty?: boolean; changed_files?: string[] };
+  tests?: Array<{ command: string; exit_code: number; summary?: string; ran_at?: string }>;
+  git?: { branch?: string; base_sha?: string; commit_sha?: string; published_branch?: string; dirty?: boolean; observed_at?: string; changed_files?: string[] };
+  remoteVerification?: RemoteCommitVerification & { checkedAt: string; checkedBy: string };
 }
 
 export interface TaskGitActivity {

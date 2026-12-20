@@ -228,6 +228,8 @@ The Inspector shows the last saved GitHub status, CI summary and check time when
 
 Public GitHub repositories work in standalone, Nest and Cloudflare. For a private repository, set `HIVEMD_GITHUB_REPOSITORY=owner/repo` and `HIVEMD_GITHUB_TOKEN` on the backend. Use a fine-grained token scoped to that repository with read access to Pull requests, Contents, Checks, and Commit statuses. For a Cloudflare Worker, configure the token as a Worker secret. Users can still open saved links directly on GitHub when HiveMD has no repository credentials.
 
+A checkpoint's **Handoff package** gathers the task scope and linked PRs alongside the checkpoint summary, next step, decisions, references, blockers, changed files and reported tests. **Verify remote commit** saves a GitHub branch check and its time to the workspace; the same check is returned with the checkpoint by `get_task` and `resume_task`. Agents can run `verify_remote_commit` themselves. This verifies what HiveMD could access at that moment, not the next agent's credentials or current checkout. Recheck before editing. Agents can report test run times using `tests[].ran_at` and checkout observation time using `git.observed_at`; missing times remain unknown. Local Git inspection records its observation time automatically.
+
 ### Background notifications on Cloudflare
 
 Open **Notifications → Integration health & setup** as a workspace administrator to check repository access, webhook and recovery configuration, the most recent received webhook, and background push configuration. The panel includes setup steps and a browser notification test. Configuration status only confirms the settings are present; it does not prove GitHub delivery or background push is working. Send a real GitHub event for a linked PR and check the task timeline and inbox to verify the complete flow. The browser test requires the page to be open and does not test background push. Local server webhook and background push support is not available yet.
@@ -307,8 +309,9 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 The dashboard also serves these notes at `/changelog` (source: `apps/web/src/data/changelog.ts`).
 
 <details open>
-<summary><strong>[Unreleased] — Integration Health & Setup</strong></summary>
+<summary><strong>[Unreleased] — Handoff Verification & Integration Health</strong></summary>
 
+* Review and copy a checkpoint handoff package with saved context, reported tests, Git state and timestamped remote verification. Agents can save a check using the `verify_remote_commit` MCP tool.
 * Check Cloudflare repository access, webhook and recovery settings, received events and background push configuration in Notifications. The setup guide and browser notification test distinguish configured settings from verified delivery.
 * Send a background test push to the current device and check queued, retrying, or push-service-accepted status.
 
