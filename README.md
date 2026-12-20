@@ -230,6 +230,8 @@ Public GitHub repositories work in standalone, Nest and Cloudflare. For a privat
 
 ### Background notifications on Cloudflare
 
+Open **Notifications → Integration health & setup** as a workspace administrator to check repository access, webhook and recovery configuration, the most recent received webhook, and background push configuration. The panel includes setup steps and a browser notification test. Configuration status only confirms the settings are present; it does not prove GitHub delivery or background push is working. Send a real GitHub event for a linked PR and check the task timeline and inbox to verify the complete flow. The browser test requires the page to be open and does not test background push. Local server webhook and background push support is not available yet.
+
 The Cloudflare Worker can deliver selected lease-expiry, CI-failure and review-request alerts while the dashboard is closed. Set `HIVEMD_GITHUB_REPOSITORY` to `owner/repo` and set `HIVEMD_GITHUB_WEBHOOK_SECRET` as a Worker secret. Configure a GitHub webhook pointing to `https://YOUR-HOST/api/webhooks/github` with that secret and subscribe to pull request, pull request review, check run, check suite and status events.
 
 Generate a VAPID key pair using `npx web-push generate-vapid-keys --json`. Configure the public key as `HIVEMD_VAPID_PUBLIC_KEY`, the private key as the Worker secret `HIVEMD_VAPID_PRIVATE_KEY`, and a contact such as `mailto:admin@example.com` as `HIVEMD_VAPID_SUBJECT`. Never commit the private key. Deploy the Worker with the cron trigger in `wrangler.jsonc` enabled.
@@ -303,6 +305,13 @@ You **never need to re-clone** HiveMD to update, and your `.hivemd/vault/` Markd
 ## Changelog
 
 The dashboard also serves these notes at `/changelog` (source: `apps/web/src/data/changelog.ts`).
+
+<details open>
+<summary><strong>[Unreleased] — Integration Health & Setup</strong></summary>
+
+* Check Cloudflare repository access, webhook and recovery settings, received events and background push configuration in Notifications. The setup guide and browser notification test distinguish configured settings from verified delivery.
+
+</details>
 
 <details open>
 <summary><strong>[0.2.0] - 2026-12-20 — Agent Handoffs, Review Tracking & Background Notifications</strong></summary>

@@ -1053,6 +1053,33 @@ async function handleApiRequest(
       const pushSubject = pathname.startsWith("/api/push/")
         ? principal.tokenId ? `token:${principal.tokenId}` : `${principal.mode}:${await sha256Hex((principal.mode === "admin_token" ? env.HIVEMARK_ADMIN_TOKEN : env.HIVEMARK_AGENT_API_TOKEN)?.trim() ?? "")}`
         : "";
+      if (pathname === "/api/integrations/health" && request.method === "GET") {
+        if (principal.role !== "admin") return jsonResponse({ message: "Administrator access required." }, 403);
+        await ensureGitHubRecoveryTables(env.DB);
+        const repository = env.HIVEMD_GITHUB_REPOSITORY?.trim() ?? "";
+        const validRepository = /^[a-z\d][a-z\d-]{0,38}\/[a-z\d_.-]{1,100}$/i.test(repository) && ![".", ".."].includes(repository.split("/")[1] ?? "");
+        let repositoryAccess: "ok" | "error" | "not_checked" = "not_checked";
+        if (validRepository) {
+          try {
+            const headers: Record<string, string> = { Accept: "application/vnd.github+json", "User-Agent": "HiveMD", "X-GitHub-Api-Version": "2022-11-28" };
+            if (env.HIVEMD_GITHUB_TOKEN) headers.Authorization = `Bearer ${env.HIVEMD_GITHUB_TOKEN}`;
+            const response = await fetch(`https://api.github.com/repos/${repository}`, { headers, redirect: "error", signal: AbortSignal.timeout(5000) });
+            repositoryAccess = response.ok ? "ok" : "error";
+          } catch { repositoryAccess = "error"; }
+        }
+        const last = await env.DB.prepare("SELECT MAX(received_at) AS received_at FROM github_webhook_events WHERE workspace_id = ? AND lower(repository) = ?").bind(workspace.id, repository.toLowerCase()).first<{ received_at: number | null }>();
+        const recoveryConfigured = Boolean(env.HIVEMD_GITHUB_WEBHOOK_SECRET) && isGitHubRecoveryConfigured({ repository, hookId: env.HIVEMD_GITHUB_WEBHOOK_ID, token: env.HIVEMD_GITHUB_WEBHOOK_TOKEN });
+        const source = `${repository.toLowerCase()}:${env.HIVEMD_GITHUB_WEBHOOK_ID ?? ""}`;
+        const scan = recoveryConfigured ? await env.DB.prepare("SELECT last_status, last_checked_at FROM github_webhook_scan WHERE workspace_id = ? AND source = ?").bind(workspace.id, source).first<{ last_status: number | null; last_checked_at: number | null }>() : null;
+        return jsonResponse({
+          platform: "cloudflare",
+          repository: { configured: validRepository, access: repositoryAccess },
+          webhook: { configured: validRepository && Boolean(env.HIVEMD_GITHUB_WEBHOOK_SECRET), lastReceivedAt: last?.received_at ? new Date(last.received_at).toISOString() : null },
+          recovery: { configured: recoveryConfigured, lastStatus: scan?.last_status ?? null, lastCheckedAt: scan?.last_checked_at ? new Date(scan.last_checked_at).toISOString() : null },
+          push: { configured: Boolean(env.HIVEMD_VAPID_PUBLIC_KEY && env.HIVEMD_VAPID_PRIVATE_KEY && env.HIVEMD_VAPID_SUBJECT) },
+          checkedAt: new Date().toISOString(),
+        });
+      }
       if (pathname === "/api/push/config" && request.method === "GET") {
         const configured = Boolean(env.HIVEMD_VAPID_PUBLIC_KEY && env.HIVEMD_VAPID_PRIVATE_KEY && env.HIVEMD_VAPID_SUBJECT);
         return jsonResponse({ publicKey: configured ? env.HIVEMD_VAPID_PUBLIC_KEY : null });

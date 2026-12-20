@@ -1,3 +1,4 @@
+import { IntegrationHealth } from "@/components/dashboard/IntegrationHealth";
 import { useEffect, useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Bell } from "lucide-react";
@@ -264,7 +265,7 @@ export function AttentionNotifications({ live }: { live: boolean }) {
 
   return <details className="relative">
     <summary className="flex h-8 cursor-pointer list-none items-center gap-1 rounded-md border border-hm-border px-2 text-[12px] text-hm-ink-muted" aria-label="Attention notification settings"><Bell className="h-4 w-4" /> Notifications</summary>
-    <div className="absolute right-0 z-30 mt-1 w-64 rounded-md border border-hm-border bg-hm-surface p-3 text-[12px] shadow-lg">
+    <ScrollArea className="absolute right-0 z-30 mt-1 max-h-[min(80vh,42rem)] w-72 max-w-[calc(100vw-2rem)] rounded-md border border-hm-border bg-hm-surface text-[12px] shadow-lg" viewportClassName="max-h-[min(80vh,42rem)] p-3">
       <p className="mb-2 font-medium">Notify me about</p>
       {(Object.keys(labels) as Reason[]).map((reason) => <label key={reason} className="flex items-center gap-2 py-1"><input type="checkbox" checked={preferences[reason]} disabled={!live || permission === "unsupported"} onChange={(event) => void toggle(reason, event.target.checked)} />{labels[reason]}</label>)}
       <div className="mt-3 border-t border-hm-border pt-2">
@@ -288,6 +289,7 @@ export function AttentionNotifications({ live }: { live: boolean }) {
       {permission === "unsupported" && <p role="status">Browser notifications are unavailable.</p>}
       {!live && <p role="status">Notifications require a connected workspace.</p>}
       {error && <p role="status">{error}</p>}
-    </div>
+      <IntegrationHealth live={live} />
+    </ScrollArea>
   </details>;
 }

@@ -564,6 +564,13 @@ describe("webhook to background push", () => {
       const signature = Buffer.from(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body))).toString("hex");
       const webhook = await worker.fetch(new Request("https://hivemd.example/api/webhooks/github", { method: "POST", headers: { "x-hub-signature-256": `sha256=${signature}`, "x-github-delivery": "1234-abcd", "x-github-event": "check_run" }, body }), env);
       expect(webhook.status).toBe(200);
+      const inbox = await worker.fetch(new Request("https://hivemd.example/api/notifications", { headers: { Authorization: `Bearer ${admin}` } }), env);
+      expect(await inbox.json()).toMatchObject({ notifications: [{ taskId: "TASK-001", reason: "ci" }] });
+      // GitHub redeliveries must not create duplicate inbox events or pushes.
+      const repeated = await worker.fetch(new Request("https://hivemd.example/api/webhooks/github", { method: "POST", headers: { "x-hub-signature-256": `sha256=${signature}`, "x-github-delivery": "1234-abcd", "x-github-event": "check_run" }, body }), env);
+      expect(repeated.status).toBe(200);
+      const inboxAfterRetry = await worker.fetch(new Request("https://hivemd.example/api/notifications", { headers: { Authorization: `Bearer ${admin}` } }), env);
+      expect((await inboxAfterRetry.json() as { notifications: unknown[] }).notifications).toHaveLength(1);
       expect(push).not.toHaveBeenCalled();
       now.mockReturnValue(base + 2000);
       await worker.scheduled({}, env);
@@ -623,4 +630,32 @@ it("honors GitHub webhook delivery API rate limits between scheduled runs", asyn
     await worker.scheduled({}, env);
     expect(github).toHaveBeenCalledTimes(2);
   } finally { now.mockRestore(); github.mockRestore(); }
+});
+
+describe("integration health", () => {
+  it("reports setup and observed delivery without exposing secrets", async () => {
+    const db = createSqliteBackedD1Mock();
+    const admin = "hmd_admin_worker_secret_token_32chars_minimum";
+    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: admin, HIVEMARK_AGENT_API_TOKEN: "hmd_agent_worker_secret_token_32chars_minimum" };
+    const check = () => worker.fetch(new Request("https://hivemd.example/api/integrations/health", { headers: { Authorization: `Bearer ${admin}` } }), env);
+    expect((await worker.fetch(new Request("https://hivemd.example/api/integrations/health"), env)).status).toBe(401);
+    expect((await worker.fetch(new Request("https://hivemd.example/api/integrations/health", { headers: { Authorization: `Bearer ${env.HIVEMARK_AGENT_API_TOKEN}` } }), env)).status).toBe(403);
+    const initial = await check();
+    expect(initial.status).toBe(200);
+    expect(await initial.json()).toMatchObject({ repository: { configured: false, access: "not_checked" }, webhook: { configured: false, lastReceivedAt: null }, recovery: { configured: false }, push: { configured: false } });
+    Object.assign(env, { HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_TOKEN: "private-token", HIVEMD_GITHUB_WEBHOOK_SECRET: "webhook-secret", HIVEMD_GITHUB_WEBHOOK_ID: "42", HIVEMD_GITHUB_WEBHOOK_TOKEN: "recovery-secret", HIVEMD_VAPID_PUBLIC_KEY: "public", HIVEMD_VAPID_PRIVATE_KEY: "private", HIVEMD_VAPID_SUBJECT: "mailto:admin@example.com" });
+    const github = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    try {
+      const workspace = await db.prepare("SELECT id FROM workspaces LIMIT 1").first<{ id: string }>();
+      await db.prepare("INSERT INTO github_webhook_events (workspace_id, delivery_id, event, repository, pull_numbers, details, received_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(workspace!.id, "event", "check_run", "example/project", "[]", "{}", 1735689600000).run();
+      const response = await check();
+      const text = await response.text();
+      expect(JSON.parse(text)).toMatchObject({ repository: { configured: true, access: "ok" }, webhook: { configured: true, lastReceivedAt: "2025-01-01T00:00:00.000Z" }, recovery: { configured: true }, push: { configured: true } });
+      expect(text).not.toContain("private-token");
+      expect(text).not.toContain("webhook-secret");
+      expect(text).not.toContain("recovery-secret");
+      github.mockResolvedValueOnce(new Response(null, { status: 403 }));
+      expect(await (await check()).json()).toMatchObject({ repository: { access: "error" } });
+    } finally { github.mockRestore(); }
+  });
 });

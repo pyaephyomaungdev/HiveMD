@@ -99,6 +99,17 @@ describe("path-scope locks + task worktrees", () => {
       expect(portableReport.data.checkpoint.git).toMatchObject({
         commit_sha: head, dirty: false, published_branch: publishedBranch,
       });
+      // A second checkout can fetch exactly the commit recorded in the handoff.
+      const remote = await mkdtemp(path.join(os.tmpdir(), "hm-handoff-remote-"));
+      const second = await mkdtemp(path.join(os.tmpdir(), "hm-handoff-next-"));
+      tempDirs.push(remote, second);
+      git(remote, "init", "--bare", "-q");
+      git(checkout, "push", "-q", remote, `HEAD:refs/heads/${publishedBranch}`);
+      git(second, "init", "-q");
+      git(second, "fetch", "-q", remote, `refs/heads/${publishedBranch}`);
+      git(second, "checkout", "-q", "--detach", "FETCH_HEAD");
+      expect(git(second, "rev-parse", "HEAD")).toBe(portableReport.data.checkpoint.git.commit_sha);
+      expect(await readFile(path.join(second, "README.md"), "utf8")).toBe("Documented feature\n");
 
       await writeFile(path.join(checkout, "README.md"), "Documented feature\nUncommitted detail\n");
       const saved = await call("report_progress", report);
