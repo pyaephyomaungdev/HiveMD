@@ -4,7 +4,7 @@ import { runInNewContext } from "node:vm";
 import { expect, it, vi } from "vitest";
 
 it("shows a push notification without open windows and opens the task on click", async () => {
-  type TestEvent = { data?: { json: () => unknown }; notification?: { data: { taskId: string }; close: () => void }; waitUntil: (promise: Promise<unknown>) => void };
+  type TestEvent = { data?: { json: () => unknown }; notification?: { data: { taskId?: string; test?: boolean }; close: () => void }; waitUntil: (promise: Promise<unknown>) => void };
   const listeners: Record<string, (event: TestEvent) => void> = {};
   const showNotification = vi.fn().mockResolvedValue(undefined);
   const openWindow = vi.fn().mockResolvedValue(undefined);
@@ -24,4 +24,10 @@ it("shows a push notification without open windows and opens the task on click",
   listeners.notificationclick!({ notification: { data: { taskId: "TASK-001" }, close: vi.fn() }, waitUntil: (promise: Promise<unknown>) => { clickWork = promise; } });
   await clickWork;
   expect(openWindow).toHaveBeenCalledWith("https://hivemd.example/app/tasks/TASK-001");
+  listeners.push!({ data: { json: () => ({ workspaceId: "workspace", taskId: "", reason: "test" }) }, waitUntil: (promise: Promise<unknown>) => { pushWork = promise; } });
+  await pushWork;
+  expect(showNotification).toHaveBeenCalledWith("HiveMD test notification", expect.objectContaining({ body: "Background push reached this browser." }));
+  listeners.notificationclick!({ notification: { data: { test: true }, close: vi.fn() }, waitUntil: (promise: Promise<unknown>) => { clickWork = promise; } });
+  await clickWork;
+  expect(openWindow).toHaveBeenCalledWith("https://hivemd.example/app");
 });

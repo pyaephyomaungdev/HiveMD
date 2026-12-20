@@ -236,7 +236,7 @@ The Cloudflare Worker can deliver selected lease-expiry, CI-failure and review-r
 
 Generate a VAPID key pair using `npx web-push generate-vapid-keys --json`. Configure the public key as `HIVEMD_VAPID_PUBLIC_KEY`, the private key as the Worker secret `HIVEMD_VAPID_PRIVATE_KEY`, and a contact such as `mailto:admin@example.com` as `HIVEMD_VAPID_SUBJECT`. Never commit the private key. Deploy the Worker with the cron trigger in `wrangler.jsonc` enabled.
 
-In the dashboard, select alert types under **Notifications** and choose **Enable background notifications** on each browser. The Worker queues matching events in D1 and checks the queue every minute. Failed delivery attempts retry with backoff; an expired push subscription is removed. Delivery is at least once, so a retry after a lost acknowledgement can repeat a notification. The browser needs permission for notifications and the workspace server must remain available. Local server webhooks and background delivery are not yet supported.
+In the dashboard, select alert types under **Notifications** and choose **Enable background notifications** on each browser. Use **Send test push** to queue a test for that device; the status shows queued, retrying, or accepted by the push service. You can close and reopen the dashboard to check it. Acceptance does not prove that the browser displayed the notification. The Worker queues matching events in D1 and checks the queue every minute. Failed delivery attempts retry with backoff; an expired push subscription is removed. Delivery is at least once, so a retry after a lost acknowledgement can repeat a notification. The browser needs permission for notifications and the workspace server must remain available. Local server webhooks and background delivery are not yet supported.
 
 GitHub does not automatically retry failed webhook deliveries. To enable scheduled recovery, set `HIVEMD_GITHUB_WEBHOOK_ID` to the repository webhook ID and configure `HIVEMD_GITHUB_WEBHOOK_TOKEN` as a Worker secret using a fine-grained token scoped to that repository with Webhooks read and write permission. The Worker scans delivery history and requests redelivery with backoff, stopping after the signed event is recorded. GitHub permits redelivery of deliveries from the last three days. Without these settings, failed GitHub deliveries can be redelivered from GitHub's webhook delivery history.
 
@@ -310,6 +310,7 @@ The dashboard also serves these notes at `/changelog` (source: `apps/web/src/dat
 <summary><strong>[Unreleased] — Integration Health & Setup</strong></summary>
 
 * Check Cloudflare repository access, webhook and recovery settings, received events and background push configuration in Notifications. The setup guide and browser notification test distinguish configured settings from verified delivery.
+* Send a background test push to the current device and check queued, retrying, or push-service-accepted status.
 
 </details>
 
