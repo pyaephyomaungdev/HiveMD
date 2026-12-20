@@ -29,6 +29,21 @@ export const CHANGE_KIND_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "unreleased",
+    date: null,
+    title: "Integration health and setup",
+    changes: [
+      {
+        kind: "added",
+        text: "Workspace administrators can check Cloudflare GitHub repository access, webhook and recovery settings, recent deliveries, and background push configuration from Notifications",
+      },
+      {
+        kind: "added",
+        text: "The Notifications menu includes an integration setup guide and a browser notification test, with clear limits on what configuration and the test verify",
+      },
+    ],
+  },
+  {
     version: "0.2.0",
     date: "2026-12-20",
     title: "Agent handoffs, review tracking and background notifications",
