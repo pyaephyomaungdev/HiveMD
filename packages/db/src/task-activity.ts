@@ -104,7 +104,13 @@ export async function listTaskActivityEvents(repo: HivemarkRepository, workspace
     repo.listLogs(workspaceId, { taskId, limit: 50 }),
     repo.listLogs(workspaceId, { taskId, action: PR_ACTION, limit: 100 }),
   ]);
-  const events: TaskActivityEvent[] = logs.map(toActivity);
+  const events: TaskActivityEvent[] = logs.map((log) => {
+    const activity = toActivity(log);
+    if (log.action !== "task.github_webhook") return activity;
+    const { event, action, repository, details } = log.payload;
+    if (typeof event !== "string" || typeof repository !== "string" || !details || typeof details !== "object" || Array.isArray(details)) return activity;
+    return { ...activity, githubEvent: { event, ...(typeof action === "string" ? { action } : {}), repository, details } };
+  });
   for (const log of pullRequestLogs) {
     const url = PullRequestUrlSchema.safeParse(log.payload.url);
     if (!url.success || !Array.isArray(log.payload.history)) continue;

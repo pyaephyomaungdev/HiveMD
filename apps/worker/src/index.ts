@@ -1,3 +1,4 @@
+import { handleGitHubWebhook } from "./github-webhook.js";
 import {
   McpServer,
   ResourceTemplate,
@@ -41,6 +42,7 @@ export interface Env {
   HIVEMARK_CORS_ORIGINS?: string;
   HIVEMD_GITHUB_REPOSITORY?: string;
   HIVEMD_GITHUB_TOKEN?: string;
+  HIVEMD_GITHUB_WEBHOOK_SECRET?: string;
 }
 
 interface WorkerPrincipal {
@@ -918,6 +920,9 @@ async function handleApiRequest(
     );
     await service.initialize();
     const workspace = service.getWorkspace();
+    if (pathname === "/api/webhooks/github" && request.method === "POST") {
+      return handleGitHubWebhook(request, env.DB, workspace.id, env.HIVEMD_GITHUB_REPOSITORY, env.HIVEMD_GITHUB_WEBHOOK_SECRET);
+    }
     const principal = await resolvePrincipal(request, env, service);
 
     // Public endpoints
@@ -1022,6 +1027,24 @@ async function handleApiRequest(
     }
 
     try {
+      if (pathname === "/api/notifications" && request.method === "GET") {
+        const logs = await service.getRepository().listLogs(workspace.id, { action: "task.github_webhook", limit: 500 });
+        const entries = logs.flatMap((log) => {
+          if (!log.taskId) return [];
+          const details = log.payload.details;
+          if (!details || typeof details !== "object" || Array.isArray(details)) return [];
+          const value = details as Record<string, unknown>;
+          const event = log.payload.event;
+          const action = log.payload.action;
+          const failed = value.conclusion === "failure" || value.conclusion === "timed_out" || value.status === "failure" || value.status === "error";
+          const needsReview = (event === "pull_request" && action === "review_requested") || (event === "pull_request_review" && value.review === "changes_requested");
+          const reason = failed ? "ci" : needsReview ? "review" : null;
+          if (!reason) return [];
+          return [{ id: log.id, workspaceId: workspace.id, taskId: log.taskId, reason, createdAt: log.createdAt.toISOString() }];
+        });
+        return jsonResponse({ workspaceId: workspace.id, notifications: entries });
+      }
+
       // Token Management (Admin only)
       if (pathname === "/api/auth/tokens") {
         if (principal.role !== "admin") {

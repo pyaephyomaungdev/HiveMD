@@ -61,10 +61,15 @@ export function TaskActivity({ task, resumeRequest, checkpoints, git, fetchDiff,
           <details>
             <summary className="cursor-pointer text-[12px] font-medium text-hm-ink-muted">Recent task events</summary>
             <ol className="mt-2 divide-y divide-hm-border">
-              {events.map(({ id, action, agentId, createdAt, pullRequest }) => (
+              {events.map(({ id, action, agentId, createdAt, pullRequest, githubEvent }) => (
                 <li key={id} className="break-words py-1.5 text-[12px] text-hm-ink-muted">
                   <span className="font-medium text-hm-ink">{EVENT_LABELS[action] ?? action}</span>
                   {" · "}{agentId}{" · "}{pullRequest && "Checked "}<time dateTime={createdAt}>{new Date(createdAt).toLocaleString()}</time>
+                  {githubEvent && <div className="mt-1 break-words">
+                    <p>{[githubEvent.event.replaceAll("_", " "), githubEvent.action, githubEvent.details.status, githubEvent.details.conclusion, githubEvent.details.review].filter(Boolean).join(" · ")}</p>
+                    {githubEvent.details.headSha && <p className="break-all font-mono">Head {githubEvent.details.headSha}</p>}
+                    {githubEvent.details.mergeSha && <p className="break-all font-mono">Merge {githubEvent.details.mergeSha}</p>}
+                  </div>}
                   {pullRequest && (
                     <div className="mt-1 space-y-1">
                       <a href={pullRequest.url} target="_blank" rel="noreferrer" className="text-hm-accent hover:underline">{pullRequest.url.replace("https://github.com/", "").replace("/pull/", "#")}</a>
@@ -145,6 +150,7 @@ const EVENT_LABELS: Record<string, string> = {
   "task.progress": "Checkpoint saved",
   "task.pull_request_linked": "Pull request linked",
   "task.pull_request_status_changed": "Pull request update",
+  "task.github_webhook": "GitHub event",
   "task.handed_off": "Task handed off",
   "task.completed": "Task completed",
   "task.unlocked": "Task unlocked",

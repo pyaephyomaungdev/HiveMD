@@ -46,7 +46,7 @@ describe("Hivemark Web App", () => {
     expect(screen.getByText("Saved a working commit")).toBeInTheDocument();
     expect(screen.getAllByText("Keep the database layout")[0]).toBeVisible();
     expect(screen.getByText("Checkpoint history · 2")).toBeInTheDocument();
-    expect(screen.getByText("Ready on another machine")).toBeVisible();
+    expect(screen.getByText("Remote verification needed")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Resume from checkpoint" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy resume instruction" }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.git.commit_sha));

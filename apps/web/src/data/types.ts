@@ -240,6 +240,7 @@ export interface TaskActivityEvent {
   agentId: string;
   createdAt: string;
   pullRequest?: { url: string; snapshot: Omit<TaskPullRequestReview, "url"> & { checkedAt: string; headSha?: string; mergeSha?: string }; previous?: Omit<TaskPullRequestReview, "url"> & { checkedAt: string; headSha?: string; mergeSha?: string } };
+  githubEvent?: { event: string; action?: string; repository: string; details: { status?: string; conclusion?: string; review?: string; headSha?: string; mergeSha?: string } };
 }
 
 interface GitHubFile {
