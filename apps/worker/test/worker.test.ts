@@ -428,3 +428,34 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     }
   });
 });
+
+describe("GitHub webhooks", () => {
+  it("authenticates deliveries, stores their status, and deduplicates retries", async () => {
+    const db = createSqliteBackedD1Mock();
+    const secret = "test-webhook-secret";
+    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: "hmd_admin_worker_secret_token_32chars_minimum", HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: secret };
+    const body = JSON.stringify({ action: "completed", repository: { full_name: "example/project" }, check_run: { status: "completed", conclusion: "failure", head_sha: "a".repeat(40), pull_requests: [{ number: 42 }] } });
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const signature = [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const send = (sig: string) => worker.fetch(new Request("https://hivemd.example/api/webhooks/github", { method: "POST", headers: { "x-hub-signature-256": `sha256=${sig}`, "x-github-delivery": "1234-abcd", "x-github-event": "check_run" }, body }), env);
+    expect((await send("0".repeat(64))).status).toBe(401);
+    const workspace = await db.prepare("SELECT id FROM workspaces LIMIT 1").first<{ id: string }>();
+    await db.prepare("INSERT INTO agent_logs (id, workspace_id, task_id, agent_id, action, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind("link-1", workspace!.id, "TASK-001", "agent", "task.pull_request_linked", JSON.stringify({ url: "https://github.com/example/project/pull/42" }), Date.now()).run();
+    const first = await send(signature);
+    expect(await first.json()).toMatchObject({ accepted: true, duplicate: false });
+    expect(await (await send(signature)).json()).toMatchObject({ accepted: true, duplicate: true });
+    const rows = await db.prepare("SELECT event, pull_numbers, details FROM github_webhook_events").all<{ event: string; pull_numbers: string; details: string }>();
+    expect(rows.results).toHaveLength(1);
+    expect(JSON.parse(rows.results![0]!.details)).toMatchObject({ status: "completed", conclusion: "failure", headSha: "a".repeat(40) });
+    expect(JSON.parse(rows.results![0]!.pull_numbers)).toEqual([42]);
+    const taskEvents = await db.prepare("SELECT task_id, payload_json FROM agent_logs WHERE action = 'task.github_webhook'").all<{ task_id: string; payload_json: string }>();
+    expect(taskEvents.results).toHaveLength(1);
+    expect(taskEvents.results![0]!.task_id).toBe("TASK-001");
+    expect(JSON.parse(taskEvents.results![0]!.payload_json).details.conclusion).toBe("failure");
+    const inbox = await worker.fetch(new Request("https://hivemd.example/api/notifications", { headers: { Authorization: `Bearer ${env.HIVEMARK_ADMIN_TOKEN}` } }), env);
+    expect(inbox.status).toBe(200);
+    expect(await inbox.json()).toMatchObject({ notifications: [{ taskId: "TASK-001", reason: "ci" }] });
+    expect((await worker.fetch(new Request("https://hivemd.example/api/notifications"), env)).status).toBe(401);
+  });
+});

@@ -71,6 +71,18 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "added",
+        text: "Cloudflare workspaces can record signed GitHub webhook deliveries in linked task activity and load CI failure or review-request events in the notification inbox",
+      },
+      {
+        kind: "added",
+        text: "The browser notification inbox keeps recent alerts and read status on the current device",
+      },
+      {
+        kind: "added",
+        text: "Resume preflight summarizes remote verification, reported checkout state, the next step and test results with actions for unresolved items",
+      },
+      {
+        kind: "added",
         text: "Optional browser notifications for expired leases, failed CI and requested reviews link to the task Inspector while the dashboard is open",
       },
       {

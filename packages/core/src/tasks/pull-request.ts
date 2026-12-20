@@ -45,6 +45,7 @@ export interface TaskActivityEvent {
   agentId: string;
   createdAt: string;
   pullRequest?: { url: string; snapshot: TaskPullRequestSnapshot; previous?: TaskPullRequestSnapshot };
+  githubEvent?: { event: string; action?: string; repository: string; details: { status?: string; conclusion?: string; review?: string; headSha?: string; mergeSha?: string } };
 }
 
 export type TaskPullRequestStatus = "draft" | "open" | "closed" | "merged";

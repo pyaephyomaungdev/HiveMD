@@ -31,8 +31,8 @@ function describeReadiness(git: TaskCheckpoint["git"]) {
     } as const;
   }
   return {
-    label: "Ready on another machine", tone: "accent",
-    note: "The reporting agent verified the saved commit on a shared branch. The next agent needs access to that repository and this HiveMD workspace.",
+    label: "Remote verification needed", tone: "amber",
+    note: "A shared branch was reported. Verify that it contains the checkpoint commit and that the next agent has access.",
   } as const;
 }
 
@@ -113,7 +113,8 @@ export function TaskResumeReadiness({ task, checkpoints, openRequest }: {
     `Call HiveMD's resume_task with ${JSON.stringify(args)}.`,
     stopped ? null : "If HiveMD requires confirmation, verify the previous agent has stopped before retrying with previous_agent_stopped set to true.",
     "Verify the checkpoint commit and any required local changes before editing.",
-    `Saved next step: ${selected.next_step}`,
+    selected.next_step?.trim() ? `Saved next step: ${selected.next_step}` : "No next step was recorded. Ask the previous agent for the next action.",
+    selected.tests?.length ? `Reported tests: ${selected.tests.map((test) => `${test.command} (exit ${test.exit_code})${test.summary ? ` — ${test.summary}` : ""}`).join("; ")}` : "No test results were recorded. Identify and run the relevant checks.",
   ].filter(Boolean).join("\n");
 
   return (
@@ -152,6 +153,16 @@ export function TaskResumeReadiness({ task, checkpoints, openRequest }: {
               ))}
             </select>
           )}
+          <div aria-label="Resume preflight" className="space-y-2 rounded-md border border-hm-border p-3">
+            <h5 className="font-semibold text-hm-ink">Resume preflight</h5>
+            <div><strong className="text-hm-ink">Remote commit and access</strong><p>{checking ? "Checking GitHub…" : status ? `${status.label}. ${status.note}` : git?.commit_sha && git.published_branch ? "Not checked yet. Select Verify remote commit to check the shared branch and repository access." : "Checkpoint commit or shared branch is missing. Ask the previous agent to publish the commit and save another checkpoint."}</p></div>
+            {git?.published_branch && <p>Shared branch <code className="text-hm-ink">{git.published_branch}</code></p>}
+            {git?.commit_sha && <p className="break-all">Checkpoint commit <code className="text-hm-ink">{git.commit_sha}</code></p>}
+            {result?.repository && <p>GitHub repository <code className="text-hm-ink">{result.repository}</code></p>}
+            <div><strong className="text-hm-ink">Uncommitted changes</strong><p>{git?.dirty === true ? "The agent reported uncommitted changes. Recover them from the original checkout before resuming." : git?.dirty === false ? "The agent reported a clean checkout at the checkpoint. Confirm the current checkout before editing." : "Checkout state was not recorded. Ask the previous agent to confirm whether local changes need recovery."}</p></div>
+            <div><strong className="text-hm-ink">Next step</strong><p>{selected.next_step?.trim() || "No next step was recorded. Ask the previous agent for the next action."}</p></div>
+            <div><strong className="text-hm-ink">Reported test results</strong>{selected.tests?.length ? <ul className="list-disc pl-4">{selected.tests.map((test, index) => <li key={index}><code>{test.command}</code> · exit {test.exit_code}{test.summary ? ` · ${test.summary}` : ""}{test.exit_code !== 0 && " · Investigate and rerun this test."}</li>)}</ul> : <p>No test results recorded. Identify and run the relevant checks.</p>}</div>
+          </div>
           <label className="flex items-start gap-2">
             <input className="mt-0.5" type="checkbox" checked={stopped} onChange={(event) => setStopped(event.target.checked)} />
             <span>The previous agent has stopped editing the task.</span>
