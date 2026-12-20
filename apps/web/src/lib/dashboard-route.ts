@@ -4,6 +4,8 @@ export interface DashboardRoute {
   tab: DashboardTab;
   taskId?: string;
   resume?: boolean;
+  note?: string;
+  heading?: string;
 }
 
 const tabs = new Set<string>(["board", "vault", "graph", "agents", "models"]);
@@ -15,6 +17,10 @@ export function parseDashboardRoute(path: string): DashboardRoute {
     return { tab: "board", taskId: task[1].toUpperCase(), resume: new URLSearchParams(search).get("resume") === "1" };
   }
   const tab = /^\/app\/([a-z]+)\/?$/.exec(pathname ?? "")?.[1];
+  if (tab === "vault") {
+    const params = new URLSearchParams(search);
+    return { tab: "vault", note: params.get("note") || undefined, heading: params.get("heading") || undefined };
+  }
   return { tab: tab && tabs.has(tab) ? tab as DashboardTab : "board" };
 }
 
@@ -22,6 +28,11 @@ export function dashboardPath(route: DashboardRoute): string {
   if (route.tab === "board") {
     if (route.taskId) return `/app/tasks/${encodeURIComponent(route.taskId)}${route.resume ? "?resume=1" : ""}`;
     return "/app";
+  }
+  if (route.tab === "vault" && route.note) {
+    const params = new URLSearchParams({ note: route.note });
+    if (route.heading) params.set("heading", route.heading);
+    return `/app/vault?${params}`;
   }
   return `/app/${route.tab}`;
 }

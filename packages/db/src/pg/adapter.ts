@@ -1264,7 +1264,12 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
 
   async savePullRequestSnapshot(workspaceId: string, linkId: string, snapshot: TaskPullRequestSnapshot): Promise<void> {
     await this.db.update(schema.agentLogs)
-      .set({ payload: sql`jsonb_set(${schema.agentLogs.payload}, '{snapshot}', ${JSON.stringify(snapshot)}::jsonb)` })
+      .set({ payload: sql`jsonb_set(
+        jsonb_set(${schema.agentLogs.payload}, '{history}',
+          COALESCE(${schema.agentLogs.payload}->'history', '[]'::jsonb) ||
+          CASE WHEN ((${schema.agentLogs.payload}->'snapshot') - 'checkedAt'::text) IS DISTINCT FROM (${JSON.stringify(snapshot)}::jsonb - 'checkedAt'::text)
+            THEN jsonb_build_array(${JSON.stringify(snapshot)}::jsonb) ELSE '[]'::jsonb END),
+        '{snapshot}', ${JSON.stringify(snapshot)}::jsonb)` })
       .where(and(
         eq(schema.agentLogs.workspaceId, workspaceId),
         eq(schema.agentLogs.id, linkId),

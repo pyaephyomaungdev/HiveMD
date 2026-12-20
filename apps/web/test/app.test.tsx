@@ -50,6 +50,7 @@ describe("Hivemark Web App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resume from checkpoint" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy resume instruction" }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.git.commit_sha));
+    expect(screen.getAllByRole("link", { name: "knowledge/schema.md" })[0]).toHaveAttribute("href", "/app/vault?note=knowledge%2Fschema.md");
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.git.published_branch));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining(checkpoint.next_step));
     expect(writeText).toHaveBeenCalledWith(expect.not.stringContaining('"previous_agent_stopped":true'));

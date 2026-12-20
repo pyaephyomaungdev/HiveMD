@@ -1311,7 +1311,16 @@ export class SqliteHivemarkRepository implements HivemarkRepository {
   }
 
   async savePullRequestSnapshot(workspaceId: string, linkId: string, snapshot: TaskPullRequestSnapshot): Promise<void> {
-    this.db.prepare(`UPDATE agent_logs SET payload_json = json_set(payload_json, '$.snapshot', json(?))
+    this.db.prepare(`UPDATE agent_logs SET payload_json = json_set(payload_json,
+         '$.history', json(CASE WHEN
+           json_extract(payload_json, '$.snapshot.status') IS NOT json_extract(?1, '$.status') OR
+           json_extract(payload_json, '$.snapshot.ci') IS NOT json_extract(?1, '$.ci') OR
+           json_extract(payload_json, '$.snapshot.review') IS NOT json_extract(?1, '$.review') OR
+           json_extract(payload_json, '$.snapshot.headSha') IS NOT json_extract(?1, '$.headSha') OR
+           json_extract(payload_json, '$.snapshot.mergeSha') IS NOT json_extract(?1, '$.mergeSha')
+           THEN json_insert(COALESCE(json_extract(payload_json, '$.history'), '[]'), '$[#]', json(?1))
+           ELSE COALESCE(json_extract(payload_json, '$.history'), '[]') END),
+         '$.snapshot', json(?1))
        WHERE workspace_id = ? AND id = ? AND action = 'task.pull_request_linked'
        AND COALESCE(json_extract(payload_json, '$.snapshot.checkedAt'), '') <= ?`)
       .run(JSON.stringify(snapshot), workspaceId, linkId, snapshot.checkedAt);

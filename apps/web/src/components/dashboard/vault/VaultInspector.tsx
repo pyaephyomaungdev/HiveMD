@@ -1,6 +1,8 @@
 import { Link2, ListTree, Network, X } from "lucide-react";
 import { VaultLocalGraph } from "@/components/dashboard/VaultLocalGraph";
 import type { RefObject } from "react";
+import { dashboardPath } from "@/lib/dashboard-route";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { GraphEdgeItem, GraphNodeItem } from "@/data/types";
@@ -176,8 +178,8 @@ export function VaultInspector({
               ) : (
                 <div className="mt-2 space-y-1">
                   {headings.map((h) => (
+                    <div key={h.id} className="flex min-w-0 items-center">
                     <button
-                      key={h.id}
                       type="button"
                       onClick={() => onJumpToHeading(h.id, h.line)}
                       style={{ paddingLeft: `${8 + (h.level - 1) * 10}px` }}
@@ -188,6 +190,8 @@ export function VaultInspector({
                         L{h.line}
                       </span>
                     </button>
+                    {activeNode && <CopyButton text={window.location.origin + dashboardPath({ tab: "vault", note: activeNode.relPath, heading: h.text })} label="" accessibleLabel={`Copy link to ${h.text}`} />}
+                    </div>
                   ))}
                 </div>
               )}

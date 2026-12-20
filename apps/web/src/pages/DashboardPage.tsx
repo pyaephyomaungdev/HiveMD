@@ -1,3 +1,4 @@
+import { AttentionNotifications } from "@/components/dashboard/AttentionNotifications";
 import { useEffect, useMemo, useState } from "react";
 import { AgentsLogsView } from "@/components/dashboard/AgentsLogsView";
 import { CompleteTaskDialog } from "@/components/dashboard/CompleteTaskDialog";
@@ -245,6 +246,7 @@ export function DashboardPage({
           clusterFilter={clusterFilter}
           onClusterFilterChange={setClusterFilter}
           clusterOptions={clusterOptions}
+          notifications={<AttentionNotifications live={store.mode === "live" && !store.loading} />}
           onCreateTask={() => setCreateOpen(true)}
         />
 
@@ -325,6 +327,8 @@ export function DashboardPage({
                 nodes={store.nodes}
                 edges={store.edges}
                 selectedPath={effectiveVaultPath}
+                routeNote={route.note}
+                routeHeading={route.heading}
                 onSelectPath={(p) => setSelectedVaultPath(p || null)}
                 readVaultFile={store.readVaultFile}
                 saveVaultFile={store.saveVaultFile}

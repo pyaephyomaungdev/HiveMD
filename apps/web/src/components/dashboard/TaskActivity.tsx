@@ -1,3 +1,4 @@
+import { dashboardPath } from "@/lib/dashboard-route";
 import { useState } from "react";
 import { TaskPullRequests } from "./TaskPullRequests";
 import { TaskResumeReadiness } from "./TaskResumeReadiness";
@@ -60,10 +61,20 @@ export function TaskActivity({ task, resumeRequest, checkpoints, git, fetchDiff,
           <details>
             <summary className="cursor-pointer text-[12px] font-medium text-hm-ink-muted">Recent task events</summary>
             <ol className="mt-2 divide-y divide-hm-border">
-              {events.map(({ id, action, agentId, createdAt }) => (
+              {events.map(({ id, action, agentId, createdAt, pullRequest }) => (
                 <li key={id} className="break-words py-1.5 text-[12px] text-hm-ink-muted">
                   <span className="font-medium text-hm-ink">{EVENT_LABELS[action] ?? action}</span>
-                  {" · "}{agentId}{" · "}<time dateTime={createdAt}>{new Date(createdAt).toLocaleString()}</time>
+                  {" · "}{agentId}{" · "}{pullRequest && "Checked "}<time dateTime={createdAt}>{new Date(createdAt).toLocaleString()}</time>
+                  {pullRequest && (
+                    <div className="mt-1 space-y-1">
+                      <a href={pullRequest.url} target="_blank" rel="noreferrer" className="text-hm-accent hover:underline">{pullRequest.url.replace("https://github.com/", "").replace("/pull/", "#")}</a>
+                      <div>{(["status", "ci", "review"] as const).filter((field) => pullRequest.snapshot[field] !== pullRequest.previous?.[field] && pullRequest.snapshot[field]).map((field) => (
+                        <span key={field} className="mr-3">{field === "ci" ? "CI" : field === "review" ? "Review" : "PR"}: {pullRequest.previous?.[field] ? `${pullRequest.previous[field]} → ` : ""}{pullRequest.snapshot[field]?.replaceAll("_", " ")}</span>
+                      ))}</div>
+                      {pullRequest.snapshot.headSha && <div className="font-mono">Head {pullRequest.snapshot.headSha}</div>}
+                      {pullRequest.snapshot.mergeSha && <div className="font-mono">Merge {pullRequest.snapshot.mergeSha}</div>}
+                    </div>
+                  )}
                 </li>
               ))}
             </ol>
@@ -133,6 +144,7 @@ const EVENT_LABELS: Record<string, string> = {
   "task.worktree_started": "Worktree opened",
   "task.progress": "Checkpoint saved",
   "task.pull_request_linked": "Pull request linked",
+  "task.pull_request_status_changed": "Pull request update",
   "task.handed_off": "Task handed off",
   "task.completed": "Task completed",
   "task.unlocked": "Task unlocked",
@@ -161,7 +173,7 @@ function CheckpointEntry({ checkpoint }: { checkpoint: TaskCheckpoint }) {
           {!!checkpoint.context.references?.length && (
             <>
               <p className="font-medium text-hm-ink">References</p>
-              <ul className="list-disc pl-4">{checkpoint.context.references.map((reference, i) => <li key={i}><code>{reference}</code></li>)}</ul>
+              <ul className="list-disc pl-4">{checkpoint.context.references.map((reference, i) => <li key={i}><CheckpointReference reference={reference} /></li>)}</ul>
             </>
           )}
         </div>
@@ -182,4 +194,17 @@ function CheckpointEntry({ checkpoint }: { checkpoint: TaskCheckpoint }) {
       )}
     </div>
   );
+}
+
+function CheckpointReference({ reference }: { reference: string }) {
+  const trimmed = reference.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return <a href={trimmed} target="_blank" rel="noreferrer" className="break-all text-hm-accent underline">{reference}</a>;
+  }
+  const wikilink = /^\[\[([^\]]+)\]\]$/.exec(trimmed);
+  const target = (wikilink?.[1] ?? trimmed).split("|")[0];
+  if (!target || (!wikilink && !/\.md(?:#|$)/i.test(target))) return <code>{reference}</code>;
+  const [note, ...headingParts] = target.split("#");
+  if (!note) return <code>{reference}</code>;
+  return <a href={dashboardPath({ tab: "vault", note, heading: headingParts.join("#") || undefined })} className="break-words text-hm-accent underline">{reference}</a>;
 }

@@ -67,6 +67,8 @@ export interface VaultViewProps {
   nodes: GraphNodeItem[];
   edges: GraphEdgeItem[];
   selectedPath: string | null;
+  routeNote?: string;
+  routeHeading?: string;
   onSelectPath: (relPath: string) => void;
   readVaultFile: (relPath: string) => Promise<string>;
   saveVaultFile: (relPath: string, content: string) => Promise<void>;
@@ -92,6 +94,8 @@ export function VaultView({
   nodes,
   edges,
   selectedPath,
+  routeNote,
+  routeHeading,
   onSelectPath,
   readVaultFile,
   saveVaultFile,
@@ -298,6 +302,16 @@ export function VaultView({
     if (section && editorMode === "edit") setEditorMode("preview");
     onSelectPath(destination);
   };
+
+  const lastRoute = useRef<string | null>(null);
+  useEffect(() => {
+    if (!routeNote) { lastRoute.current = null; return; }
+    if (realNodes.length === 0) return;
+    const key = JSON.stringify([routeNote, routeHeading]);
+    if (lastRoute.current === key) return;
+    lastRoute.current = key;
+    openBySlug(routeNote, routeHeading);
+  });
 
   const requestFocusLine = (line: number) =>
     setFocusLineRequest((prev) => ({ line, seq: (prev?.seq ?? 0) + 1 }));

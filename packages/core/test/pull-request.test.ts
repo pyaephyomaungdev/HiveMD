@@ -79,7 +79,7 @@ describe("GitHub task pull requests", () => {
       ]);
     }));
     expect(await fetchTaskPullRequestReview("https://github.com/example/project/pull/42")).toEqual({
-      status: "open", ci: "failed", review: "needed",
+      status: "open", ci: "failed", review: "needed", headSha: head,
     });
   });
 });

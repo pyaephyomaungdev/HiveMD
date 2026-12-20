@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Menu, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
 import { INSTALL_COMMAND } from "@/data/site";
@@ -23,6 +24,7 @@ export interface DashboardHeaderProps {
   onClusterFilterChange: (value: string) => void;
   clusterOptions: DropdownOption[];
   onCreateTask: () => void;
+  notifications?: ReactNode;
 }
 
 /** View title, board filters and the New Task action. */
@@ -37,6 +39,7 @@ export function DashboardHeader({
   onClusterFilterChange,
   clusterOptions,
   onCreateTask,
+  notifications,
 }: DashboardHeaderProps) {
   return (
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hm-border bg-hm-surface px-3 py-2.5 sm:px-5 sm:py-3 lg:h-14 lg:py-0">
@@ -92,6 +95,7 @@ export function DashboardHeader({
             />
           </>
         )}
+        {notifications}
         <Button variant="primary" size="sm" onClick={onCreateTask}>
           <Plus className="h-3.5 w-3.5" />
           New Task
