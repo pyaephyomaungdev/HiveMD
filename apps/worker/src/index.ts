@@ -1,3 +1,5 @@
+import { ensureGitHubRecoveryTables, isGitHubRecoveryConfigured, recoverGitHubDeliveries } from "./github-recovery.js";
+import { deleteSubscription, enqueueAndDeliver, ensurePushTables, saveSubscription, subscriptionId, SubscriptionSchema, validSubscriptionKey } from "./push-delivery.js";
 import { handleGitHubWebhook } from "./github-webhook.js";
 import {
   McpServer,
@@ -43,11 +45,17 @@ export interface Env {
   HIVEMD_GITHUB_REPOSITORY?: string;
   HIVEMD_GITHUB_TOKEN?: string;
   HIVEMD_GITHUB_WEBHOOK_SECRET?: string;
+  HIVEMD_GITHUB_WEBHOOK_ID?: string;
+  HIVEMD_GITHUB_WEBHOOK_TOKEN?: string;
+  HIVEMD_VAPID_PUBLIC_KEY?: string;
+  HIVEMD_VAPID_PRIVATE_KEY?: string;
+  HIVEMD_VAPID_SUBJECT?: string;
 }
 
 interface WorkerPrincipal {
   mode: "admin_token" | "agent_token" | "workspace_token";
   subject: string;
+  tokenId?: string;
   role: WorkspaceRole;
   authVia: "bearer" | "cookie";
 }
@@ -241,6 +249,7 @@ async function resolvePrincipal(
         return {
           mode: "workspace_token",
           subject: matched.token.name,
+          tokenId: matched.token.id,
           role: matched.token.role,
           authVia: "bearer",
         };
@@ -280,6 +289,7 @@ async function resolvePrincipal(
         return {
           mode: "workspace_token",
           subject: matched.token.name,
+          tokenId: matched.token.id,
           role: matched.token.role,
           authVia: "cookie",
         };
@@ -830,6 +840,19 @@ function createWorkerMcpServer(
 }
 
 export default {
+  async scheduled(_controller: unknown, env: Env): Promise<void> {
+    const pushConfigured = Boolean(env.HIVEMD_VAPID_PUBLIC_KEY && env.HIVEMD_VAPID_PRIVATE_KEY && env.HIVEMD_VAPID_SUBJECT);
+    const recoveryConfigured = Boolean(env.HIVEMD_GITHUB_WEBHOOK_SECRET) && isGitHubRecoveryConfigured({ repository: env.HIVEMD_GITHUB_REPOSITORY, hookId: env.HIVEMD_GITHUB_WEBHOOK_ID, token: env.HIVEMD_GITHUB_WEBHOOK_TOKEN });
+    if (!pushConfigured && !recoveryConfigured) return;
+    const service = new CloudHivemarkService(env.DB, env.VAULT_ASSETS, env.HIVEMARK_WORKSPACE_SLUG ?? "team", env.HIVEMARK_WORKSPACE_NAME ?? "HiveMD Cloud Team");
+    await service.initialize();
+    const activeStaticSubjects = await Promise.all([env.HIVEMARK_ADMIN_TOKEN && `admin_token:${await sha256Hex(env.HIVEMARK_ADMIN_TOKEN.trim())}`, env.HIVEMARK_AGENT_API_TOKEN && `agent_token:${await sha256Hex(env.HIVEMARK_AGENT_API_TOKEN.trim())}`]);
+    const results = await Promise.allSettled([
+      recoveryConfigured ? recoverGitHubDeliveries(env.DB, service.getWorkspace().id, { repository: env.HIVEMD_GITHUB_REPOSITORY, hookId: env.HIVEMD_GITHUB_WEBHOOK_ID, token: env.HIVEMD_GITHUB_WEBHOOK_TOKEN }) : Promise.resolve(),
+      enqueueAndDeliver(env.DB, service.getWorkspace().id, { publicKey: env.HIVEMD_VAPID_PUBLIC_KEY, privateKey: env.HIVEMD_VAPID_PRIVATE_KEY, subject: env.HIVEMD_VAPID_SUBJECT, activeStaticSubjects: activeStaticSubjects.filter((value): value is string => Boolean(value)) }),
+    ]);
+    if (results.some((result) => result.status === "rejected")) throw new Error("A scheduled delivery task failed.");
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const pathname = url.pathname;
@@ -1016,7 +1039,7 @@ async function handleApiRequest(
 
     // MCP Streamable HTTP uses POST even for read-only tools; viewer write attempts are enforced inside createWorkerMcpServer
     const minRole: WorkspaceRole =
-      pathname === "/api/mcp" || !isMutation ? "viewer" : "agent";
+      pathname === "/api/mcp" || pathname === "/api/push/subscription" || pathname === "/api/push/check" || !isMutation ? "viewer" : "agent";
     if ((ROLE_RANK[principal.role] ?? -1) < ROLE_RANK[minRole]) {
       return withCors(
         jsonResponse(
@@ -1027,6 +1050,50 @@ async function handleApiRequest(
     }
 
     try {
+      const pushSubject = pathname.startsWith("/api/push/")
+        ? principal.tokenId ? `token:${principal.tokenId}` : `${principal.mode}:${await sha256Hex((principal.mode === "admin_token" ? env.HIVEMARK_ADMIN_TOKEN : env.HIVEMARK_AGENT_API_TOKEN)?.trim() ?? "")}`
+        : "";
+      if (pathname === "/api/push/config" && request.method === "GET") {
+        const configured = Boolean(env.HIVEMD_VAPID_PUBLIC_KEY && env.HIVEMD_VAPID_PRIVATE_KEY && env.HIVEMD_VAPID_SUBJECT);
+        return jsonResponse({ publicKey: configured ? env.HIVEMD_VAPID_PUBLIC_KEY : null });
+      }
+      if (pathname === "/api/push/status" && request.method === "GET") {
+        await ensurePushTables(env.DB);
+        const row = await env.DB.prepare(`SELECT COUNT(*) AS pending, SUM(CASE WHEN j.attempts > 0 THEN 1 ELSE 0 END) AS retrying, MIN(j.next_at) AS next_retry, MAX(j.last_error) AS example_error
+          FROM push_jobs j JOIN push_subscriptions s ON s.id = j.subscription_id
+          WHERE j.workspace_id = ? AND s.subject = ? AND j.delivered_at IS NULL`).bind(workspace.id, pushSubject).first<{ pending: number; retrying: number | null; next_retry: number | null; example_error: string | null }>();
+        const webhookRecoveryConfigured = Boolean(env.HIVEMD_GITHUB_WEBHOOK_SECRET) && isGitHubRecoveryConfigured({ repository: env.HIVEMD_GITHUB_REPOSITORY, hookId: env.HIVEMD_GITHUB_WEBHOOK_ID, token: env.HIVEMD_GITHUB_WEBHOOK_TOKEN });
+        let webhookPending = 0;
+        let webhookLastStatus: number | null = null;
+        if (webhookRecoveryConfigured) {
+          await ensureGitHubRecoveryTables(env.DB);
+          const source = `${env.HIVEMD_GITHUB_REPOSITORY!.trim().toLowerCase()}:${env.HIVEMD_GITHUB_WEBHOOK_ID}`;
+          const webhook = await env.DB.prepare("SELECT COUNT(*) AS count FROM github_webhook_retries WHERE workspace_id = ? AND source = ?").bind(workspace.id, source).first<{ count: number }>();
+          webhookPending = webhook?.count ?? 0;
+          const scan = await env.DB.prepare("SELECT last_status FROM github_webhook_scan WHERE workspace_id = ? AND source = ?").bind(workspace.id, source).first<{ last_status: number | null }>();
+          webhookLastStatus = scan?.last_status ?? null;
+        }
+        return jsonResponse({ pending: row?.pending ?? 0, retrying: row?.retrying ?? 0, nextRetryAt: row?.next_retry ? new Date(row.next_retry).toISOString() : null, exampleError: row?.example_error ?? null, webhookRecoveryConfigured, webhookPending, webhookLastStatus });
+      }
+      if (pathname === "/api/push/check" && request.method === "POST") {
+        const body = z.object({ endpoint: SubscriptionSchema.shape.endpoint }).parse(await request.json());
+        await ensurePushTables(env.DB);
+        const id = await subscriptionId(workspace.id, pushSubject, body.endpoint);
+        const found = await env.DB.prepare("SELECT id FROM push_subscriptions WHERE id = ? AND workspace_id = ? AND subject = ? AND vapid_public = ?").bind(id, workspace.id, pushSubject, env.HIVEMD_VAPID_PUBLIC_KEY ?? "").first();
+        return jsonResponse({ registered: Boolean(found) });
+      }
+      if (pathname === "/api/push/subscription" && request.method === "POST") {
+        if (!env.HIVEMD_VAPID_PUBLIC_KEY || !env.HIVEMD_VAPID_PRIVATE_KEY || !env.HIVEMD_VAPID_SUBJECT) return jsonResponse({ message: "Background notifications are not configured." }, 503);
+        const input = SubscriptionSchema.parse(await request.json());
+        if (!await validSubscriptionKey(input.keys.p256dh)) return jsonResponse({ message: "Invalid push subscription key." }, 400);
+        await saveSubscription(env.DB, workspace.id, pushSubject, input, env.HIVEMD_VAPID_PUBLIC_KEY);
+        return jsonResponse({ saved: true });
+      }
+      if (pathname === "/api/push/subscription" && request.method === "DELETE") {
+        const body = z.object({ endpoint: SubscriptionSchema.shape.endpoint }).parse(await request.json());
+        await deleteSubscription(env.DB, workspace.id, pushSubject, body.endpoint);
+        return jsonResponse({ deleted: true });
+      }
       if (pathname === "/api/notifications" && request.method === "GET") {
         const logs = await service.getRepository().listLogs(workspace.id, { action: "task.github_webhook", limit: 500 });
         const entries = logs.flatMap((log) => {

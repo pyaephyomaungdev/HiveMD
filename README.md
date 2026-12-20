@@ -228,6 +228,16 @@ The Inspector shows the last saved GitHub status, CI summary and check time when
 
 Public GitHub repositories work in standalone, Nest and Cloudflare. For a private repository, set `HIVEMD_GITHUB_REPOSITORY=owner/repo` and `HIVEMD_GITHUB_TOKEN` on the backend. Use a fine-grained token scoped to that repository with read access to Pull requests, Contents, Checks, and Commit statuses. For a Cloudflare Worker, configure the token as a Worker secret. Users can still open saved links directly on GitHub when HiveMD has no repository credentials.
 
+### Background notifications on Cloudflare
+
+The Cloudflare Worker can deliver selected lease-expiry, CI-failure and review-request alerts while the dashboard is closed. Set `HIVEMD_GITHUB_REPOSITORY` to `owner/repo` and set `HIVEMD_GITHUB_WEBHOOK_SECRET` as a Worker secret. Configure a GitHub webhook pointing to `https://YOUR-HOST/api/webhooks/github` with that secret and subscribe to pull request, pull request review, check run, check suite and status events.
+
+Generate a VAPID key pair using `npx web-push generate-vapid-keys --json`. Configure the public key as `HIVEMD_VAPID_PUBLIC_KEY`, the private key as the Worker secret `HIVEMD_VAPID_PRIVATE_KEY`, and a contact such as `mailto:admin@example.com` as `HIVEMD_VAPID_SUBJECT`. Never commit the private key. Deploy the Worker with the cron trigger in `wrangler.jsonc` enabled.
+
+In the dashboard, select alert types under **Notifications** and choose **Enable background notifications** on each browser. The Worker queues matching events in D1 and checks the queue every minute. Failed delivery attempts retry with backoff; an expired push subscription is removed. Delivery is at least once, so a retry after a lost acknowledgement can repeat a notification. The browser needs permission for notifications and the workspace server must remain available. Local server webhooks and background delivery are not yet supported.
+
+GitHub does not automatically retry failed webhook deliveries. To enable scheduled recovery, set `HIVEMD_GITHUB_WEBHOOK_ID` to the repository webhook ID and configure `HIVEMD_GITHUB_WEBHOOK_TOKEN` as a Worker secret using a fine-grained token scoped to that repository with Webhooks read and write permission. The Worker scans delivery history and requests redelivery with backoff, stopping after the signed event is recorded. GitHub permits redelivery of deliveries from the last three days. Without these settings, failed GitHub deliveries can be redelivered from GitHub's webhook delivery history.
+
 ### <a id="parallel-agents"></a>Parallel Agents on One Repo (Path Locks & Worktrees)
 
 Task locks stop two agents from taking the **same task**; path locks and worktrees stop them from editing the **same files**.

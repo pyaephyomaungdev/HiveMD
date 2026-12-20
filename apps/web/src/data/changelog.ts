@@ -71,6 +71,14 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "added",
+        text: "Cloudflare workspaces can optionally recover failed GitHub webhook deliveries using a repository-scoped webhook token",
+      },
+      {
+        kind: "added",
+        text: "Cloudflare workspaces support opt-in background Web Push with durable retries for lease expiry, failed CI and review requests",
+      },
+      {
+        kind: "added",
         text: "Cloudflare workspaces can record signed GitHub webhook deliveries in linked task activity and load CI failure or review-request events in the notification inbox",
       },
       {
