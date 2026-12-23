@@ -1,5 +1,5 @@
 import { buildPushPayload, type PushSubscription } from "@block65/webcrypto-web-push";
-import type { D1DatabaseLike } from "@hivemark/db";
+import type { D1DatabaseLike } from "@hivemd/db";
 import { z } from "zod";
 
 export interface PushConfig { publicKey?: string; privateKey?: string; subject?: string; activeStaticSubjects?: string[] }

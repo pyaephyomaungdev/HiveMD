@@ -13,8 +13,8 @@ import {
   type EdgeType,
   type ParsedMarkdownDocument,
   type ParsedTaskDocument,
-} from "@hivemark/core";
-import type { HivemarkRepository } from "@hivemark/db";
+} from "@hivemd/core";
+import type { HivemdRepository } from "@hivemd/db";
 
 const IGNORED_DIRS = new Set([
   ".hivemark",
@@ -27,7 +27,7 @@ const IGNORED_DIRS = new Set([
 export interface VaultSyncServiceOptions {
   vaultPath: string;
   workspaceId: string;
-  repo: HivemarkRepository;
+  repo: HivemdRepository;
   onSynced?: (relPath: string) => void;
   onDeleted?: (relPath: string) => void;
   onError?: (err: Error, relPath?: string) => void;
@@ -66,7 +66,7 @@ function extractTaskIdFromEdgeTarget(targetSlug: string): string | null {
 export class VaultSyncService {
   private readonly vaultPath: string;
   private readonly workspaceId: string;
-  private readonly repo: HivemarkRepository;
+  private readonly repo: HivemdRepository;
   private readonly onSynced?: (relPath: string) => void;
   private readonly onDeleted?: (relPath: string) => void;
   private readonly onError?: (err: Error, relPath?: string) => void;

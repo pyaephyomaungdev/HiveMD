@@ -21,7 +21,7 @@ import type {
   WorkspaceTokenItem,
 } from "./types";
 
-export interface HivemarkStore {
+export interface HivemdStore {
   mode: "live" | "demo";
   loading: boolean;
   health: HealthInfo | null;
@@ -98,7 +98,7 @@ export async function readErrorMessage(
 }
 
 /** Shared state the store's action hooks read and update. */
-export interface HivemarkActionContext {
+export interface HivemdActionContext {
   mode: "live" | "demo";
   tasks: TaskItem[];
   nodes: GraphNodeItem[];

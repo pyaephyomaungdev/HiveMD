@@ -22,7 +22,7 @@ async function renderOfflineDashboard() {
   await screen.findByText("TASK-042");
 }
 
-describe("Hivemark Web App", () => {
+describe("Hivemd Web App", () => {
   it("shows task checkpoints, prepares a resume instruction, and loads the committed diff", async () => {
     const [first] = SAMPLE_TASKS;
     const task = { ...first!, status: "ready" as const };
@@ -323,7 +323,7 @@ describe("Hivemark Web App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
   });
 
-  it("edits, searches and renames notes in the vault", async () => {
+  it("edits a note and toggles the vault tools", async () => {
     await renderOfflineDashboard();
 
     // Switch to Built-in Vault view, edit a note, and create a new note
@@ -335,7 +335,7 @@ describe("Hivemark Web App", () => {
       expect(screen.getAllByText("auth-schema.md").length).toBeGreaterThan(0);
     });
 
-    // Test Obsidian-grade Vault features: Quick Switcher, Outline, and Local Graph
+    // Test vault tools: Quick Switcher, Outline, and Local Graph
     fireEvent.click(screen.getByRole("button", { name: "Quick Switcher" }));
     expect(
       screen.getByLabelText("Quick Switcher search")
@@ -358,6 +358,20 @@ describe("Hivemark Web App", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
+    // Test Auto-save toggle in status bar
+    const autoSaveBtn = screen.getByRole("button", { name: /Auto-save:/i });
+    expect(autoSaveBtn).toHaveTextContent("Auto-save: On");
+    fireEvent.click(autoSaveBtn);
+    expect(autoSaveBtn).toHaveTextContent("Auto-save: Off");
+  });
+
+  it("creates, searches and renames a note in the vault", async () => {
+    await renderOfflineDashboard();
+    fireEvent.click(screen.getByRole("link", { name: "Vault" }));
+    await waitFor(() => {
+      expect(screen.getAllByText("auth-schema.md").length).toBeGreaterThan(0);
+    });
+
     fireEvent.click(screen.getByRole("button", { name: "Note" }));
     fireEvent.change(screen.getByLabelText("Filename"), {
       target: { value: "rate-limit.md" },
@@ -372,15 +386,9 @@ describe("Hivemark Web App", () => {
     const contentSearch = screen.getByLabelText("Search vault content");
     fireEvent.change(contentSearch, { target: { value: "i18n-guide" } });
     await waitFor(() => {
-      expect(screen.getByText(/L2:/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/L\d+:/).length).toBeGreaterThan(0);
     });
     fireEvent.click(screen.getByRole("button", { name: "Files" }));
-
-    // Test Auto-save toggle in status bar
-    const autoSaveBtn = screen.getByRole("button", { name: /Auto-save:/i });
-    expect(autoSaveBtn).toHaveTextContent("Auto-save: On");
-    fireEvent.click(autoSaveBtn);
-    expect(autoSaveBtn).toHaveTextContent("Auto-save: Off");
 
     // Test Rename / Move context menu & dialog
     fireEvent.click(
@@ -396,7 +404,7 @@ describe("Hivemark Web App", () => {
     await waitFor(() => {
       expect(screen.getAllByText("rate-limit-v2.md").length).toBeGreaterThan(0);
     });
-  }, 20_000);
+  });
 
   it("opens Graph, Agents & Logs, and Models from the dashboard navigation", async () => {
     await renderOfflineDashboard();

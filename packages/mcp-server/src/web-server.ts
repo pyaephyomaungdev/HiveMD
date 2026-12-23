@@ -29,14 +29,14 @@ import {
   parseTaskDocument,
   parseTaskScope,
   syncModelCatalog,
-} from "@hivemark/core";
-import { handleHivemarkMcpHttpRequest } from "./http.js";
+} from "@hivemd/core";
+import { handleHivemdMcpHttpRequest } from "./http.js";
 import {
   connectIdes,
   detectInstalledIdes,
   type IdeTargetId,
 } from "./ide-connect.js";
-import type { HivemarkService } from "./service.js";
+import type { HivemdService } from "./service.js";
 import { resolveCurrentVersion } from "./version.js";
 
 const CreateTaskBodySchema = z.object({
@@ -234,7 +234,7 @@ async function serveStaticFile(
     res.statusCode = 503;
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     res.end(
-      "HiveMD Web Dashboard assets not found. Run `pnpm --filter @hivemark/web build && node packages/cli/build.mjs`."
+      "HiveMD Web Dashboard assets not found. Run `pnpm --filter @hivemd/web build && node packages/cli/build.mjs`."
     );
     return;
   }
@@ -285,7 +285,7 @@ async function serveStaticFile(
 }
 
 export interface LocalWebServerOptions {
-  service: HivemarkService;
+  service: HivemdService;
   host: string;
   port: number;
   repoRoot: string;
@@ -354,7 +354,7 @@ export async function startLocalWebServer(
         sendJson(res, 403, { error: "Forbidden origin", message: "Forbidden origin" });
         return;
       }
-      await handleHivemarkMcpHttpRequest(service, req, res, undefined, {
+      await handleHivemdMcpHttpRequest(service, req, res, undefined, {
         allowedHosts: [
           "127.0.0.1",
           "localhost",
@@ -437,8 +437,8 @@ export async function startLocalWebServer(
       if (method === "GET" && pathname === "/api/system/version") {
         const info = await checkForUpdates({
           currentVersion,
-          packageName: process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd",
-          githubRepo: process.env.HIVEMARK_UPDATE_REPO,
+          packageName: process.env.HIVEMD_NPM_PACKAGE ?? "hivemd",
+          githubRepo: process.env.HIVEMD_UPDATE_REPO,
         });
         sendJson(res, 200, info);
         return;
@@ -466,8 +466,8 @@ export async function startLocalWebServer(
 
         const info = await checkForUpdates({
           currentVersion,
-          packageName: process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd",
-          githubRepo: process.env.HIVEMARK_UPDATE_REPO,
+          packageName: process.env.HIVEMD_NPM_PACKAGE ?? "hivemd",
+          githubRepo: process.env.HIVEMD_UPDATE_REPO,
           forceRefresh: true,
         });
 
@@ -519,7 +519,7 @@ export async function startLocalWebServer(
             }
           }
         } else {
-          const pkgName = process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd";
+          const pkgName = process.env.HIVEMD_NPM_PACKAGE ?? "hivemd";
           const resNpm = spawnSync("npm", ["install", "-g", `${pkgName}@latest`], {
             encoding: "utf8",
             shell: process.platform === "win32",

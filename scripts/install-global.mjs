@@ -32,8 +32,8 @@ function runCapture(cmd, args, cwd = repoRoot) {
 }
 
 if (!skipWebBuild) {
-  console.log("Building @hivemark/web dashboard...");
-  run("pnpm", ["--filter", "@hivemark/web", "build"]);
+  console.log("Building @hivemd/web dashboard...");
+  run("pnpm", ["--filter", "@hivemd/web", "build"]);
 }
 
 console.log("Building standalone CLI npm bundle...");

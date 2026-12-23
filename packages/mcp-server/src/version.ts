@@ -29,7 +29,7 @@ export function resolveCurrentVersion(
   }
 
   const envVersion = process.env.npm_package_version?.trim();
-  if (envVersion && process.env.npm_package_name !== "@hivemark/mcp-server") {
+  if (envVersion && process.env.npm_package_name !== "@hivemd/mcp-server") {
     return envVersion;
   }
 

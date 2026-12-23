@@ -226,7 +226,7 @@ export function GraphView({
             viewBox="0 0 720 440"
             className="h-full w-full"
             role="img"
-            aria-label="Interactive Hivemark wikilink graph"
+            aria-label="Interactive Hivemd wikilink graph"
           >
             <g
               transform={`translate(${360 * (1 - zoom)}, ${220 * (1 - zoom)}) scale(${zoom})`}

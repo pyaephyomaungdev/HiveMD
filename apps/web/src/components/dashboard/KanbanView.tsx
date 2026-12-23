@@ -238,7 +238,7 @@ export function KanbanView({
                 <div className="flex min-h-full flex-col gap-2 p-0.5">
                 {colTasks.length === 0 ? (
                   <div className="flex flex-1 items-center justify-center rounded-[6px] border border-dashed border-hm-border px-3 py-6 text-center text-[12px] text-hm-ink-muted">
-                    No tasks in {col.label.toLowerCase()}
+                    No tasks
                   </div>
                 ) : (
                   colTasks.map((task) => {

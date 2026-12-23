@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import yaml from "js-yaml";
-import { HivemarkConfigSchema, type HivemarkConfig } from "../types.js";
+import { HivemdConfigSchema, type HivemdConfig } from "../types.js";
 import { assertWithinVault } from "./path-guard.js";
 
 export class ConfigLoaderError extends Error {
@@ -12,12 +12,12 @@ export class ConfigLoaderError extends Error {
 
 /**
  * Loads `<vaultRoot>/.hivemark/config.yaml` safely using `JSON_SCHEMA`
- * and validates it against `HivemarkConfigSchema`.
+ * and validates it against `HivemdConfigSchema`.
  * Returns zero-config defaults when the file does not exist.
  */
-export async function loadHivemarkConfig(
+export async function loadHivemdConfig(
   vaultRoot: string
-): Promise<HivemarkConfig> {
+): Promise<HivemdConfig> {
   const configPath = await assertWithinVault(vaultRoot, ".hivemark/config.yaml");
 
   let raw: string;
@@ -26,7 +26,7 @@ export async function loadHivemarkConfig(
   } catch (error) {
     const err = error as NodeJS.ErrnoException;
     if (err.code === "ENOENT") {
-      return HivemarkConfigSchema.parse({});
+      return HivemdConfigSchema.parse({});
     }
     throw error;
   }
@@ -43,14 +43,14 @@ export async function loadHivemarkConfig(
   }
 
   if (loaded === null || loaded === undefined) {
-    return HivemarkConfigSchema.parse({});
+    return HivemdConfigSchema.parse({});
   }
 
   if (typeof loaded !== "object" || Array.isArray(loaded)) {
     throw new ConfigLoaderError(".hivemark/config.yaml must be a YAML mapping");
   }
 
-  const parsed = HivemarkConfigSchema.safeParse(loaded);
+  const parsed = HivemdConfigSchema.safeParse(loaded);
   if (!parsed.success) {
     throw new ConfigLoaderError(
       `Invalid .hivemark/config.yaml: ${parsed.error.issues

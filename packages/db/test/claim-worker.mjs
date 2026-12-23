@@ -1,4 +1,4 @@
-import { SqliteHivemarkRepository } from "../dist/index.js";
+import { SqliteHivemdRepository } from "../dist/index.js";
 
 const [, , dbPath, workspaceId, agentId] = process.argv;
 
@@ -7,7 +7,7 @@ if (!dbPath || !workspaceId || !agentId) {
   process.exit(1);
 }
 
-const repo = new SqliteHivemarkRepository(dbPath);
+const repo = new SqliteHivemdRepository(dbPath);
 try {
   const claimed = await repo.claimNextTask({
     workspaceId,

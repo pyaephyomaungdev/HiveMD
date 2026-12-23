@@ -1,74 +1,32 @@
 import { checkHandoffVerification } from "./handoff-verification-helper.js";
 import { checkPullRequestHistory } from "./pull-request-history-helper.js";
-import { DatabaseSync } from "node:sqlite";
+import { createSqliteBackedD1Mock } from "./d1-mock.js";
 import { describe, expect, it, vi } from "vitest";
 import {
-  D1HivemarkRepository,
+  D1HivemdRepository,
   HttpD1RestExecutor,
   WorkerD1BindingExecutor,
   claimNextTaskWithScopeGuard,
   parseD1ConnectionConfig,
   sanitizeLogPayload,
   validateCloudflareResourceId,
-  type D1DatabaseLike,
-  type D1PreparedStatementLike,
 } from "../src/index.js";
-
-function createSqliteBackedD1Mock(): D1DatabaseLike {
-  const db = new DatabaseSync(":memory:");
-  db.exec("PRAGMA foreign_keys = ON;");
-
-  const wrap = (sql: string, params: unknown[] = []): D1PreparedStatementLike => ({
-    bind: (...values: unknown[]) => wrap(sql, values),
-    all: async <T = Record<string, unknown>>() => {
-      const normalized = sql.trim();
-      const stmt = db.prepare(normalized);
-      if (
-        /^SELECT\b/i.test(normalized) ||
-        /\bRETURNING\b/i.test(normalized)
-      ) {
-        return { results: stmt.all(...(params as [])) as T[], meta: { changes: 0 } };
-      }
-      const res = stmt.run(...(params as []));
-      return { results: [] as T[], meta: { changes: Number(res.changes) } };
-    },
-    first: async <T = Record<string, unknown>>() => {
-      const row = db.prepare(sql).get(...(params as [])) as T | undefined;
-      return row ?? null;
-    },
-    run: async () => {
-      const res = db.prepare(sql).run(...(params as []));
-      return { success: true, meta: { changes: Number(res.changes) } };
-    },
-  });
-
-  return {
-    prepare: (query: string) => wrap(query),
-    batch: async <T = unknown>(statements: D1PreparedStatementLike[]) => {
-      const results: Array<{ results?: T[]; meta?: { changes?: number } }> = [];
-      for (const s of statements) {
-        results.push(await s.all<T>());
-      }
-      return results;
-    },
-  };
-}
 
 describe("Cloudflare D1 adapter & security", () => {
   it("persists pull request transitions once and rejects stale observations", async () => {
-    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
+    const repo = new D1HivemdRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
     await repo.initialize();
     await checkPullRequestHistory(repo);
     await repo.close();
   });
 
   it("persists checkpoint verification for the next agent", async () => {
-    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
+    const repo = new D1HivemdRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
     try { await repo.initialize(); await checkHandoffVerification(repo); } finally { await repo.close(); }
   });
 
   it("claims only one overlapping task when concurrent agents target different rows", async () => {
-    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
+    const repo = new D1HivemdRepository(new WorkerD1BindingExecutor(createSqliteBackedD1Mock()));
     await repo.initialize();
     const ws = await repo.ensureWorkspace({ slug: "scopes", name: "Scopes", vaultPath: "cloudflare-d1://vault" });
     const tasks = [
@@ -105,7 +63,7 @@ describe("Cloudflare D1 adapter & security", () => {
 
   it("supports atomic claimNextTask, dependency unlock, and token lifecycle", async () => {
     const mockD1 = createSqliteBackedD1Mock();
-    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(mockD1));
+    const repo = new D1HivemdRepository(new WorkerD1BindingExecutor(mockD1));
     await repo.initialize();
 
     const ws = await repo.ensureWorkspace({
@@ -247,7 +205,7 @@ describe("Cloudflare D1 adapter & security", () => {
 
   it("enforces ownership, releaseLock state-machine, and dependency cleanup on D1", async () => {
     const mockD1 = createSqliteBackedD1Mock();
-    const repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(mockD1));
+    const repo = new D1HivemdRepository(new WorkerD1BindingExecutor(mockD1));
     await repo.initialize();
 
     const ws = await repo.ensureWorkspace({

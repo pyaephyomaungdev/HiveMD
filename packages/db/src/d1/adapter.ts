@@ -13,7 +13,7 @@ import {
   type TaskComplexity,
   type TaskPullRequestSnapshot,
   type TaskStatus,
-} from "@hivemark/core";
+} from "@hivemd/core";
 import type {
   AgentLogRecord,
   AppendLogInput,
@@ -24,7 +24,7 @@ import type {
   CreateWorkspaceTokenInput,
   EdgeRecord,
   HandoffTaskInput,
-  HivemarkRepository,
+  HivemdRepository,
   ListTasksFilter,
   ListLogsOptions,
   ModelCatalogRecord,
@@ -161,7 +161,7 @@ function mapWorkspaceToken(row: D1Row): WorkspaceTokenRecord {
   };
 }
 
-export class D1HivemarkRepository implements HivemarkRepository {
+export class D1HivemdRepository implements HivemdRepository {
   readonly dialect = "d1" as const;
   private initialized = false;
 

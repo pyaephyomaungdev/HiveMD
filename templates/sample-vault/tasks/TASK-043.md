@@ -21,4 +21,4 @@ Verify login validation messages render accurately across English and Burmese lo
 
 ## Agent Handoff Notes
 
-## Evidence (Auto-filled by Hivemark MCP on completion)
+## Evidence (Auto-filled by HiveMD MCP on completion)

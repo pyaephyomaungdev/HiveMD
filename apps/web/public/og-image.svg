@@ -20,26 +20,26 @@
     Built-in Markdown vault
   </text>
   <text x="96" y="325" fill="#0F6B54" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="56" font-weight="700" letter-spacing="-1.5">
-    for every coding agent.
+    for every coding agent
   </text>
 
   <!-- Subtitle -->
   <text x="96" y="392" fill="#5A5751" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="25" font-weight="400">
-    Local-first shared brain &amp; MCP coordinator for Antigravity, Claude Code, Cursor, and ZCode.
+    One shared task board for Claude Code, Codex, Cursor, Gemini CLI and more
   </text>
 
   <!-- Feature Pills -->
   <g transform="translate(96, 456)" font-family="JetBrains Mono, monospace" font-size="18" font-weight="600">
     <rect x="0" y="0" width="188" height="48" rx="10" fill="#E9F5F1" stroke="#BCE3D7" stroke-width="1.5" />
-    <text x="94" y="30" text-anchor="middle" fill="#0F6B54">Atomic Locks</text>
+    <text x="94" y="30" text-anchor="middle" fill="#0F6B54">Task locks</text>
 
     <rect x="206" y="0" width="234" height="48" rx="10" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.5" />
-    <text x="323" y="30" text-anchor="middle" fill="#1D4ED8">[[Wikilink]] Graph</text>
+    <text x="323" y="30" text-anchor="middle" fill="#1D4ED8">[[wikilink]] graph</text>
 
     <rect x="458" y="0" width="218" height="48" rx="10" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1.5" />
-    <text x="567" y="30" text-anchor="middle" fill="#92400E">Model Auto-Tier</text>
+    <text x="567" y="30" text-anchor="middle" fill="#92400E">Model routing</text>
 
     <rect x="694" y="0" width="236" height="48" rx="10" fill="#F1EFEA" stroke="#CCC7BC" stroke-width="1.5" />
-    <text x="812" y="30" text-anchor="middle" fill="#171614">MCP Stdio + HTTP</text>
+    <text x="812" y="30" text-anchor="middle" fill="#171614">MCP stdio + HTTP</text>
   </g>
 </svg>

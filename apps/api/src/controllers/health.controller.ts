@@ -2,7 +2,7 @@ import { Controller, Get, Inject, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { Public, type AuthPrincipal } from "../auth/auth.guard.js";
 import type { ApiConfig } from "../config.js";
-import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { HivemdRuntime } from "../hivemd/hivemd.provider.js";
 import { EventsGateway } from "../realtime/events.gateway.js";
 import { API_CONFIG } from "../tokens.js";
 
@@ -10,7 +10,7 @@ import { API_CONFIG } from "../tokens.js";
 export class HealthController {
   constructor(
     @Inject(API_CONFIG) private readonly config: ApiConfig,
-    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime,
+    @Inject(HivemdRuntime) private readonly runtime: HivemdRuntime,
     @Inject(EventsGateway) private readonly events: EventsGateway
   ) {}
 

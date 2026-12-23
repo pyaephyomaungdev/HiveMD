@@ -3,9 +3,9 @@ import {
   BUNDLED_MODEL_CATALOG,
   classifyModelTier,
   syncModelCatalog,
-} from "@hivemark/core";
+} from "@hivemd/core";
 import type { ApiConfig } from "../config.js";
-import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { HivemdRuntime } from "../hivemd/hivemd.provider.js";
 import { EventsGateway } from "../realtime/events.gateway.js";
 import { API_CONFIG } from "../tokens.js";
 
@@ -13,7 +13,7 @@ import { API_CONFIG } from "../tokens.js";
 export class ModelsController {
   constructor(
     @Inject(API_CONFIG) private readonly config: ApiConfig,
-    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime,
+    @Inject(HivemdRuntime) private readonly runtime: HivemdRuntime,
     @Inject(EventsGateway) private readonly events: EventsGateway
   ) {}
 

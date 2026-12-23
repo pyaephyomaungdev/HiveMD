@@ -1,15 +1,15 @@
-# PRODUCT.md — Hivemark
+# PRODUCT.md — HiveMD
 
-**Tagline:** Obsidian-native shared brain and task coordinator for multi-agent teams.
+**Tagline:** Markdown shared brain and task coordinator for multi-agent teams.
 
-## 1. Who Uses Hivemark
+## 1. Who Uses HiveMD
 - Solo developers and engineering teams coordinating multiple AI coding agents (**Antigravity**, **Claude Code**, **Cursor**, **ZCode**) against one local-first Obsidian Markdown vault.
-- Humans inspect, edit, and prioritize tasks directly in Obsidian or the Hivemark Web Dashboard while agents claim, read graph-scoped context, hand off, and complete tasks with verified evidence via MCP.
+- Humans inspect, edit, and prioritize tasks directly in Obsidian or the HiveMD Web Dashboard while agents claim, read graph-scoped context, hand off, and complete tasks with verified evidence via MCP.
 
 ## 2. Surfaces & Modes
 | Route | Surface | Mode | Primary Job |
 |---|---|---|---|
-| `/` | Public Landing Page | **Persuade** | Explain the Obsidian-native blackboard architecture, show a live HTML product frame, and convert visitors into opening `/app`. |
+| `/` | Public Landing Page | **Persuade** | Explain the Markdown blackboard architecture, show a live HTML product frame, and convert visitors into opening `/app`. |
 | `/app` | Web Dashboard (Kanban, Graph, Agents & Logs, Models) | **Operate** | Scan task status, inspect `[[wikilink]]` subgraphs and Markdown, monitor active 30-min agent leases, audit evidence, and manage model tiers. |
 
 ## 3. Hard Constraints

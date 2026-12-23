@@ -1,0 +1,19 @@
+# Task handoff and GitHub history
+
+Use `report_progress` after milestones and before handing off. Put decisions, vault note or repository paths, and blockers in its optional `context` object. Keep longer cross-task decisions in vault notes and use `get_graph_context` to find linked material. The Task Inspector shows recent HiveMD events and structured checkpoints. Agent sessions outside HiveMD are captured through these reports.
+
+For a cross-machine handoff, include `git.commit_sha`, `git.dirty: false` and `git.published_branch` in `report_progress` after verifying the branch in the shared repository contains the checkpoint commit. In the Task Inspector, **Resume readiness** shows whether the agent reported a fetchable commit or the original checkout is still needed. Copy the selected checkpoint's resume instruction and use it with the same HiveMD workspace. Confirm the previous agent has stopped before reusing its worktree.
+
+**Verify remote commit** checks whether the selected checkpoint commit is still in the shared GitHub branch. On a local setup it uses the configured GitHub repository or the project's GitHub `origin`. Set `HIVEMD_GITHUB_REPOSITORY=owner/repo` on Cloudflare or to select a different shared repository. Private repositories need a read-only `HIVEMD_GITHUB_TOKEN` with Contents access. Verification checks HiveMD's access to GitHub. The next agent uses its own Git credentials to fetch the branch.
+
+Dashboard links can be refreshed or shared. Use `/app` for the Board, `/app/vault`, `/app/graph`, `/app/agents`, and `/app/models` for other tabs, and `/app/tasks/TASK-001` to open a task in the Inspector. Append `?resume=1` to open its resume instructions.
+
+After opening a PR for a task, call `link_task_pull_request` with the current lease. HiveMD links the PR, moves the task to **Review**, and releases the lease. Provide optional handoff `notes`. Use `move_to_review: false` to attach a reference and continue working.
+
+Review cards show the latest linked PR's status, CI on the PR head, and GitHub review activity. Approval recorded means an approval exists for that head. GitHub branch protections and HiveMD's existing completion rules still apply. Merging a PR leaves the task in Review until it is completed through the workspace's Evidence Gate.
+
+The Inspector shows the last saved GitHub status, CI summary and check time when opened. **Load GitHub details** shows individual checks and files with links to the full diffs. For merged PRs, HiveMD also shows the GitHub-recorded merge commit and its files. A rebase can land several commits, so the PR's complete file list is shown separately.
+
+Public GitHub repositories work in standalone, Nest and Cloudflare. For a private repository, set `HIVEMD_GITHUB_REPOSITORY=owner/repo` and `HIVEMD_GITHUB_TOKEN` on the backend. Use a fine-grained token scoped to that repository with read access to Pull requests, Contents, Checks, and Commit statuses. For a Cloudflare Worker, configure the token as a Worker secret. Users can still open saved links directly on GitHub when HiveMD has no repository credentials.
+
+A checkpoint's **Handoff package** gathers the task scope and linked PRs alongside the checkpoint summary, next step, decisions, references, blockers, changed files and reported tests. **Verify remote commit** saves a GitHub branch check and its time to the workspace; the same check is returned with the checkpoint by `get_task` and `resume_task`. Agents can run `verify_remote_commit` themselves. This verifies what HiveMD could access at that moment, not the next agent's credentials or current checkout. Recheck before editing. Agents can report test run times using `tests[].ran_at` and checkout observation time using `git.observed_at`; missing times remain unknown. Local Git inspection records its observation time automatically.

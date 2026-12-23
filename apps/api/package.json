@@ -1,5 +1,5 @@
 {
-  "name": "@hivemark/api",
+  "name": "@hivemd/api",
   "version": "0.2.0",
   "private": true,
   "type": "module",
@@ -21,9 +21,9 @@
   },
   "dependencies": {
     "@clerk/backend": "^3.36.2",
-    "@hivemark/core": "workspace:*",
-    "@hivemark/db": "workspace:*",
-    "@hivemark/mcp-server": "workspace:*",
+    "@hivemd/core": "workspace:*",
+    "@hivemd/db": "workspace:*",
+    "@hivemd/mcp-server": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",

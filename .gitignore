@@ -16,11 +16,20 @@ build/
 # Testing & coverage
 coverage/
 
-# Hivemark local runtime DB & temp files
+# Hivemd local runtime DB & temp files
 **/.hivemark/*.db
 **/.hivemark/*.db-shm
 **/.hivemark/*.db-wal
 **/.hivemark/.tmp/
+**/.hivemark/trash/
+**/.hivemark/model-cache.json
+
+# Your own vault when you run HiveMD inside this repo
+/.hivemd/
+/apps/api/.hivemd/
+
+# Local agent settings and worktrees
+.claude/
 *.db-shm
 *.db-wal
 

@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import type { WorkspaceRole, WorkspaceTokenItem } from "./types";
 
 /** Workspace token management for team deployments (admin only). */
-export function useHivemarkTokens() {
+export function useHivemdTokens() {
   const listWorkspaceTokens = useCallback(async (): Promise<
     WorkspaceTokenItem[]
   > => {

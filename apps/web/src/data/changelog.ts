@@ -1,7 +1,7 @@
 /**
  * Release notes shown on /changelog. Newest release first.
  *
- * Keep this in step with the Changelog section of README.md. Wrap code,
+ * Keep this in step with CHANGELOG.md. Wrap code,
  * paths and tool names in backticks; the page renders them as inline code.
  */
 
@@ -31,8 +31,24 @@ export const CHANGELOG: ChangelogRelease[] = [
   {
     version: "unreleased",
     date: null,
-    title: "Handoff verification and integration health",
+    title: "Handoff verification, integration health and open-source readiness",
     changes: [
+      {
+        kind: "fixed",
+        text: "Self-hosting with PostgreSQL: HiveMD creates its tables on first start, so a fresh `docker compose up` works",
+      },
+      {
+        kind: "changed",
+        text: "Environment variables are now named `HIVEMD_*`. The old `HIVEMARK_*` names still work and print a notice",
+      },
+      {
+        kind: "changed",
+        text: "The local server and the Cloudflare Worker share one list of MCP tools, so names, inputs and descriptions always match",
+      },
+      {
+        kind: "fixed",
+        text: "Updated `ws` and `hono` to versions without known vulnerabilities",
+      },
       {
         kind: "added",
         text: "Task Inspector handoff packages collect scope, PR links, checkpoint context, test results, reported Git state and saved remote verification with its check time for the next agent",

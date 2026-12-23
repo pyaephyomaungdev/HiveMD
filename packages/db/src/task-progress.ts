@@ -6,18 +6,18 @@ import {
   type TaskCheckpoint,
   type TaskGitActivity,
   type RemoteCommitVerification,
-} from "@hivemark/core";
-import type { AgentLogRecord, HivemarkRepository, TaskRecord } from "./repository.js";
+} from "@hivemd/core";
+import type { AgentLogRecord, HivemdRepository, TaskRecord } from "./repository.js";
 
 const PROGRESS_ACTION = "task.progress";
 const REMOTE_CHECK_ACTION = "task.remote_commit_verified";
-export async function recordRemoteCommitVerification(repo: HivemarkRepository, workspaceId: string, taskId: string, checkpointId: string, result: RemoteCommitVerification, actor: string) {
+export async function recordRemoteCommitVerification(repo: HivemdRepository, workspaceId: string, taskId: string, checkpointId: string, result: RemoteCommitVerification, actor: string) {
   const payload = { checkpointId, result: RemoteCommitVerificationSchema.parse(result) };
   const log = await repo.appendLog({ workspaceId, taskId: taskId.toUpperCase(), agentId: actor, action: REMOTE_CHECK_ACTION, payload });
   return { ...payload.result, checkedAt: log.createdAt.toISOString(), checkedBy: log.agentId };
 }
 
-async function attachRemoteChecks(repo: HivemarkRepository, workspaceId: string, taskId: string, checkpoints: TaskCheckpoint[]): Promise<TaskCheckpoint[]> {
+async function attachRemoteChecks(repo: HivemdRepository, workspaceId: string, taskId: string, checkpoints: TaskCheckpoint[]): Promise<TaskCheckpoint[]> {
   if (!checkpoints.length) return checkpoints;
   const checks = await repo.listLogs(workspaceId, { taskId, action: REMOTE_CHECK_ACTION, limit: 200 });
   const latest = new Map<string, TaskCheckpoint["remoteVerification"]>();
@@ -42,7 +42,7 @@ function checkpointFromLog(log: AgentLogRecord): TaskCheckpoint {
 }
 
 export async function recordTaskProgress(
-  repo: HivemarkRepository,
+  repo: HivemdRepository,
   workspaceId: string,
   defaultAgentId: string,
   input: ReportProgressInput
@@ -60,7 +60,7 @@ export async function recordTaskProgress(
 }
 
 export async function listTaskCheckpoints(
-  repo: HivemarkRepository,
+  repo: HivemdRepository,
   workspaceId: string,
   taskId: string,
   limit = 20
@@ -70,7 +70,7 @@ export async function listTaskCheckpoints(
 }
 
 export async function findTaskCheckpoint(
-  repo: HivemarkRepository,
+  repo: HivemdRepository,
   workspaceId: string,
   taskId: string,
   checkpointId?: string
@@ -85,7 +85,7 @@ export async function findTaskCheckpoint(
 }
 
 export async function getResumeCheckpoint(
-  repo: HivemarkRepository,
+  repo: HivemdRepository,
   workspaceId: string,
   taskId: string,
   checkpointId?: string
@@ -117,7 +117,7 @@ export function reportedTaskGit(checkpoints: TaskCheckpoint[]): TaskGitActivity 
 
 
 export async function withTaskRecovery(
-  repo: HivemarkRepository,
+  repo: HivemdRepository,
   workspaceId: string,
   tasks: TaskRecord[]
 ) {

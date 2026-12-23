@@ -1,8 +1,8 @@
 import { useCallback } from "react";
 import {
   readErrorMessage,
-  type HivemarkActionContext,
-} from "./hivemark-store";
+  type HivemdActionContext,
+} from "./hivemd-store";
 import { SAMPLE_MARKDOWN_BY_SLUG, buildVaultTreeFromNodes } from "./sample-data";
 import type {
   GraphNodeItem,
@@ -16,7 +16,7 @@ import type {
  * Markdown vault actions: read, save, create, delete, folders, search,
  * rename/move (with [[wikilink]] rewrites) and image assets.
  */
-export function useHivemarkVault({
+export function useHivemdVault({
   mode,
   nodes,
   demoFolders,
@@ -24,7 +24,7 @@ export function useHivemarkVault({
   setNodes,
   setVaultTree,
   setDemoFolders,
-}: HivemarkActionContext) {
+}: HivemdActionContext) {
   const fetchNodeMarkdown = useCallback(
     async (slug: string): Promise<string | null> => {
       if (mode === "live") {

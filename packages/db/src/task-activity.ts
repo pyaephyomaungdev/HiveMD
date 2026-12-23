@@ -10,9 +10,9 @@ import {
   type LinkTaskPullRequestInput,
   type TaskActivityEvent,
   type TaskPullRequest,
-} from "@hivemark/core";
+} from "@hivemd/core";
 import { sanitizeLogPayload } from "./sanitize.js";
-import { assertCurrentTaskLease, type AgentLogRecord, type HivemarkRepository, type TaskRecord } from "./repository.js";
+import { assertCurrentTaskLease, type AgentLogRecord, type HivemdRepository, type TaskRecord } from "./repository.js";
 
 const PR_ACTION = "task.pull_request_linked";
 
@@ -29,7 +29,7 @@ function toPullRequest(log: AgentLogRecord): TaskPullRequest | null {
 }
 
 export async function linkTaskPullRequest(
-  repo: HivemarkRepository,
+  repo: HivemdRepository,
   workspaceId: string,
   defaultAgentId: string,
   input: LinkTaskPullRequestInput,
@@ -80,7 +80,7 @@ export async function linkTaskPullRequest(
   }
 }
 
-export async function listTaskPullRequests(repo: HivemarkRepository, workspaceId: string, taskId: string) {
+export async function listTaskPullRequests(repo: HivemdRepository, workspaceId: string, taskId: string) {
   const logs = await repo.listLogs(workspaceId, { taskId, action: PR_ACTION, limit: 100 });
   const links = new Map<string, TaskPullRequest>();
   for (const log of logs) {
@@ -90,7 +90,7 @@ export async function listTaskPullRequests(repo: HivemarkRepository, workspaceId
   return [...links.values()];
 }
 
-export async function findTaskPullRequest(repo: HivemarkRepository, workspaceId: string, taskId: string, id: string) {
+export async function findTaskPullRequest(repo: HivemdRepository, workspaceId: string, taskId: string, id: string) {
   const [task, [log]] = await Promise.all([
     repo.getTask(workspaceId, taskId),
     repo.listLogs(workspaceId, { taskId, action: PR_ACTION, id, limit: 1 }),
@@ -99,7 +99,7 @@ export async function findTaskPullRequest(repo: HivemarkRepository, workspaceId:
   return log ? toPullRequest(log) : null;
 }
 
-export async function listTaskActivityEvents(repo: HivemarkRepository, workspaceId: string, taskId: string) {
+export async function listTaskActivityEvents(repo: HivemdRepository, workspaceId: string, taskId: string) {
   const [logs, pullRequestLogs] = await Promise.all([
     repo.listLogs(workspaceId, { taskId, limit: 50 }),
     repo.listLogs(workspaceId, { taskId, action: PR_ACTION, limit: 100 }),
@@ -136,7 +136,7 @@ export async function listTaskActivityEvents(repo: HivemarkRepository, workspace
 const retryAfter = new Map<string, number>();
 
 async function refreshPullRequestSnapshot(
-  repo: HivemarkRepository, workspaceId: string, link: TaskPullRequest, github: GitHubAccess, force = false
+  repo: HivemdRepository, workspaceId: string, link: TaskPullRequest, github: GitHubAccess, force = false
 ): Promise<TaskPullRequestReview> {
   const snapshot = link.snapshot;
   const started = Date.now();
@@ -162,14 +162,14 @@ async function refreshPullRequestSnapshot(
 }
 
 export async function getTaskPullRequestSnapshot(
-  repo: HivemarkRepository, workspaceId: string, taskId: string, linkId: string, github: GitHubAccess, force = false
+  repo: HivemdRepository, workspaceId: string, taskId: string, linkId: string, github: GitHubAccess, force = false
 ) {
   const link = await findTaskPullRequest(repo, workspaceId, taskId, linkId);
   return link ? refreshPullRequestSnapshot(repo, workspaceId, link, github, force) : null;
 }
 
 export async function listTaskReviews(
-  repo: HivemarkRepository, workspaceId: string, taskIds: string[], github: GitHubAccess
+  repo: HivemdRepository, workspaceId: string, taskIds: string[], github: GitHubAccess
 ) {
   const reviews: Record<string, TaskPullRequestReview & { url: string }> = {};
   for (let offset = 0; offset < taskIds.length; offset += 3) {

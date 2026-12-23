@@ -253,8 +253,8 @@ export function DocsSectionContent() {
   # 1. npx wrangler login
   # 2. npx wrangler d1 create hivemd-db   (set database_id in wrangler.jsonc)
   # 3. npx wrangler d1 migrations apply hivemd-db --remote
-  # 4. pnpm --filter @hivemark/web build
-  # 5. printf '%s' '<YOUR_32_CHAR_ADMIN_TOKEN>' | npx wrangler secret put HIVEMARK_ADMIN_TOKEN
+  # 4. pnpm --filter @hivemd/web build
+  # 5. printf '%s' '<YOUR_32_CHAR_ADMIN_TOKEN>' | npx wrangler secret put HIVEMD_ADMIN_TOKEN
   # 6. npx wrangler deploy`}
           />
           <CodeSnippet

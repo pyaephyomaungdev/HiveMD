@@ -21,9 +21,6 @@ RUN pnpm build
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
-ENV HIVEMARK_API_HOST=0.0.0.0
-ENV HIVEMARK_API_PORT=4310
-ENV HIVEMARK_VAULT_PATH=/data/vault
 
 COPY --from=builder /app /app
 RUN mkdir -p /data/vault && chown -R node:node /data/vault
@@ -31,5 +28,6 @@ RUN mkdir -p /data/vault && chown -R node:node /data/vault
 USER node
 EXPOSE 4310
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:' + (process.env.HIVEMARK_API_PORT || 4310) + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
-CMD ["node", "apps/api/dist/main.js"]
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || process.env.HIVEMD_API_PORT || process.env.HIVEMARK_API_PORT || 4310) + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+# Defaults live here, not in ENV, so an older `-e HIVEMARK_*` override still wins.
+CMD ["sh", "-c", "export HIVEMD_API_HOST=\"${HIVEMD_API_HOST:-${HIVEMARK_API_HOST:-0.0.0.0}}\" HIVEMD_API_PORT=\"${HIVEMD_API_PORT:-${HIVEMARK_API_PORT:-4310}}\" HIVEMD_VAULT_PATH=\"${HIVEMD_VAULT_PATH:-${HIVEMARK_VAULT_PATH:-/data/vault}}\"; exec node apps/api/dist/main.js"]

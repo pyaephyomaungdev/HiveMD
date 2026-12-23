@@ -23,13 +23,13 @@ services:
     ports:
       - "4310:4310"
     environment:
-      HIVEMARK_API_HOST: "0.0.0.0"
-      HIVEMARK_API_PORT: "4310"
+      HIVEMD_API_HOST: "0.0.0.0"
+      HIVEMD_API_PORT: "4310"
       AUTH_MODE: "token"
-      HIVEMARK_ADMIN_TOKEN: ${HIVEMARK_ADMIN_TOKEN:?Set a >=32 char HIVEMARK_ADMIN_TOKEN}
+      HIVEMD_ADMIN_TOKEN: ${HIVEMD_ADMIN_TOKEN:-${HIVEMARK_ADMIN_TOKEN:?Set a >=32 char HIVEMD_ADMIN_TOKEN}}
       DATABASE_URL: "postgres://hivemd:${POSTGRES_PASSWORD}@postgres:5432/hivemd"
-      HIVEMARK_VAULT_PATH: "/data/vault"
-      HIVEMARK_CORS_ORIGINS: ${HIVEMARK_CORS_ORIGINS:-http://localhost:4310}
+      HIVEMD_VAULT_PATH: "/data/vault"
+      HIVEMD_CORS_ORIGINS: ${HIVEMD_CORS_ORIGINS:-${HIVEMARK_CORS_ORIGINS:-http://localhost:4310}}
     volumes:
       - hivemd_vault_data:/data/vault
 

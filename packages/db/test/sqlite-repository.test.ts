@@ -6,8 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { CircularDependencyError } from "@hivemark/core";
-import { SqliteHivemarkRepository, createHivemarkDb } from "../src/index.js";
+import { CircularDependencyError } from "@hivemd/core";
+import { SqliteHivemdRepository, createHivemdDb } from "../src/index.js";
 
 const tempDirs: string[] = [];
 
@@ -53,21 +53,21 @@ function runWorker(
   });
 }
 
-describe("SqliteHivemarkRepository", () => {
+describe("SqliteHivemdRepository", () => {
   it("persists pull request transitions once and rejects stale observations", async () => {
-    const repo = new SqliteHivemarkRepository(":memory:");
+    const repo = new SqliteHivemdRepository(":memory:");
     await checkPullRequestHistory(repo);
     await repo.close();
   });
 
   it("persists checkpoint verification for the next agent", async () => {
-    const repo = new SqliteHivemarkRepository(":memory:");
+    const repo = new SqliteHivemdRepository(":memory:");
     try { await checkHandoffVerification(repo); } finally { await repo.close(); }
   });
 
-  it("defaults createHivemarkDb to embedded SQLite inside .hivemark/hivemark.db", async () => {
+  it("defaults createHivemdDb to embedded SQLite inside .hivemark/hivemark.db", async () => {
     const vault = await makeTempDir("hm-factory-");
-    const repo = await createHivemarkDb({ vaultPath: vault });
+    const repo = await createHivemdDb({ vaultPath: vault });
     expect(repo.dialect).toBe("sqlite");
     const ws = await repo.ensureWorkspace({
       slug: "local",
@@ -79,7 +79,7 @@ describe("SqliteHivemarkRepository", () => {
   });
 
   it("builds graph nodes, phantom targets, and 1-hop / 2-hop subgraphs", async () => {
-    const repo = new SqliteHivemarkRepository(":memory:");
+    const repo = new SqliteHivemdRepository(":memory:");
     const ws = await repo.ensureWorkspace({
       slug: "demo",
       name: "Demo",
@@ -152,7 +152,7 @@ describe("SqliteHivemarkRepository", () => {
   });
 
   it("enforces dependency state machine, cycle rejection, and stale lock reaping", async () => {
-    const repo = new SqliteHivemarkRepository(":memory:");
+    const repo = new SqliteHivemdRepository(":memory:");
     const ws = await repo.ensureWorkspace({
       slug: "demo",
       name: "Demo",
@@ -284,7 +284,7 @@ describe("SqliteHivemarkRepository", () => {
   it("serializes 4 concurrent OS processes claiming 2 ready tasks without double-claims", async () => {
     const dir = await makeTempDir("hm-mp-");
     const dbPath = path.join(dir, ".hivemark", "hivemark.db");
-    const repo = new SqliteHivemarkRepository(dbPath);
+    const repo = new SqliteHivemdRepository(dbPath);
     const ws = await repo.ensureWorkspace({
       slug: "concurrent",
       name: "Concurrent",

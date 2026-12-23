@@ -6,7 +6,7 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HivemarkService, createHivemarkMcpServer } from "../src/index.js";
+import { HivemdService, createHivemdMcpServer } from "../src/index.js";
 
 const tempDirs: string[] = [];
 
@@ -39,7 +39,7 @@ async function setup(initialCommit = true) {
   }
   const vault = path.join(repo, ".hivemd", "vault");
   await mkdir(path.join(vault, "tasks"), { recursive: true });
-  const service = new HivemarkService({
+  const service = new HivemdService({
     vaultPath: vault,
     repoRoot: repo,
     defaultAgentId: "tester",
@@ -54,7 +54,7 @@ describe("path-scope locks + task worktrees", () => {
     const { service, repo: repoPath } = await setup();
     git(repoPath, "remote", "add", "origin", "https://github.com/example/project.git");
     const client = new Client({ name: "checkpoint-test", version: "1.0.0" });
-    const server = createHivemarkMcpServer(service);
+    const server = createHivemdMcpServer(service);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
     await client.connect(clientTransport);

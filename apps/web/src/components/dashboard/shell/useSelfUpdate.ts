@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { HivemarkStore } from "@/data/use-hivemark";
+import type { HivemdStore } from "@/data/use-hivemd";
 
 export type SelfUpdateState = "idle" | "updating" | "restarting" | "copied" | "copy-error";
 
@@ -8,7 +8,7 @@ export type SelfUpdateState = "idle" | "updating" | "restarting" | "copied" | "c
  * health until it is back, and falls back to copying the CLI update command.
  */
 export function useSelfUpdate(
-  store: Pick<HivemarkStore, "refresh" | "updateInfo">
+  store: Pick<HivemdStore, "refresh" | "updateInfo">
 ) {
   const [updateState, setUpdateState] = useState<SelfUpdateState>("idle");
 

@@ -12,12 +12,12 @@ import { BrandMark } from "@/components/ui/brand-mark";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { dashboardPath, isDashboardNavigation } from "@/lib/dashboard-route";
-import type { HivemarkStore } from "@/data/use-hivemark";
+import type { HivemdStore } from "@/data/use-hivemd";
 import { DASHBOARD_NAV_ITEMS, type DashboardTab } from "./dashboard-tabs";
 import type { SelfUpdateState } from "./useSelfUpdate";
 
 type SidebarStore = Pick<
-  HivemarkStore,
+  HivemdStore,
   "mode" | "health" | "loading" | "updateInfo" | "refresh"
 >;
 

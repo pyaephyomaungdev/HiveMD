@@ -32,8 +32,8 @@ describe("resolveCurrentVersion", () => {
     expect(resolveCurrentVersion(path.join(os.tmpdir(), "hivemd-no-pkg"))).toBe("0.2.0");
   });
 
-  it("ignores npm_package_version injected by @hivemark/mcp-server itself", () => {
-    process.env.npm_package_name = "@hivemark/mcp-server";
+  it("ignores npm_package_version injected by @hivemd/mcp-server itself", () => {
+    process.env.npm_package_name = "@hivemd/mcp-server";
     process.env.npm_package_version = "0.0.1";
     expect(resolveCurrentVersion()).not.toBe("0.0.1");
   });

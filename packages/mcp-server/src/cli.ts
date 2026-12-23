@@ -3,17 +3,17 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
-import { checkForUpdates } from "@hivemark/core";
+import { applyLegacyProcessEnv, checkForUpdates } from "@hivemd/core";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { resolveHivemdSourceCheckout } from "./install-root.js";
-import { handleHivemarkMcpHttpRequest } from "./http.js";
+import { handleHivemdMcpHttpRequest } from "./http.js";
 import { connectIdes, type IdeTargetId } from "./ide-connect.js";
 import {
   initializeVaultDirectory,
   runInteractiveInitWizard,
 } from "./init-wizard.js";
-import { createHivemarkMcpServer } from "./mcp.js";
-import { HivemarkService } from "./service.js";
+import { createHivemdMcpServer } from "./mcp.js";
+import { HivemdService } from "./service.js";
 import { resolveCurrentVersion } from "./version.js";
 import { startLocalWebServer } from "./web-server.js";
 
@@ -99,14 +99,14 @@ function parseCliArgs(argv: string[]): {
   }
 
   let vaultPath =
-    process.env.HIVEMARK_VAULT_PATH ??
+    process.env.HIVEMD_VAULT_PATH ??
     path.join(process.cwd(), ".hivemd", "vault");
-  let repoRoot = process.env.HIVEMARK_REPO_ROOT ?? process.cwd();
-  let agentId = process.env.HIVEMARK_AGENT_ID ?? "antigravity";
+  let repoRoot = process.env.HIVEMD_REPO_ROOT ?? process.cwd();
+  let agentId = process.env.HIVEMD_AGENT_ID ?? "antigravity";
   let watch = true;
   let http = false;
-  let port = Number.parseInt(process.env.HIVEMARK_MCP_PORT ?? "4315", 10);
-  let host = process.env.HIVEMARK_MCP_HOST ?? "127.0.0.1";
+  let port = Number.parseInt(process.env.HIVEMD_MCP_PORT ?? "4315", 10);
+  let host = process.env.HIVEMD_MCP_HOST ?? "127.0.0.1";
   let remoteUrl: string | undefined;
   let token: string | undefined;
   let ides: IdeTargetId[] | undefined;
@@ -252,6 +252,7 @@ function launchBrowser(targetUrl: string): void {
 }
 
 async function main(): Promise<void> {
+  applyLegacyProcessEnv();
   const opts = parseCliArgs(process.argv.slice(2));
 
   if (opts.command === "version") {
@@ -297,8 +298,8 @@ async function main(): Promise<void> {
     const currentVersion = resolveCurrentVersion();
     const info = await checkForUpdates({
       currentVersion,
-      packageName: process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd",
-      githubRepo: process.env.HIVEMARK_UPDATE_REPO,
+      packageName: process.env.HIVEMD_NPM_PACKAGE ?? "hivemd",
+      githubRepo: process.env.HIVEMD_UPDATE_REPO,
       forceRefresh: true,
     });
 
@@ -344,7 +345,7 @@ async function main(): Promise<void> {
       );
       if (syncRes.status !== 0) process.exit(syncRes.status ?? 1);
     } else {
-      const pkgName = process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd";
+      const pkgName = process.env.HIVEMD_NPM_PACKAGE ?? "hivemd";
       console.log(`Installing latest ${pkgName} globally via npm...`);
       const res = spawnSync("npm", ["install", "-g", `${pkgName}@latest`], {
         stdio: "inherit",
@@ -377,7 +378,7 @@ async function main(): Promise<void> {
 
   await ensureVaultFolders(opts.vaultPath);
 
-  const service = new HivemarkService({
+  const service = new HivemdService({
     vaultPath: opts.vaultPath,
     repoRoot: opts.repoRoot,
     databaseUrl: process.env.DATABASE_URL,
@@ -397,16 +398,16 @@ async function main(): Promise<void> {
   if (opts.command === "web" || opts.command === "open") {
     if (
       !isLoopbackHost(opts.host) &&
-      process.env.HIVEMARK_ALLOW_REMOTE_LOCAL_WEB !== "1"
+      process.env.HIVEMD_ALLOW_REMOTE_LOCAL_WEB !== "1"
     ) {
       throw new Error(
-        `Refusing to bind unauthenticated local web dashboard on non-loopback host "${opts.host}". Use localhost/127.0.0.1 or set HIVEMARK_ALLOW_REMOTE_LOCAL_WEB=1 if intentionally behind an authenticated reverse proxy.`
+        `Refusing to bind unauthenticated local web dashboard on non-loopback host "${opts.host}". Use localhost/127.0.0.1 or set HIVEMD_ALLOW_REMOTE_LOCAL_WEB=1 if intentionally behind an authenticated reverse proxy.`
       );
     }
     const webPort =
       opts.port !== 4315
         ? opts.port
-        : Number.parseInt(process.env.HIVEMARK_API_PORT ?? "4310", 10) || 4310;
+        : Number.parseInt(process.env.HIVEMD_API_PORT ?? "4310", 10) || 4310;
     const { server, port: boundPort } = await startLocalWebServer({
       service,
       host: opts.host,
@@ -435,13 +436,13 @@ async function main(): Promise<void> {
 
   if (opts.http) {
     const authToken =
-      process.env.HIVEMARK_MCP_AUTH_TOKEN?.trim() ||
-      process.env.HIVEMARK_AGENT_API_TOKEN?.trim() ||
+      process.env.HIVEMD_MCP_AUTH_TOKEN?.trim() ||
+      process.env.HIVEMD_AGENT_API_TOKEN?.trim() ||
       undefined;
 
     if (!isLoopbackHost(opts.host) && !authToken) {
       throw new Error(
-        `Refusing to bind MCP HTTP server on non-loopback host "${opts.host}" without HIVEMARK_MCP_AUTH_TOKEN or HIVEMARK_AGENT_API_TOKEN.`
+        `Refusing to bind MCP HTTP server on non-loopback host "${opts.host}" without HIVEMD_MCP_AUTH_TOKEN or HIVEMD_AGENT_API_TOKEN.`
       );
     }
 
@@ -470,7 +471,7 @@ async function main(): Promise<void> {
     const httpServer = createServer((req, res) => {
       const urlPath = (req.url ?? "/").split("?")[0];
       if (urlPath === "/mcp" || urlPath === "/api/mcp") {
-        void handleHivemarkMcpHttpRequest(service, req, res, undefined, {
+        void handleHivemdMcpHttpRequest(service, req, res, undefined, {
           allowedHosts,
           allowedOrigins,
           expectedBearerToken: authToken,
@@ -504,7 +505,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const server = createHivemarkMcpServer(service);
+  const server = createHivemdMcpServer(service);
   const transport = new StdioServerTransport();
   await server.connect(transport);
 

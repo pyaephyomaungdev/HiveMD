@@ -5,19 +5,13 @@ import {
 import { z } from "zod";
 import {
   EvidenceGateError,
-  EvidencePayloadSchema,
-  EvidenceRequirementSchema,
+  MCP_TOOLS,
   buildNextTaskPrompt,
-  LinkTaskPullRequestSchema,
-  ReportProgressToolSchema,
-  ResumeTaskToolSchema,
-  TaskComplexitySchema,
-  TaskStatusSchema,
-} from "@hivemark/core";
-import type { HivemarkService } from "./service.js";
+} from "@hivemd/core";
+import type { HivemdService } from "./service.js";
 import { resolveCurrentVersion } from "./version.js";
 
-export type HivemarkMcpMutationEvent =
+export type HivemdMcpMutationEvent =
   | { type: "task.created"; taskId: string; status: string; title: string }
   | { type: "task.claimed"; taskId: string; agentId: string; model: string | null }
   | { type: "task.progress" | "task.pull_request_linked"; taskId: string; agentId: string }
@@ -28,8 +22,8 @@ export type HivemarkMcpMutationEvent =
   | { type: "lease.renewed"; taskId: string; agentId: string; leaseExpiresAt: string | null }
   | { type: "vault.synced"; relPath: string };
 
-export interface HivemarkMcpServerOptions {
-  onMutation?: (event: HivemarkMcpMutationEvent) => void;
+export interface HivemdMcpServerOptions {
+  onMutation?: (event: HivemdMcpMutationEvent) => void;
   readOnly?: boolean;
 }
 
@@ -79,9 +73,9 @@ function toErrorResult(error: unknown) {
   };
 }
 
-export function createHivemarkMcpServer(
-  service: HivemarkService,
-  options?: HivemarkMcpServerOptions
+export function createHivemdMcpServer(
+  service: HivemdService,
+  options?: HivemdMcpServerOptions
 ): McpServer {
   const server = new McpServer({
     name: "hivemd",
@@ -97,14 +91,10 @@ export function createHivemarkMcpServer(
   server.registerTool(
     "claim_next_task",
     {
-      description:
-        "Atomically claim the highest-priority ready task matching the agent's model tier (or pass current_model=\"auto\" to auto-select the best tier model) and optional cluster filter. Tasks whose `scope` paths overlap a task another agent holds are skipped (path lock). When worktrees are enabled the result includes `worktree.path`: do all edits, tests and commits inside that directory.",
+      description: `${MCP_TOOLS.claim_next_task.description} When worktrees are enabled the result includes \`worktree.path\`: do all edits, tests and commits inside that directory.`,
       inputSchema: {
-        task_id: z.string().trim().min(1).optional(),
-        agent_id: z.string().min(1).optional(),
-        current_model: z.string().min(1).optional(),
-        skills: z.array(z.string()).optional(),
-        cluster: z.string().optional(),
+        ...MCP_TOOLS.claim_next_task.inputSchema,
+        // Local only: the Worker has no checkout to create a worktree in.
         worktree: z
           .boolean()
           .optional()
@@ -141,16 +131,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "get_graph_context",
-    {
-      description:
-        "Retrieve 1-hop or 2-hop [[wikilink]] cluster, dependency, and knowledge docs connected to a task.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        depth: z.union([z.literal(1), z.literal(2)]).optional(),
-        max_nodes: z.number().int().positive().max(100).optional(),
-        max_chars: z.number().int().positive().max(100000).optional(),
-      },
-    },
+    MCP_TOOLS.get_graph_context,
     async (args) => {
       try {
         const result = await service.getGraphContext({
@@ -168,28 +149,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "create_task",
-    {
-      description:
-        "Create a new Markdown task card in the HiveMD Markdown vault and sync its dependencies and cluster links.",
-      inputSchema: {
-        title: z.string().min(1),
-        objective: z.string().min(1),
-        complexity: TaskComplexitySchema.optional(),
-        cluster: z.string().nullable().optional(),
-        depends_on: z.array(z.string()).optional(),
-        related_docs: z.array(z.string()).optional(),
-        evidence_required: z.array(EvidenceRequirementSchema).optional(),
-        preferred_model: z.string().nullable().optional(),
-        agent_id: z.string().optional(),
-        scope: z
-          .array(z.string().min(1))
-          .max(50)
-          .optional()
-          .describe(
-            "Repo paths or globs this task will modify (e.g. [\"apps/web/**\"]). While the task is claimed, no other task with an overlapping scope can be claimed."
-          ),
-      },
-    },
+    MCP_TOOLS.create_task,
     async (args) => {
       try {
         assertWritable();
@@ -220,17 +180,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "handoff_task",
-    {
-      description:
-        "Release a claimed task lock and record agent handoff notes (with optional complexity adjustment) for the next agent.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        agent_id: z.string().min(1).optional(),
-        next_complexity: TaskComplexitySchema.optional(),
-        notes: z.string().min(1),
-        target_status: z.enum(["ready", "review"]).optional(),
-      },
-    },
+    MCP_TOOLS.handoff_task,
     async (args) => {
       try {
         assertWritable();
@@ -256,16 +206,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "complete_task",
-    {
-      description:
-        "Validate required Git commit and test output evidence, fill ## Evidence, mark task done, and unlock dependent backlog tasks.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        agent_id: z.string().min(1).optional(),
-        resolved_model: z.string().nullable().optional(),
-        evidence: EvidencePayloadSchema,
-      },
-    },
+    MCP_TOOLS.complete_task,
     async (args) => {
       try {
         assertWritable();
@@ -297,16 +238,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "list_tasks",
-    {
-      description:
-        "List tasks in the HiveMD board (after reaping any expired leases) with optional status, complexity, cluster, or assignee filters.",
-      inputSchema: {
-        status: TaskStatusSchema.optional(),
-        complexity: TaskComplexitySchema.optional(),
-        cluster: z.string().min(1).optional(),
-        assignee: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.list_tasks,
     async (args) => {
       try {
         const tasks = await service.listTasks({
@@ -324,14 +256,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "release_task_lock",
-    {
-      description:
-        "Release an active claimed/in-progress task lock back to ready and clear its Markdown assignee.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        agent_id: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.release_task_lock,
     async (args) => {
       try {
         assertWritable();
@@ -353,13 +278,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "get_task",
-    {
-      description:
-        "Read a single task by id (e.g. TASK-001): structured fields (status, assignee, lease, complexity, resolved model), Markdown, checkpoints, and linked GitHub pull requests.",
-      inputSchema: {
-        task_id: z.string().min(1),
-      },
-    },
+    MCP_TOOLS.get_task,
     async (args) => {
       try {
         return toJsonText(await service.getTask(args.task_id));
@@ -371,10 +290,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "report_progress",
-    {
-      description: "Save a durable checkpoint without releasing the lease. Report finished work, the next step, and test outcomes. Use task.claimedAt and the same agent_id from your current claim.",
-      inputSchema: ReportProgressToolSchema.shape,
-    },
+    MCP_TOOLS.report_progress,
     async (args) => {
       try {
         assertWritable();
@@ -389,10 +305,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "link_task_pull_request",
-    {
-      description: "Attach an open GitHub pull request and hand the task off to Review. Use the active claim timestamp and agent ID. Set move_to_review=false for a reference link.",
-      inputSchema: LinkTaskPullRequestSchema.shape,
-    },
+    MCP_TOOLS.link_task_pull_request,
     async (args) => {
       try {
         assertWritable();
@@ -410,11 +323,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "get_task_pull_request",
-    {
-      description: "Read GitHub status, CI checks and changed files for a pull request already linked to a task. Get its link ID from get_task.",
-      inputSchema: { task_id: z.string().trim().min(1).max(64), link_id: z.string().uuid() },
-      annotations: { readOnlyHint: true },
-    },
+    MCP_TOOLS.get_task_pull_request,
     async (args) => {
       try {
         const details = await service.getPullRequestDetails(args.task_id, args.link_id);
@@ -428,10 +337,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "verify_remote_commit",
-    {
-      description: "Check whether a checkpoint commit is on its shared GitHub branch and save the result and check time for the next agent. Repository access is checked by HiveMD, not by the next agent's machine.",
-      inputSchema: { task_id: z.string().trim().min(1).max(64), checkpoint_id: z.string().uuid() },
-    },
+    MCP_TOOLS.verify_remote_commit,
     async (args) => {
       try {
         assertWritable();
@@ -445,8 +351,8 @@ export function createHivemarkMcpServer(
   server.registerTool(
     "resume_task",
     {
-      description: "Claim a specific task and read its saved checkpoint. Stop the previous agent before reusing its local worktree. Review the returned next_step and Git state before editing.",
-      inputSchema: ResumeTaskToolSchema.shape,
+      ...MCP_TOOLS.resume_task,
+      description: `${MCP_TOOLS.resume_task.description} Stop the previous agent before reusing its local worktree.`,
     },
     async (args) => {
       try {
@@ -469,14 +375,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "renew_lease",
-    {
-      description:
-        "Heartbeat: extend the lease on a claimed/in-progress task you hold so it is not reaped and handed to another agent. Fails if the task is not held by agent_id or the lease already expired.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        agent_id: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.renew_lease,
     async (args) => {
       try {
         assertWritable();
@@ -499,15 +398,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "recommend_model",
-    {
-      description:
-        "Recommend the model tier/model for a task (by task_id) or a given complexity, and whether current_model is allowed to claim it. Read-only.",
-      inputSchema: {
-        task_id: z.string().min(1).optional(),
-        complexity: TaskComplexitySchema.optional(),
-        current_model: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.recommend_model,
     async (args) => {
       try {
         return toJsonText(
@@ -525,11 +416,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "list_vault_tree",
-    {
-      description:
-        "List all folders and Markdown notes inside the built-in HiveMD vault.",
-      inputSchema: {},
-    },
+    MCP_TOOLS.list_vault_tree,
     async () => {
       try {
         const tree = await service.listVaultTree();
@@ -542,13 +429,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "search_vault_notes",
-    {
-      description:
-        "Search across all Markdown note contents, titles, and paths in the built-in HiveMD vault.",
-      inputSchema: {
-        query: z.string().min(1),
-      },
-    },
+    MCP_TOOLS.search_vault_notes,
     async (args) => {
       try {
         const results = await service.searchVaultContent(args.query);
@@ -561,13 +442,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "read_vault_note",
-    {
-      description:
-        "Read a Markdown note from the built-in HiveMD vault by relative path (e.g. knowledge/auth-schema.md) or slug (e.g. auth-schema).",
-      inputSchema: {
-        path_or_slug: z.string().min(1),
-      },
-    },
+    MCP_TOOLS.read_vault_note,
     async (args) => {
       try {
         const note = await service.readVaultNoteByPathOrSlug(args.path_or_slug);
@@ -580,15 +455,7 @@ export function createHivemarkMcpServer(
 
   server.registerTool(
     "write_vault_note",
-    {
-      description:
-        "Create or update a knowledge/ or clusters/ Markdown note in the built-in HiveMD vault and sync [[wikilinks]]. Direct writes to tasks/ are blocked.",
-      inputSchema: {
-        rel_path: z.string().min(1),
-        content: z.string(),
-        agent_id: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.write_vault_note,
     async (args) => {
       try {
         assertWritable();

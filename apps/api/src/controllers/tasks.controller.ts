@@ -25,9 +25,9 @@ import {
   normalizeSlug,
   parseTaskDocument,
   parseTaskScope,
-} from "@hivemark/core";
+} from "@hivemd/core";
 import { RequireRole, type AuthPrincipal } from "../auth/auth.guard.js";
-import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { HivemdRuntime } from "../hivemd/hivemd.provider.js";
 import { EventsGateway } from "../realtime/events.gateway.js";
 
 const CreateTaskBodySchema = z.object({
@@ -76,7 +76,7 @@ const RenewLeaseBodySchema = z.object({
 @Controller("api/tasks")
 export class TasksController {
   constructor(
-    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime,
+    @Inject(HivemdRuntime) private readonly runtime: HivemdRuntime,
     @Inject(EventsGateway) private readonly events: EventsGateway
   ) {}
 

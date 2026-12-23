@@ -1,3 +1,5 @@
+import { withLegacyEnv } from "@hivemd/core";
+
 export interface D1PreparedStatementLike {
   bind(...values: unknown[]): D1PreparedStatementLike;
   all<T = Record<string, unknown>>(): Promise<{
@@ -53,12 +55,13 @@ export function validateCloudflareResourceId(
 
 export function parseD1ConnectionConfig(
   databaseUrl?: string,
-  env: Record<string, string | undefined> = process.env
+  rawEnv: Record<string, string | undefined> = process.env
 ): D1RestConnectionConfig | null {
+  const env = withLegacyEnv(rawEnv);
   const url = databaseUrl?.trim();
-  const envAccountId = env.HIVEMARK_CF_ACCOUNT_ID?.trim();
-  const envDatabaseId = env.HIVEMARK_CF_D1_DATABASE_ID?.trim();
-  const envToken = env.HIVEMARK_CF_API_TOKEN?.trim();
+  const envAccountId = env.HIVEMD_CF_ACCOUNT_ID?.trim();
+  const envDatabaseId = env.HIVEMD_CF_D1_DATABASE_ID?.trim();
+  const envToken = env.HIVEMD_CF_API_TOKEN?.trim();
 
   if (url && url.startsWith("d1://")) {
     const parsed = new URL(url);
@@ -76,7 +79,7 @@ export function parseD1ConnectionConfig(
     const apiToken = decodeURIComponent(parsed.password || envToken || "");
     if (!apiToken) {
       throw new Error(
-        "Missing Cloudflare API token for d1:// connection (provide password in d1://account:token@database or set HIVEMARK_CF_API_TOKEN)"
+        "Missing Cloudflare API token for d1:// connection (provide password in d1://account:token@database or set HIVEMD_CF_API_TOKEN)"
       );
     }
     return { accountId, databaseId, apiToken };

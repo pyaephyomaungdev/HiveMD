@@ -10,9 +10,9 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  HivemarkService,
-  createHivemarkMcpServer,
-  handleHivemarkMcpHttpRequest,
+  HivemdService,
+  createHivemdMcpServer,
+  handleHivemdMcpHttpRequest,
 } from "../src/index.js";
 
 const execFileAsync = promisify(execFile);
@@ -42,10 +42,10 @@ async function setupVaultAndGitRepo(): Promise<{
 
   const gitEnv = {
     ...process.env,
-    GIT_AUTHOR_NAME: "Hivemark Agent",
-    GIT_AUTHOR_EMAIL: "agent@hivemark.local",
-    GIT_COMMITTER_NAME: "Hivemark Agent",
-    GIT_COMMITTER_EMAIL: "agent@hivemark.local",
+    GIT_AUTHOR_NAME: "Hivemd Agent",
+    GIT_AUTHOR_EMAIL: "agent@hivemd.local",
+    GIT_COMMITTER_NAME: "Hivemd Agent",
+    GIT_COMMITTER_EMAIL: "agent@hivemd.local",
   };
   await execFileAsync("git", ["init"], { cwd: repoDir, env: gitEnv });
   await writeFile(
@@ -85,7 +85,7 @@ describe("MCP Server E2E", () => {
   it("runs all 5 MVP tools and resources over real MCP protocol", async () => {
     const { vaultDir, repoDir, commitSha } = await setupVaultAndGitRepo();
 
-    const service = new HivemarkService({
+    const service = new HivemdService({
       vaultPath: vaultDir,
       repoRoot: repoDir,
       defaultAgentId: "antigravity",
@@ -93,9 +93,9 @@ describe("MCP Server E2E", () => {
     });
     await service.initialize();
 
-    const mcpServer = createHivemarkMcpServer(service);
+    const mcpServer = createHivemdMcpServer(service);
     const client = new Client(
-      { name: "hivemark-test-client", version: "0.1.0" },
+      { name: "hivemd-test-client", version: "0.1.0" },
       { capabilities: {} }
     );
 
@@ -408,9 +408,9 @@ describe("MCP Server E2E", () => {
     }
   });
 
-  it("serves Streamable HTTP MCP requests via handleHivemarkMcpHttpRequest", async () => {
+  it("serves Streamable HTTP MCP requests via handleHivemdMcpHttpRequest", async () => {
     const { vaultDir, repoDir } = await setupVaultAndGitRepo();
-    const service = new HivemarkService({
+    const service = new HivemdService({
       vaultPath: vaultDir,
       repoRoot: repoDir,
       defaultAgentId: "claude-code",
@@ -419,7 +419,7 @@ describe("MCP Server E2E", () => {
     await service.initialize();
 
     const httpServer = createServer((req, res) => {
-      void handleHivemarkMcpHttpRequest(service, req, res);
+      void handleHivemdMcpHttpRequest(service, req, res);
     });
     await new Promise<void>((resolve) => {
       httpServer.listen(0, "127.0.0.1", () => resolve());
@@ -428,7 +428,7 @@ describe("MCP Server E2E", () => {
     const address = httpServer.address();
     const port = typeof address === "object" && address ? address.port : 0;
     const client = new Client(
-      { name: "hivemark-http-client", version: "0.1.0" },
+      { name: "hivemd-http-client", version: "0.1.0" },
       { capabilities: {} }
     );
     const transport = new StreamableHTTPClientTransport(

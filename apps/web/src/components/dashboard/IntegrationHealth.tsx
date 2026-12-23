@@ -66,7 +66,7 @@ export function IntegrationHealth({ live }: { live: boolean }) {
           <li>For recovery, set <code>HIVEMD_GITHUB_WEBHOOK_ID</code> and the repository-scoped <code>HIVEMD_GITHUB_WEBHOOK_TOKEN</code> secret with Webhooks read and write access.</li>
           <li>For background push, configure <code>HIVEMD_VAPID_PUBLIC_KEY</code>, <code>HIVEMD_VAPID_PRIVATE_KEY</code> as a secret, and <code>HIVEMD_VAPID_SUBJECT</code>. Select alert types and enable background notifications on this device.</li>
         </ol>
-        <a className="text-hm-accent underline" href="https://github.com/pyaephyomaungdev/HiveMD#background-notifications-on-cloudflare" target="_blank" rel="noreferrer">Read setup instructions</a>
+        <a className="text-hm-accent underline" href="https://github.com/pyaephyomaungdev/HiveMD/blob/main/docs/NOTIFICATIONS.md" target="_blank" rel="noreferrer">Read setup instructions</a>
       </details>
       <button type="button" onClick={() => void testBrowserNotification()} className="rounded-md border border-hm-border px-2 py-1">Test browser notification</button>
       {testMessage && <p role="status">{testMessage}</p>}

@@ -6,13 +6,13 @@ import {
   type OnGatewayDisconnect,
   type OnGatewayInit,
 } from "@nestjs/websockets";
-import type { HivemarkRepository } from "@hivemark/db";
+import type { HivemdRepository } from "@hivemd/db";
 import type { Server, Socket } from "socket.io";
 import { authenticateBearerToken } from "../auth/auth.guard.js";
 import type { ApiConfig } from "../config.js";
 import { API_CONFIG } from "../tokens.js";
 
-export type HivemarkRealtimeEvent =
+export type HivemdRealtimeEvent =
   | { type: "task.created"; taskId: string; status: string; title: string }
   | { type: "task.claimed"; taskId: string; agentId: string; model: string | null }
   | { type: "task.progress" | "task.pull_request_linked"; taskId: string; agentId: string }
@@ -26,14 +26,14 @@ export type HivemarkRealtimeEvent =
   | { type: "models.synced"; source: string; count: number };
 
 function getAllowedWsOrigins(): string[] {
-  const raw = process.env.HIVEMARK_CORS_ORIGINS?.trim();
+  const raw = process.env.HIVEMD_CORS_ORIGINS?.trim();
   if (raw) {
     return raw
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
   }
-  const port = process.env.HIVEMARK_API_PORT?.trim() || "4310";
+  const port = process.env.HIVEMD_API_PORT?.trim() || "4310";
   return [
     `http://localhost:${port}`,
     `http://127.0.0.1:${port}`,
@@ -66,11 +66,11 @@ export class EventsGateway
   private server?: Server;
 
   private readonly connectedClients = new Set<string>();
-  private repo?: HivemarkRepository;
+  private repo?: HivemdRepository;
 
   constructor(@Inject(API_CONFIG) private readonly config: ApiConfig) {}
 
-  setRepository(repo: HivemarkRepository): void {
+  setRepository(repo: HivemdRepository): void {
     this.repo = repo;
   }
 
@@ -136,13 +136,13 @@ export class EventsGateway
     return this.connectedClients.size;
   }
 
-  emitEvent(event: HivemarkRealtimeEvent): void {
+  emitEvent(event: HivemdRealtimeEvent): void {
     if (!this.server) return;
     const payload = {
       ...event,
       timestamp: new Date().toISOString(),
     };
-    this.server.emit("hivemark:event", payload);
+    this.server.emit("hivemd:event", payload);
     this.server.emit(event.type, payload);
   }
 }

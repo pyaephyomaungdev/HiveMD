@@ -1,10 +1,10 @@
 import { Controller, Get, Inject, Query } from "@nestjs/common";
-import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { HivemdRuntime } from "../hivemd/hivemd.provider.js";
 
 @Controller("api/logs")
 export class LogsController {
   constructor(
-    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime
+    @Inject(HivemdRuntime) private readonly runtime: HivemdRuntime
   ) {}
 
   @Get()

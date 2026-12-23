@@ -28,9 +28,9 @@ import {
   type SubgraphEdge,
   type SubgraphNode,
   type TaskComplexity,
-} from "@hivemark/core";
+} from "@hivemd/core";
 import {
-  D1HivemarkRepository,
+  D1HivemdRepository,
   WorkerD1BindingExecutor,
   claimNextTaskWithScopeGuard,
   describeScopeConflicts,
@@ -51,7 +51,7 @@ import {
   type ListTasksFilter,
   type TaskRecord,
   type WorkspaceRecord,
-} from "@hivemark/db";
+} from "@hivemd/db";
 
 export interface R2ObjectBodyLike {
   arrayBuffer(): Promise<ArrayBuffer>;
@@ -196,8 +196,8 @@ function formatWikilink(raw: string): string {
   return `[[${trimmed.replace(/\.md$/i, "")}]]`;
 }
 
-export class CloudHivemarkService {
-  readonly repo: D1HivemarkRepository;
+export class CloudHivemdService {
+  readonly repo: D1HivemdRepository;
   readonly catalog: CatalogModelEntry[];
   readonly defaultAgentId = "cloudflare-agent";
   private workspace!: WorkspaceRecord;
@@ -210,7 +210,7 @@ export class CloudHivemarkService {
     private readonly workspaceName = "HiveMD Cloud Team",
     private readonly github?: Parameters<typeof fetchTaskPullRequest>[1]
   ) {
-    this.repo = new D1HivemarkRepository(new WorkerD1BindingExecutor(db));
+    this.repo = new D1HivemdRepository(new WorkerD1BindingExecutor(db));
     this.catalog = BUNDLED_MODEL_CATALOG.map((m) => ({
       ...m,
       tier: classifyModelTier(m.inputPricePerM),
@@ -241,7 +241,7 @@ export class CloudHivemarkService {
     return this.workspace;
   }
 
-  getRepository(): D1HivemarkRepository {
+  getRepository(): D1HivemdRepository {
     return this.repo;
   }
 

@@ -8,8 +8,8 @@ import { promisify } from "node:util";
 import { io as createSocketClient, type Socket } from "socket.io-client";
 import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
-import { ApiConfigSchema, createHivemarkApiApp } from "../src/index.js";
-import { HivemarkRuntime } from "../src/hivemark/hivemark.provider.js";
+import { ApiConfigSchema, createHivemdApiApp } from "../src/index.js";
+import { HivemdRuntime } from "../src/hivemd/hivemd.provider.js";
 
 const execFileAsync = promisify(execFile);
 const tempDirs: string[] = [];
@@ -38,10 +38,10 @@ async function setupVaultAndGitRepo(): Promise<{
 
   const gitEnv = {
     ...process.env,
-    GIT_AUTHOR_NAME: "Hivemark API Test",
-    GIT_AUTHOR_EMAIL: "api@hivemark.local",
-    GIT_COMMITTER_NAME: "Hivemark API Test",
-    GIT_COMMITTER_EMAIL: "api@hivemark.local",
+    GIT_AUTHOR_NAME: "Hivemd API Test",
+    GIT_AUTHOR_EMAIL: "api@hivemd.local",
+    GIT_COMMITTER_NAME: "Hivemd API Test",
+    GIT_COMMITTER_EMAIL: "api@hivemd.local",
   };
   await execFileAsync("git", ["init"], { cwd: repoDir, env: gitEnv });
   await writeFile(path.join(repoDir, "app.ts"), "export const ok = true;\n", "utf8");
@@ -99,14 +99,14 @@ describe("NestJS API + WebSockets + Auth E2E", () => {
       skipRemoteModelSync: true,
     });
 
-    const app = await createHivemarkApiApp(config);
+    const app = await createHivemdApiApp(config);
     await app.listen(0, "127.0.0.1");
     const serverUrl = await app.getUrl();
     const httpServer = app.getHttpServer();
 
     const receivedEvents: Array<{ type: string; taskId?: string }> = [];
     const socket = await connectWs(serverUrl);
-    socket.on("hivemark:event", (ev: { type: string; taskId?: string }) => {
+    socket.on("hivemd:event", (ev: { type: string; taskId?: string }) => {
       receivedEvents.push(ev);
     });
 
@@ -144,7 +144,7 @@ describe("NestJS API + WebSockets + Auth E2E", () => {
       expect(claimRes.body.claimed).toBe(true);
       expect(claimRes.body.task.id).toBe("TASK-042");
 
-      const checkpoint = await app.get(HivemarkRuntime).service.reportProgress({ task_id: "TASK-042", agent_id: "antigravity", claimed_at: claimRes.body.task.claimedAt, stage: "testing", summary: "Prepared handoff", next_step: "Run checks" });
+      const checkpoint = await app.get(HivemdRuntime).service.reportProgress({ task_id: "TASK-042", agent_id: "antigravity", claimed_at: claimRes.body.task.claimedAt, stage: "testing", summary: "Prepared handoff", next_step: "Run checks" });
       const remoteCheck = await request(httpServer).post(`/api/tasks/TASK-042/checkpoints/${checkpoint.id}/remote`).expect(200);
       expect(remoteCheck.body).toMatchObject({ status: "checkpoint_incomplete", checkedAt: expect.any(String), checkedBy: expect.any(String) });
       const savedHandoff = await request(httpServer).get("/api/tasks/TASK-042").expect(200);
@@ -378,7 +378,7 @@ describe("NestJS API + WebSockets + Auth E2E", () => {
       skipRemoteModelSync: true,
     });
 
-    const app = await createHivemarkApiApp(config);
+    const app = await createHivemdApiApp(config);
     await app.listen(0, "127.0.0.1");
     const httpServer = app.getHttpServer();
 

@@ -12,13 +12,13 @@ import {
 import {
   connectIdes,
   detectInstalledIdes,
-  handleHivemarkMcpHttpRequest,
-} from "@hivemark/mcp-server";
+  handleHivemdMcpHttpRequest,
+} from "@hivemd/mcp-server";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { RequireRole, type AuthPrincipal } from "../auth/auth.guard.js";
 import type { ApiConfig } from "../config.js";
-import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { HivemdRuntime } from "../hivemd/hivemd.provider.js";
 import { EventsGateway } from "../realtime/events.gateway.js";
 import { API_CONFIG } from "../tokens.js";
 
@@ -45,7 +45,7 @@ const ConnectIdesBodySchema = z.object({
 export class McpController {
   constructor(
     @Inject(API_CONFIG) private readonly config: ApiConfig,
-    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime,
+    @Inject(HivemdRuntime) private readonly runtime: HivemdRuntime,
     @Inject(EventsGateway) private readonly events: EventsGateway
   ) {}
 
@@ -94,7 +94,7 @@ export class McpController {
   ) {
     const parsedBody =
       req.method === "POST" && body !== undefined ? body : undefined;
-    await handleHivemarkMcpHttpRequest(this.runtime.service, req, res, parsedBody, {
+    await handleHivemdMcpHttpRequest(this.runtime.service, req, res, parsedBody, {
       readOnly: req.principal?.role === "viewer",
       onMutation: (ev) => {
         this.events.emitEvent(ev);

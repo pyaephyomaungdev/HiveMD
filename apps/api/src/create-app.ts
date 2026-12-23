@@ -9,7 +9,7 @@ import { AppModule } from "./app.module.js";
 import { validateApiSecurityConfig, type ApiConfig } from "./config.js";
 import { createRateLimitMiddleware } from "./http/rate-limiter.js";
 
-export async function createHivemarkApiApp(
+export async function createHivemdApiApp(
   config: ApiConfig
 ): Promise<INestApplication> {
   validateApiSecurityConfig(config);
@@ -21,7 +21,7 @@ export async function createHivemarkApiApp(
     }
   );
 
-  if (process.env.HIVEMARK_TRUST_PROXY === "true") {
+  if (process.env.HIVEMD_TRUST_PROXY === "true") {
     app.set("trust proxy", 1);
   }
 
@@ -53,7 +53,7 @@ export async function createHivemarkApiApp(
     allowedHeaders: ["Content-Type", "Authorization"],
   });
 
-  // Serve built @hivemark/web SPA automatically when running in Docker / production bundle
+  // Serve built @hivemd/web SPA automatically when running in Docker / production bundle
   const webDistDir = path.resolve(import.meta.dirname, "../../web/dist");
   const webIndexPath = path.join(webDistDir, "index.html");
   if (existsSync(webIndexPath)) {

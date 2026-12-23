@@ -21,10 +21,15 @@ async function fakeRepo(pkgName: string): Promise<string> {
 
 describe("resolveHivemdSourceCheckout", () => {
   it("finds the HiveMD checkout above the running module", async () => {
-    const repo = await fakeRepo("hivemark");
+    const repo = await fakeRepo("hivemd");
     const nested = path.join(repo, "packages", "mcp-server", "dist");
     await mkdir(nested, { recursive: true });
     expect(resolveHivemdSourceCheckout({ fromDir: nested })).toBe(repo);
+  });
+
+  it("still recognises a checkout from before the monorepo was renamed", async () => {
+    const repo = await fakeRepo("hivemark");
+    expect(resolveHivemdSourceCheckout({ fromDir: repo })).toBe(repo);
   });
 
   it("never treats a user's project as the HiveMD checkout", async () => {
@@ -37,7 +42,7 @@ describe("resolveHivemdSourceCheckout", () => {
   });
 
   it("accepts the HiveMD checkout as an explicit fallback", async () => {
-    const repo = await fakeRepo("hivemark");
+    const repo = await fakeRepo("hivemd");
     const outside = await mkdtemp(path.join(os.tmpdir(), "hm-global-"));
     tempDirs.push(outside);
     expect(

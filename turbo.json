@@ -14,7 +14,8 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "env": ["HIVEMD_TEST_POSTGRES_URL"]
     },
     "lint": {}
   }

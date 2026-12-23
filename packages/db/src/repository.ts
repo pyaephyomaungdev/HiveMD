@@ -7,7 +7,7 @@ import type {
   TaskComplexity,
   TaskPullRequestSnapshot,
   TaskStatus,
-} from "@hivemark/core";
+} from "@hivemd/core";
 
 export interface WorkspaceRecord {
   id: string;
@@ -233,7 +233,7 @@ export interface CreateWorkspaceTokenInput {
   expiresAt?: Date | null;
 }
 
-export interface HivemarkRepository {
+export interface HivemdRepository {
   readonly dialect: "sqlite" | "postgres" | "d1";
 
   close(): Promise<void>;

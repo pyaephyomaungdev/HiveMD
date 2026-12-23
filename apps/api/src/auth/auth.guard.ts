@@ -17,16 +17,16 @@ import {
   type ExecutionContext,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import type { HivemarkRepository, WorkspaceRole } from "@hivemark/db";
+import type { HivemdRepository, WorkspaceRole } from "@hivemd/db";
 import type { Request } from "express";
 import type { ApiConfig } from "../config.js";
-import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { HivemdRuntime } from "../hivemd/hivemd.provider.js";
 import { API_CONFIG } from "../tokens.js";
 
-export const IS_PUBLIC_KEY = "hivemark_is_public";
+export const IS_PUBLIC_KEY = "hivemd_is_public";
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
-export const ROLES_KEY = "hivemark_required_roles";
+export const ROLES_KEY = "hivemd_required_roles";
 export const RequireRole = (...roles: WorkspaceRole[]) =>
   SetMetadata(ROLES_KEY, roles);
 
@@ -231,7 +231,7 @@ async function verifyCloudflareAccessJwt(
 async function resolveRawTokenPrincipal(
   token: string,
   config: ApiConfig,
-  repo: HivemarkRepository | undefined,
+  repo: HivemdRepository | undefined,
   authVia: "bearer" | "cookie"
 ): Promise<AuthPrincipal | null> {
   if (config.adminToken && constantTimeStringMatch(token, config.adminToken)) {
@@ -292,7 +292,7 @@ async function resolveRawTokenPrincipal(
 export async function authenticateBearerToken(
   rawAuthHeader: string | undefined,
   config: ApiConfig,
-  repo?: HivemarkRepository,
+  repo?: HivemdRepository,
   cookieHeader?: string,
   cfAccessJwtHeader?: string
 ): Promise<AuthPrincipal | null> {
@@ -410,11 +410,11 @@ function isSameOriginMutationAllowed(
 }
 
 @Injectable()
-export class HivemarkAuthGuard implements CanActivate {
+export class HivemdAuthGuard implements CanActivate {
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(API_CONFIG) private readonly config: ApiConfig,
-    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime
+    @Inject(HivemdRuntime) private readonly runtime: HivemdRuntime
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

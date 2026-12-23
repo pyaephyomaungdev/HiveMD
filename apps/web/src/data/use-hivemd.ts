@@ -3,8 +3,8 @@ import { io, type Socket } from "socket.io-client";
 import {
   IS_DEMO_SITE,
   readErrorMessage,
-  type HivemarkStore,
-} from "./hivemark-store";
+  type HivemdStore,
+} from "./hivemd-store";
 import {
   SAMPLE_EDGES,
   SAMPLE_LOGS,
@@ -24,13 +24,13 @@ import type {
   UpdateInfo,
   VaultTreeEntry,
 } from "./types";
-import { useHivemarkTasks } from "./use-hivemark-tasks";
-import { useHivemarkTokens } from "./use-hivemark-tokens";
-import { useHivemarkVault } from "./use-hivemark-vault";
+import { useHivemdTasks } from "./use-hivemd-tasks";
+import { useHivemdTokens } from "./use-hivemd-tokens";
+import { useHivemdVault } from "./use-hivemd-vault";
 
-export type { HivemarkStore } from "./hivemark-store";
+export type { HivemdStore } from "./hivemd-store";
 
-export function useHivemark(): HivemarkStore {
+export function useHivemd(): HivemdStore {
   const [mode, setMode] = useState<"live" | "demo">("demo");
   const [loading, setLoading] = useState(true);
   const [health, setHealth] = useState<HealthInfo | null>(null);
@@ -176,7 +176,7 @@ export function useHivemark(): HivemarkStore {
         reconnectionAttempts: 2,
         autoConnect: true,
       });
-      socket.on("hivemark:event", () => {
+      socket.on("hivemd:event", () => {
         void loadLiveState();
       });
       socket.on("connect_error", () => {
@@ -288,9 +288,9 @@ export function useHivemark(): HivemarkStore {
     setVaultTree,
     setDemoFolders,
   };
-  const tokenActions = useHivemarkTokens();
-  const taskActions = useHivemarkTasks(actionContext);
-  const vaultActions = useHivemarkVault(actionContext);
+  const tokenActions = useHivemdTokens();
+  const taskActions = useHivemdTasks(actionContext);
+  const vaultActions = useHivemdVault(actionContext);
 
   return {
     mode,

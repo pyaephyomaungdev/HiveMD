@@ -15,6 +15,8 @@ export * from "./evidence/git-verifier.js";
 export * from "./evidence/test-verifier.js";
 export * from "./evidence/evidence-gate.js";
 export * from "./system/update-checker.js";
+export * from "./system/legacy-env.js";
+export * from "./mcp/tools.js";
 export * from "./tasks/progress.js";
 export * from "./tasks/pull-request.js";
 export * from "./tasks/remote-commit.js";

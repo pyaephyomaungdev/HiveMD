@@ -13,7 +13,7 @@ import {
   InvalidTransitionError,
   MarkdownCodecError,
   VaultPathError,
-} from "@hivemark/core";
+} from "@hivemd/core";
 
 @Catch()
 export class DomainExceptionFilter implements ExceptionFilter {

@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  SqliteHivemarkRepository,
+  SqliteHivemdRepository,
   claimNextTaskWithScopeGuard,
   describeScopeConflicts,
 } from "../src/index.js";
 
 async function setup() {
-  const repo = new SqliteHivemarkRepository(":memory:");
+  const repo = new SqliteHivemdRepository(":memory:");
   const ws = await repo.ensureWorkspace({ slug: "demo", name: "Demo", vaultPath: "/tmp/demo" });
   const addTask = async (id: string, scope?: string[]) => {
     const node = await repo.upsertNode({

@@ -17,7 +17,7 @@ import {
   type TaskComplexity,
   type TaskPullRequestSnapshot,
   type TaskStatus,
-} from "@hivemark/core";
+} from "@hivemd/core";
 import type {
   AgentLogRecord,
   AppendLogInput,
@@ -28,7 +28,7 @@ import type {
   CreateWorkspaceTokenInput,
   EdgeRecord,
   HandoffTaskInput,
-  HivemarkRepository,
+  HivemdRepository,
   ListTasksFilter,
   ListLogsOptions,
   ModelCatalogRecord,
@@ -140,7 +140,7 @@ function mapLog(row: SqliteRow): AgentLogRecord {
   };
 }
 
-export class SqliteHivemarkRepository implements HivemarkRepository {
+export class SqliteHivemdRepository implements HivemdRepository {
   readonly dialect = "sqlite" as const;
   private readonly db: DatabaseSync;
 

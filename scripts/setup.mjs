@@ -280,10 +280,10 @@ async function setupPersonal(vaultDir, nonInteractive) {
   for (const dir of ["clusters", "knowledge", "tasks", "logs"]) {
     await mkdir(path.join(vaultDir, dir), { recursive: true });
   }
-  const hivemarkDir = path.join(vaultDir, ".hivemark");
-  await mkdir(hivemarkDir, { recursive: true });
+  const dataDir = path.join(vaultDir, ".hivemark");
+  await mkdir(dataDir, { recursive: true });
 
-  const configPath = path.join(hivemarkDir, "config.yaml");
+  const configPath = path.join(dataDir, "config.yaml");
   if (!existsSync(configPath)) {
     await writeFile(
       configPath,
@@ -298,7 +298,7 @@ async function setupPersonal(vaultDir, nonInteractive) {
     );
   }
 
-  const gitignorePath = path.join(hivemarkDir, ".gitignore");
+  const gitignorePath = path.join(dataDir, ".gitignore");
   if (!existsSync(gitignorePath)) {
     await writeFile(
       gitignorePath,
@@ -330,23 +330,23 @@ async function setupCloudflare(execute, nonInteractive) {
   const adminToken = generateToken("hmd_admin");
   console.log(`\n[Team Lane — Cloudflare Workers + D1 Free Tier ($0/mo)]`);
   console.log(
-    `Generated 256-bit HIVEMARK_ADMIN_TOKEN (save securely):\n  ${adminToken}\n`
+    `Generated 256-bit HIVEMD_ADMIN_TOKEN (save securely):\n  ${adminToken}\n`
   );
   console.log("Deploy steps:");
   console.log("  1. npx wrangler login");
   console.log("  2. npx wrangler d1 create hivemd-db   # add database_id to wrangler.jsonc");
   console.log("  3. npx wrangler d1 migrations apply hivemd-db --remote");
-  console.log("  4. pnpm --filter @hivemark/web build");
+  console.log("  4. pnpm --filter @hivemd/web build");
   console.log(
     "  5. printf '%s' '" +
       adminToken +
-      "' | npx wrangler secret put HIVEMARK_ADMIN_TOKEN"
+      "' | npx wrangler secret put HIVEMD_ADMIN_TOKEN"
   );
   console.log("  6. npx wrangler deploy");
 
   if (execute) {
-    console.log("\nBuilding @hivemark/web...");
-    const buildRes = spawnSync("pnpm", ["--filter", "@hivemark/web", "build"], {
+    console.log("\nBuilding @hivemd/web...");
+    const buildRes = spawnSync("pnpm", ["--filter", "@hivemd/web", "build"], {
       stdio: "inherit",
       shell: process.platform === "win32",
     });
@@ -383,13 +383,13 @@ async function setupD1Local(nonInteractive) {
   const adminToken = generateToken("hmd_admin");
   const envContent = [
     "# HiveMD Team Lane — Git-Backed Vault + Remote Cloudflare D1",
-    "HIVEMARK_API_HOST=127.0.0.1",
-    "HIVEMARK_API_PORT=4310",
+    "HIVEMD_API_HOST=127.0.0.1",
+    "HIVEMD_API_PORT=4310",
     "AUTH_MODE=token",
-    `HIVEMARK_ADMIN_TOKEN=${adminToken}`,
-    "HIVEMARK_CF_ACCOUNT_ID=<YOUR_CLOUDFLARE_ACCOUNT_ID>",
-    "HIVEMARK_CF_D1_DATABASE_ID=<YOUR_D1_DATABASE_ID>",
-    "HIVEMARK_CF_API_TOKEN=<YOUR_CLOUDFLARE_D1_API_TOKEN>",
+    `HIVEMD_ADMIN_TOKEN=${adminToken}`,
+    "HIVEMD_CF_ACCOUNT_ID=<YOUR_CLOUDFLARE_ACCOUNT_ID>",
+    "HIVEMD_CF_D1_DATABASE_ID=<YOUR_D1_DATABASE_ID>",
+    "HIVEMD_CF_API_TOKEN=<YOUR_CLOUDFLARE_D1_API_TOKEN>",
     "",
   ].join("\n");
   if (existsSync(".env")) {
@@ -398,7 +398,7 @@ async function setupD1Local(nonInteractive) {
   }
   await writeFile(".env", envContent, { mode: 0o600 });
   console.log("\n[Team Lane — Git Vault + Remote Cloudflare D1]");
-  console.log("Wrote .env (mode 0600). Fill in HIVEMARK_CF_* and run: pnpm run dev");
+  console.log("Wrote .env (mode 0600). Fill in HIVEMD_CF_* and run: pnpm run dev");
   linkGlobalCli(nonInteractive);
   await promptConnectIdes({ vaultDir: process.cwd(), nonInteractive });
 }
@@ -409,10 +409,10 @@ async function setupPostgres(nonInteractive) {
   const envContent = [
     "# HiveMD Team Lane — Self-Hosted Docker + PostgreSQL",
     "AUTH_MODE=token",
-    `HIVEMARK_ADMIN_TOKEN=${adminToken}`,
+    `HIVEMD_ADMIN_TOKEN=${adminToken}`,
     `POSTGRES_PASSWORD=${pgPassword}`,
     `DATABASE_URL=postgres://hivemd:${pgPassword}@postgres:5432/hivemd`,
-    "HIVEMARK_CORS_ORIGINS=http://localhost:4310,http://hivemd.localhost:4310",
+    "HIVEMD_CORS_ORIGINS=http://localhost:4310,http://hivemd.localhost:4310",
     "",
   ].join("\n");
   if (existsSync(".env")) {
