@@ -1,13 +1,13 @@
 # Releasing
 
 1. Move the notes under `[Unreleased]` in `CHANGELOG.md` and `apps/web/src/data/changelog.ts` to the new version and date.
-2. Set the same version in every `package.json`, and in the `McpServer` call in `apps/worker/src/index.ts`.
+2. Set the same version in every `package.json`, and in `apps/worker/src/version.ts`.
 3. Merge to `main` and wait for CI.
 4. Tag that commit and push the tag:
 
    ```bash
-   git tag v0.3.0
-   git push origin v0.3.0
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
    ```
 
 The tag starts `.github/workflows/release.yml`. It runs CI again, then pushes the Docker image to GHCR. It also publishes to npm and deploys the Cloudflare Worker when those are set up. Create the GitHub release by hand from the changelog.
