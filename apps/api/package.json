@@ -20,15 +20,15 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@clerk/backend": "^3.36.2",
+    "@clerk/backend": "^3.41.0",
     "@hivemd/core": "workspace:*",
     "@hivemd/db": "workspace:*",
     "@hivemd/mcp-server": "workspace:*",
-    "@nestjs/common": "^12.6.3",
-    "@nestjs/core": "^12.6.3",
-    "@nestjs/platform-express": "^12.6.3",
-    "@nestjs/platform-socket.io": "^12.6.3",
-    "@nestjs/websockets": "^12.6.3",
+    "@nestjs/common": "^12.7.3",
+    "@nestjs/core": "^12.7.3",
+    "@nestjs/platform-express": "^12.7.3",
+    "@nestjs/platform-socket.io": "^12.7.3",
+    "@nestjs/websockets": "^12.7.3",
     "helmet": "^8.1.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -36,7 +36,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@nestjs/testing": "^12.6.3",
+    "@nestjs/testing": "^12.7.3",
     "@types/express": "^5.0.0",
     "@types/supertest": "^6.0.3",
     "socket.io-client": "^4.8.4",
