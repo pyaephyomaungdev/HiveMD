@@ -3,13 +3,13 @@ import { createServer, request as httpRequest, type Server } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { HivemarkService, handleHivemarkMcpHttpRequest } from "../src/index.js";
+import { HivemdService, handleHivemdMcpHttpRequest } from "../src/index.js";
 import { startLocalWebServer } from "../src/web-server.js";
 
 describe("MCP HTTP Security Guards", () => {
   let tempDir = "";
   let server: Server | null = null;
-  let service: HivemarkService | null = null;
+  let service: HivemdService | null = null;
 
   afterEach(async () => {
     if (server) {
@@ -28,14 +28,14 @@ describe("MCP HTTP Security Guards", () => {
 
   it("blocks DNS-rebinding Host, invalid Origin, missing Bearer token, and >1MB payloads", async () => {
     tempDir = await mkdtemp(path.join(os.tmpdir(), "hivemd-http-sec-"));
-    service = new HivemarkService({
+    service = new HivemdService({
       vaultPath: tempDir,
       skipRemoteModelSync: true,
     });
     await service.initialize();
 
     server = createServer((req, res) => {
-      void handleHivemarkMcpHttpRequest(service!, req, res, undefined, {
+      void handleHivemdMcpHttpRequest(service!, req, res, undefined, {
         allowedHosts: ["127.0.0.1", "localhost"],
         allowedOrigins: ["http://localhost:5173"],
         expectedBearerToken: "test-mcp-bearer-token-32-chars-min",
@@ -128,7 +128,7 @@ describe("MCP HTTP Security Guards", () => {
 
   it("blocks cross-origin CSRF and text/plain simple requests on local web server", async () => {
     tempDir = await mkdtemp(path.join(os.tmpdir(), "hm-web-csrf-"));
-    service = new HivemarkService({ vaultPath: tempDir });
+    service = new HivemdService({ vaultPath: tempDir });
     await service.initialize();
 
     const started = await startLocalWebServer({

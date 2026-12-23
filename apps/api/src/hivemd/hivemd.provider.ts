@@ -4,21 +4,21 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from "@nestjs/common";
-import type { TaskRecord } from "@hivemark/db";
-import { HivemarkService } from "@hivemark/mcp-server";
+import type { TaskRecord } from "@hivemd/db";
+import { HivemdService } from "@hivemd/mcp-server";
 import type { ApiConfig } from "../config.js";
 import { EventsGateway } from "../realtime/events.gateway.js";
 import { API_CONFIG } from "../tokens.js";
 
 @Injectable()
-export class HivemarkRuntime implements OnModuleInit, OnModuleDestroy {
-  private readonly hivemarkService: HivemarkService;
+export class HivemdRuntime implements OnModuleInit, OnModuleDestroy {
+  private readonly hivemdService: HivemdService;
 
   constructor(
     @Inject(API_CONFIG) private readonly config: ApiConfig,
     @Inject(EventsGateway) private readonly events: EventsGateway
   ) {
-    this.hivemarkService = new HivemarkService({
+    this.hivemdService = new HivemdService({
       vaultPath: config.vaultPath,
       repoRoot: config.repoRoot,
       databaseUrl: config.databaseUrl,
@@ -33,30 +33,30 @@ export class HivemarkRuntime implements OnModuleInit, OnModuleDestroy {
       },
       onError: (err, relPath) => {
         console.error(
-          `[hivemark-api] sync error${relPath ? ` (${relPath})` : ""}: ${err.message}`
+          `[hivemd-api] sync error${relPath ? ` (${relPath})` : ""}: ${err.message}`
         );
       },
     });
   }
 
-  get service(): HivemarkService {
-    return this.hivemarkService;
+  get service(): HivemdService {
+    return this.hivemdService;
   }
 
   async onModuleInit(): Promise<void> {
-    await this.hivemarkService.initialize();
-    this.events.setRepository(this.hivemarkService.getRepository());
+    await this.hivemdService.initialize();
+    this.events.setRepository(this.hivemdService.getRepository());
     if (this.config.watchVault) {
-      await this.hivemarkService.startWatching();
+      await this.hivemdService.startWatching();
     }
   }
 
   async onModuleDestroy(): Promise<void> {
-    await this.hivemarkService.close();
+    await this.hivemdService.close();
   }
 
   async releaseTaskLock(taskId: string, actorId: string): Promise<TaskRecord> {
-    const result = await this.hivemarkService.releaseTaskLock(taskId, actorId);
+    const result = await this.hivemdService.releaseTaskLock(taskId, actorId);
     return result.task;
   }
 }

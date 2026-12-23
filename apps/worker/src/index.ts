@@ -13,10 +13,8 @@ import {
   EvidencePayloadSchema,
   EvidenceRequirementSchema,
   InvalidTransitionError,
+  MCP_TOOLS,
   buildNextTaskPrompt,
-  LinkTaskPullRequestSchema,
-  ReportProgressToolSchema,
-  ResumeTaskToolSchema,
   TaskComplexitySchema,
   TaskStatusSchema,
   ReviewTaskIdsSchema,
@@ -24,9 +22,10 @@ import {
   normalizeSlug,
   parseMarkdownDocument,
   parseTaskScope,
-} from "@hivemark/core";
-import type { D1DatabaseLike, WorkspaceRole } from "@hivemark/db";
-import { CloudHivemarkService, type R2BucketLike } from "./cloud-vault.js";
+  withLegacyEnv,
+} from "@hivemd/core";
+import type { D1DatabaseLike, WorkspaceRole } from "@hivemd/db";
+import { CloudHivemdService, type R2BucketLike } from "./cloud-vault.js";
 
 export interface FetcherLike {
   fetch(request: Request): Promise<Response>;
@@ -37,11 +36,11 @@ export interface Env {
   VAULT_ASSETS?: R2BucketLike;
   ASSETS?: FetcherLike;
   AUTH_MODE?: string;
-  HIVEMARK_ADMIN_TOKEN?: string;
-  HIVEMARK_AGENT_API_TOKEN?: string;
-  HIVEMARK_WORKSPACE_SLUG?: string;
-  HIVEMARK_WORKSPACE_NAME?: string;
-  HIVEMARK_CORS_ORIGINS?: string;
+  HIVEMD_ADMIN_TOKEN?: string;
+  HIVEMD_AGENT_API_TOKEN?: string;
+  HIVEMD_WORKSPACE_SLUG?: string;
+  HIVEMD_WORKSPACE_NAME?: string;
+  HIVEMD_CORS_ORIGINS?: string;
   HIVEMD_GITHUB_REPOSITORY?: string;
   HIVEMD_GITHUB_TOKEN?: string;
   HIVEMD_GITHUB_WEBHOOK_SECRET?: string;
@@ -216,10 +215,10 @@ function jsonResponse(
 async function resolvePrincipal(
   request: Request,
   env: Env,
-  service: CloudHivemarkService
+  service: CloudHivemdService
 ): Promise<WorkerPrincipal | null> {
-  const adminToken = env.HIVEMARK_ADMIN_TOKEN?.trim();
-  const agentToken = env.HIVEMARK_AGENT_API_TOKEN?.trim();
+  const adminToken = env.HIVEMD_ADMIN_TOKEN?.trim();
+  const agentToken = env.HIVEMD_AGENT_API_TOKEN?.trim();
   const authHeader = request.headers.get("authorization");
 
   if (authHeader) {
@@ -365,8 +364,8 @@ const UploadVaultAssetBodySchema = z.object({
   dataBase64: z.string().min(1),
 });
 
-function createWorkerMcpServer(
-  service: CloudHivemarkService,
+export function createWorkerMcpServer(
+  service: CloudHivemdService,
   readOnly: boolean,
   actor: string
 ): McpServer {
@@ -394,17 +393,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "claim_next_task",
-    {
-      description:
-        "Atomically claim the next ready task on Cloudflare D1. Tasks whose `scope` overlaps a task another agent holds are skipped (path lock).",
-      inputSchema: {
-        task_id: z.string().trim().min(1).optional(),
-        agent_id: z.string().min(1).optional(),
-        current_model: z.string().min(1).optional(),
-        skills: z.array(z.string()).optional(),
-        cluster: z.string().optional(),
-      },
-    },
+    MCP_TOOLS.claim_next_task,
     async (args) => {
       try {
         assertWrite();
@@ -425,15 +414,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "get_graph_context",
-    {
-      description: "Retrieve 1-hop or 2-hop [[wikilink]] context for a task.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        depth: z.union([z.literal(1), z.literal(2)]).optional(),
-        max_nodes: z.number().int().positive().max(100).optional(),
-        max_chars: z.number().int().positive().max(100000).optional(),
-      },
-    },
+    MCP_TOOLS.get_graph_context,
     async (args) => {
       try {
         return ok(
@@ -452,27 +433,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "create_task",
-    {
-      description: "Create a new task in the HiveMD cloud vault.",
-      inputSchema: {
-        title: z.string().min(1),
-        objective: z.string().min(1),
-        complexity: TaskComplexitySchema.optional(),
-        cluster: z.string().nullable().optional(),
-        depends_on: z.array(z.string()).optional(),
-        related_docs: z.array(z.string()).optional(),
-        evidence_required: z.array(EvidenceRequirementSchema).optional(),
-        preferred_model: z.string().nullable().optional(),
-        agent_id: z.string().optional(),
-        scope: z
-          .array(z.string().min(1))
-          .max(50)
-          .optional()
-          .describe(
-            "Repo paths or globs this task will modify. While claimed, no other task with an overlapping scope can be claimed."
-          ),
-      },
-    },
+    MCP_TOOLS.create_task,
     async (args) => {
       try {
         assertWrite();
@@ -498,16 +459,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "handoff_task",
-    {
-      description: "Handoff a claimed task back to ready or review.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        agent_id: z.string().min(1).optional(),
-        next_complexity: TaskComplexitySchema.optional(),
-        notes: z.string().min(1),
-        target_status: z.enum(["ready", "review"]).optional(),
-      },
-    },
+    MCP_TOOLS.handoff_task,
     async (args) => {
       try {
         assertWrite();
@@ -528,15 +480,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "complete_task",
-    {
-      description: "Validate evidence and complete a task.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        agent_id: z.string().min(1).optional(),
-        resolved_model: z.string().nullable().optional(),
-        evidence: EvidencePayloadSchema,
-      },
-    },
+    MCP_TOOLS.complete_task,
     async (args) => {
       try {
         assertWrite();
@@ -556,15 +500,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "list_tasks",
-    {
-      description: "List tasks in the workspace.",
-      inputSchema: {
-        status: TaskStatusSchema.optional(),
-        complexity: TaskComplexitySchema.optional(),
-        cluster: z.string().min(1).optional(),
-        assignee: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.list_tasks,
     async (args) => {
       try {
         return ok({
@@ -583,11 +519,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "get_task",
-    {
-      description:
-        "Read a single task by id (e.g. TASK-001): structured fields, Markdown, checkpoints, and linked GitHub pull requests.",
-      inputSchema: { task_id: z.string().min(1) },
-    },
+    MCP_TOOLS.get_task,
     async (args) => {
       try {
         return ok(await service.getTask(args.task_id));
@@ -599,10 +531,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "report_progress",
-    {
-      description: "Save a checkpoint for your active lease. Use task.claimedAt from the claim response. Include the agent checkout's branch, commit and dirty state when available.",
-      inputSchema: ReportProgressToolSchema.shape,
-    },
+    MCP_TOOLS.report_progress,
     async (args) => {
       try {
         assertWrite();
@@ -615,10 +544,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "link_task_pull_request",
-    {
-      description: "Attach an open GitHub pull request and hand the task off to Review. Use the active claim timestamp and agent ID. Set move_to_review=false for a reference link.",
-      inputSchema: LinkTaskPullRequestSchema.shape,
-    },
+    MCP_TOOLS.link_task_pull_request,
     async (args) => {
       try {
         assertWrite();
@@ -631,11 +557,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "get_task_pull_request",
-    {
-      description: "Read GitHub status, CI checks and changed files for a pull request already linked to a task. Get its link ID from get_task.",
-      inputSchema: { task_id: z.string().trim().min(1).max(64), link_id: z.string().uuid() },
-      annotations: { readOnlyHint: true },
-    },
+    MCP_TOOLS.get_task_pull_request,
     async (args) => {
       try {
         const details = await service.getPullRequestDetails(args.task_id, args.link_id);
@@ -649,10 +571,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "verify_remote_commit",
-    {
-      description: "Check whether a checkpoint commit is on its shared GitHub branch and save the result and check time for the next agent. This does not check the next agent's repository access.",
-      inputSchema: { task_id: z.string().trim().min(1).max(64), checkpoint_id: z.string().uuid() },
-    },
+    MCP_TOOLS.verify_remote_commit,
     async (args) => {
       try {
         assertWrite();
@@ -665,10 +584,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "resume_task",
-    {
-      description: "Claim a specific task and read its checkpoint. Continue in your own Git checkout after verifying the checkpoint commit or local edits.",
-      inputSchema: ResumeTaskToolSchema.shape,
-    },
+    MCP_TOOLS.resume_task,
     async (args) => {
       try {
         assertWrite();
@@ -681,14 +597,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "renew_lease",
-    {
-      description:
-        "Heartbeat: extend the lease on a claimed/in-progress task you hold. Fails if not held by agent_id or already expired.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        agent_id: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.renew_lease,
     async (args) => {
       try {
         assertWrite();
@@ -706,15 +615,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "recommend_model",
-    {
-      description:
-        "Recommend the model for a task (by task_id) or complexity, and whether current_model may claim it. Read-only.",
-      inputSchema: {
-        task_id: z.string().min(1).optional(),
-        complexity: z.enum(["low", "medium", "high"]).optional(),
-        current_model: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.recommend_model,
     async (args) => {
       try {
         return ok(
@@ -732,13 +633,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "release_task_lock",
-    {
-      description: "Release a claimed task lock back to ready.",
-      inputSchema: {
-        task_id: z.string().min(1),
-        agent_id: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.release_task_lock,
     async (args) => {
       try {
         assertWrite();
@@ -751,10 +646,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "list_vault_tree",
-    {
-      description: "List all Markdown files and folders in the cloud vault.",
-      inputSchema: {},
-    },
+    MCP_TOOLS.list_vault_tree,
     async () => {
       try {
         return ok({ tree: await service.listVaultTree() });
@@ -766,10 +658,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "search_vault_notes",
-    {
-      description: "Search across all Markdown notes in the cloud vault.",
-      inputSchema: { query: z.string().min(1) },
-    },
+    MCP_TOOLS.search_vault_notes,
     async (args) => {
       try {
         return ok({
@@ -784,10 +673,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "read_vault_note",
-    {
-      description: "Read a Markdown note by path or slug.",
-      inputSchema: { path_or_slug: z.string().min(1) },
-    },
+    MCP_TOOLS.read_vault_note,
     async (args) => {
       try {
         return ok(await service.readVaultNoteByPathOrSlug(args.path_or_slug));
@@ -799,14 +685,7 @@ function createWorkerMcpServer(
 
   server.registerTool(
     "write_vault_note",
-    {
-      description: "Write a knowledge/ or clusters/ Markdown note.",
-      inputSchema: {
-        rel_path: z.string().min(1),
-        content: z.string(),
-        agent_id: z.string().min(1).optional(),
-      },
-    },
+    MCP_TOOLS.write_vault_note,
     async (args) => {
       try {
         assertWrite();
@@ -857,20 +736,22 @@ function createWorkerMcpServer(
 }
 
 export default {
-  async scheduled(_controller: unknown, env: Env): Promise<void> {
+  async scheduled(_controller: unknown, rawEnv: Env): Promise<void> {
+    const env = withLegacyEnv(rawEnv);
     const pushConfigured = Boolean(env.HIVEMD_VAPID_PUBLIC_KEY && env.HIVEMD_VAPID_PRIVATE_KEY && env.HIVEMD_VAPID_SUBJECT);
     const recoveryConfigured = Boolean(env.HIVEMD_GITHUB_WEBHOOK_SECRET) && isGitHubRecoveryConfigured({ repository: env.HIVEMD_GITHUB_REPOSITORY, hookId: env.HIVEMD_GITHUB_WEBHOOK_ID, token: env.HIVEMD_GITHUB_WEBHOOK_TOKEN });
     if (!pushConfigured && !recoveryConfigured) return;
-    const service = new CloudHivemarkService(env.DB, env.VAULT_ASSETS, env.HIVEMARK_WORKSPACE_SLUG ?? "team", env.HIVEMARK_WORKSPACE_NAME ?? "HiveMD Cloud Team");
+    const service = new CloudHivemdService(env.DB, env.VAULT_ASSETS, env.HIVEMD_WORKSPACE_SLUG ?? "team", env.HIVEMD_WORKSPACE_NAME ?? "HiveMD Cloud Team");
     await service.initialize();
-    const activeStaticSubjects = await Promise.all([env.HIVEMARK_ADMIN_TOKEN && `admin_token:${await sha256Hex(env.HIVEMARK_ADMIN_TOKEN.trim())}`, env.HIVEMARK_AGENT_API_TOKEN && `agent_token:${await sha256Hex(env.HIVEMARK_AGENT_API_TOKEN.trim())}`]);
+    const activeStaticSubjects = await Promise.all([env.HIVEMD_ADMIN_TOKEN && `admin_token:${await sha256Hex(env.HIVEMD_ADMIN_TOKEN.trim())}`, env.HIVEMD_AGENT_API_TOKEN && `agent_token:${await sha256Hex(env.HIVEMD_AGENT_API_TOKEN.trim())}`]);
     const results = await Promise.allSettled([
       recoveryConfigured ? recoverGitHubDeliveries(env.DB, service.getWorkspace().id, { repository: env.HIVEMD_GITHUB_REPOSITORY, hookId: env.HIVEMD_GITHUB_WEBHOOK_ID, token: env.HIVEMD_GITHUB_WEBHOOK_TOKEN }) : Promise.resolve(),
       enqueueAndDeliver(env.DB, service.getWorkspace().id, { publicKey: env.HIVEMD_VAPID_PUBLIC_KEY, privateKey: env.HIVEMD_VAPID_PRIVATE_KEY, subject: env.HIVEMD_VAPID_SUBJECT, activeStaticSubjects: activeStaticSubjects.filter((value): value is string => Boolean(value)) }),
     ]);
     if (results.some((result) => result.status === "rejected")) throw new Error("A scheduled delivery task failed.");
   },
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, rawEnv: Env): Promise<Response> {
+    const env = withLegacyEnv(rawEnv);
     const url = new URL(request.url);
     const pathname = url.pathname;
 
@@ -881,7 +762,7 @@ export default {
       return new Response("Not Found", { status: 404 });
     }
 
-    const allowedOrigins = (env.HIVEMARK_CORS_ORIGINS ?? "")
+    const allowedOrigins = (env.HIVEMD_CORS_ORIGINS ?? "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
@@ -927,13 +808,13 @@ async function handleApiRequest(
   {
     const withCors = (res: Response): Response => res;
 
-    const adminToken = env.HIVEMARK_ADMIN_TOKEN?.trim();
+    const adminToken = env.HIVEMD_ADMIN_TOKEN?.trim();
     if (!adminToken || adminToken.length < 32) {
       return jsonResponse(
         {
           error: "ConfigurationError",
           message:
-            "Worker misconfigured: HIVEMARK_ADMIN_TOKEN secret (>=32 chars) is required.",
+            "Worker misconfigured: HIVEMD_ADMIN_TOKEN secret (>=32 chars) is required.",
         },
         503
       );
@@ -951,11 +832,11 @@ async function handleApiRequest(
       );
     }
 
-    const service = new CloudHivemarkService(
+    const service = new CloudHivemdService(
       env.DB,
       env.VAULT_ASSETS,
-      env.HIVEMARK_WORKSPACE_SLUG ?? "team",
-      env.HIVEMARK_WORKSPACE_NAME ?? "HiveMD Cloud Team",
+      env.HIVEMD_WORKSPACE_SLUG ?? "team",
+      env.HIVEMD_WORKSPACE_NAME ?? "HiveMD Cloud Team",
       { repository: env.HIVEMD_GITHUB_REPOSITORY, token: env.HIVEMD_GITHUB_TOKEN }
     );
     await service.initialize();
@@ -1068,7 +949,7 @@ async function handleApiRequest(
 
     try {
       const pushSubject = pathname.startsWith("/api/push/")
-        ? principal.tokenId ? `token:${principal.tokenId}` : `${principal.mode}:${await sha256Hex((principal.mode === "admin_token" ? env.HIVEMARK_ADMIN_TOKEN : env.HIVEMARK_AGENT_API_TOKEN)?.trim() ?? "")}`
+        ? principal.tokenId ? `token:${principal.tokenId}` : `${principal.mode}:${await sha256Hex((principal.mode === "admin_token" ? env.HIVEMD_ADMIN_TOKEN : env.HIVEMD_AGENT_API_TOKEN)?.trim() ?? "")}`
         : "";
       if (pathname === "/api/integrations/health" && request.method === "GET") {
         if (principal.role !== "admin") return jsonResponse({ message: "Administrator access required." }, 403);

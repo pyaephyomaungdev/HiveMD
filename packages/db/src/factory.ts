@@ -1,16 +1,16 @@
 import path from "node:path";
-import type { HivemarkRepository } from "./repository.js";
-import { D1HivemarkRepository } from "./d1/adapter.js";
+import type { HivemdRepository } from "./repository.js";
+import { D1HivemdRepository } from "./d1/adapter.js";
 import {
   HttpD1RestExecutor,
   WorkerD1BindingExecutor,
   parseD1ConnectionConfig,
   type D1DatabaseLike,
 } from "./d1/client.js";
-import { PostgresHivemarkRepository } from "./pg/adapter.js";
-import { SqliteHivemarkRepository } from "./sqlite/adapter.js";
+import { PostgresHivemdRepository } from "./pg/adapter.js";
+import { SqliteHivemdRepository } from "./sqlite/adapter.js";
 
-export interface CreateHivemarkDbOptions {
+export interface CreateHivemdDbOptions {
   databaseUrl?: string;
   vaultPath?: string;
   sqlitePath?: string;
@@ -18,11 +18,11 @@ export interface CreateHivemarkDbOptions {
   env?: Record<string, string | undefined>;
 }
 
-export async function createHivemarkDb(
-  options: CreateHivemarkDbOptions
-): Promise<HivemarkRepository> {
+export async function createHivemdDb(
+  options: CreateHivemdDbOptions
+): Promise<HivemdRepository> {
   if (options.d1Binding) {
-    const repo = new D1HivemarkRepository(
+    const repo = new D1HivemdRepository(
       new WorkerD1BindingExecutor(options.d1Binding)
     );
     await repo.initialize();
@@ -31,12 +31,19 @@ export async function createHivemarkDb(
 
   const url = options.databaseUrl?.trim();
   if (url && (url.startsWith("postgres://") || url.startsWith("postgresql://"))) {
-    return new PostgresHivemarkRepository(url);
+    const repo = new PostgresHivemdRepository(url);
+    try {
+      await repo.initialize();
+    } catch (error) {
+      await repo.close();
+      throw error;
+    }
+    return repo;
   }
 
   const d1Config = parseD1ConnectionConfig(url, options.env);
   if (d1Config) {
-    const repo = new D1HivemarkRepository(new HttpD1RestExecutor(d1Config));
+    const repo = new D1HivemdRepository(new HttpD1RestExecutor(d1Config));
     await repo.initialize();
     return repo;
   }
@@ -47,5 +54,5 @@ export async function createHivemarkDb(
       ? path.join(path.resolve(options.vaultPath), ".hivemark", "hivemark.db")
       : ":memory:");
 
-  return new SqliteHivemarkRepository(dbPath);
+  return new SqliteHivemdRepository(dbPath);
 }

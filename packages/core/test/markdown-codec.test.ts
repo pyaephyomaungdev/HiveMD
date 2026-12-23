@@ -47,7 +47,7 @@ Login form validation error message တွေကို hardcoded text ကနေ 
 ## Agent Handoff Notes
 - [Antigravity]: Schema ကို [[auth-schema]] မှာ အတည်ပြုပြီးပါပြီ။
 
-## Evidence (Auto-filled by Hivemark MCP on completion)
+## Evidence (Auto-filled by HiveMD MCP on completion)
 `;
 
 describe("markdown-codec", () => {
@@ -94,7 +94,7 @@ Body`;
 
     const replaced = upsertMarkdownSection(
       appended,
-      "Evidence (Auto-filled by Hivemark MCP on completion)",
+      "Evidence (Auto-filled by HiveMD MCP on completion)",
       "- Commit: `abc1234`",
       "replace"
     );

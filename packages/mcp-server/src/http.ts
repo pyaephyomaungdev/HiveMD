@@ -2,14 +2,14 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {
-  createHivemarkMcpServer,
-  type HivemarkMcpServerOptions,
+  createHivemdMcpServer,
+  type HivemdMcpServerOptions,
 } from "./mcp.js";
-import type { HivemarkService } from "./service.js";
+import type { HivemdService } from "./service.js";
 
 const DEFAULT_MAX_MCP_BODY_BYTES = 1024 * 1024; // 1 MB
 
-export interface HivemarkMcpHttpSecurityOptions extends HivemarkMcpServerOptions {
+export interface HivemdMcpHttpSecurityOptions extends HivemdMcpServerOptions {
   allowedHosts?: string[];
   allowedOrigins?: string[];
   expectedBearerToken?: string;
@@ -73,12 +73,12 @@ async function readJsonBodyWithLimit(
   return JSON.parse(raw);
 }
 
-export async function handleHivemarkMcpHttpRequest(
-  service: HivemarkService,
+export async function handleHivemdMcpHttpRequest(
+  service: HivemdService,
   req: IncomingMessage,
   res: ServerResponse,
   parsedBody?: unknown,
-  options?: HivemarkMcpHttpSecurityOptions
+  options?: HivemdMcpHttpSecurityOptions
 ): Promise<void> {
   if (options?.allowedHosts && options.allowedHosts.length > 0) {
     if (!isAllowedHost(req.headers.host, options.allowedHosts)) {
@@ -164,7 +164,7 @@ export async function handleHivemarkMcpHttpRequest(
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
   });
-  const server = createHivemarkMcpServer(service, options);
+  const server = createHivemdMcpServer(service, options);
 
   res.on("close", () => {
     void transport.close().catch(() => undefined);

@@ -5,7 +5,7 @@ HiveMD separates **Personal Mode** (default, zero config, offline) from **Team M
 ## How Database & Vault Sync Work
 
 1. **Personal Mode (`node:sqlite` WAL — Default):**
-   - When `DATABASE_URL` is unset, `@hivemark/db` creates `<vault>/.hivemark/hivemark.db` in SQLite `WAL` mode (`busy_timeout = 5000`, `BEGIN IMMEDIATE` transactions).
+   - When `DATABASE_URL` is unset, `@hivemd/db` creates `<vault>/.hivemark/hivemark.db` in SQLite `WAL` mode (`busy_timeout = 5000`, `BEGIN IMMEDIATE` transactions).
    - Multiple local agents (Antigravity, Claude Code, Cursor, ZCode) on the same machine can call `claim_next_task` concurrently without race conditions.
 2. **Team Mode — What Syncs Where?**
    - **Database State (Tasks, Locks, Graph Nodes/Edges, Audit Logs, Scoped Tokens):** Shared across teammates via **Cloudflare D1** (single-statement atomic `UPDATE ... RETURNING *`) or **PostgreSQL** (`SELECT ... FOR UPDATE SKIP LOCKED`).
@@ -40,8 +40,8 @@ npx wrangler login
 npx wrangler d1 create hivemd-db
 # Paste database_id into wrangler.jsonc -> d1_databases[0].database_id
 npx wrangler d1 migrations apply hivemd-db --remote
-pnpm --filter @hivemark/web build
-npx wrangler secret put HIVEMARK_ADMIN_TOKEN   # >= 32 random chars
+pnpm --filter @hivemd/web build
+npx wrangler secret put HIVEMD_ADMIN_TOKEN   # >= 32 random chars
 npx wrangler deploy
 ```
 
@@ -54,7 +54,7 @@ npx wrangler deploy
 ```bash
 pnpm run setup -- --mode=d1-local
 ```
-Set `HIVEMARK_CF_ACCOUNT_ID`, `HIVEMARK_CF_D1_DATABASE_ID`, and `HIVEMARK_CF_API_TOKEN` in `.env` (or pass `DATABASE_URL=d1://<accountId>:<apiToken>@<databaseId>`), ensure `AUTH_MODE=token` and a `>=32`-char `HIVEMARK_ADMIN_TOKEN`, then run `pnpm run dev`.
+Set `HIVEMD_CF_ACCOUNT_ID`, `HIVEMD_CF_D1_DATABASE_ID`, and `HIVEMD_CF_API_TOKEN` in `.env` (or pass `DATABASE_URL=d1://<accountId>:<apiToken>@<databaseId>`), ensure `AUTH_MODE=token` and a `>=32`-char `HIVEMD_ADMIN_TOKEN`, then run `pnpm run dev`.
 
 ---
 
@@ -64,7 +64,7 @@ Set `HIVEMARK_CF_ACCOUNT_ID`, `HIVEMARK_CF_D1_DATABASE_ID`, and `HIVEMARK_CF_API
 pnpm run setup -- --mode=postgres
 docker compose up -d
 ```
-Open `http://localhost:4310` and sign in with your generated `HIVEMARK_ADMIN_TOKEN`.
+Open `http://localhost:4310` and sign in with your generated `HIVEMD_ADMIN_TOKEN`.
 
 ---
 

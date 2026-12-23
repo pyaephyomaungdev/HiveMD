@@ -1,4 +1,5 @@
 import path from "node:path";
+import { withLegacyEnv } from "@hivemd/core";
 import { z } from "zod";
 
 export const AuthModeSchema = z.enum([
@@ -63,7 +64,7 @@ export function isRemoteDatabaseUrl(
   ) {
     return true;
   }
-  return Boolean(env.HIVEMARK_CF_D1_DATABASE_ID?.trim());
+  return Boolean(env.HIVEMD_CF_D1_DATABASE_ID?.trim());
 }
 
 export function validateApiSecurityConfig(
@@ -79,14 +80,14 @@ export function validateApiSecurityConfig(
     !config.allowUnauthenticatedRemote
   ) {
     throw new Error(
-      `Security policy violation: AUTH_MODE=local is not permitted on non-loopback host ("${config.host}") or remote database. Set AUTH_MODE=token with a >=32-char HIVEMARK_ADMIN_TOKEN, AUTH_MODE=clerk, or AUTH_MODE=cloudflare_access.`
+      `Security policy violation: AUTH_MODE=local is not permitted on non-loopback host ("${config.host}") or remote database. Set AUTH_MODE=token with a >=32-char HIVEMD_ADMIN_TOKEN, AUTH_MODE=clerk, or AUTH_MODE=cloudflare_access.`
     );
   }
 
   if (config.authMode === "token") {
     if (!config.adminToken || config.adminToken.trim().length < 32) {
       throw new Error(
-        "Security policy violation: AUTH_MODE=token requires HIVEMARK_ADMIN_TOKEN with at least 32 characters."
+        "Security policy violation: AUTH_MODE=token requires HIVEMD_ADMIN_TOKEN with at least 32 characters."
       );
     }
   }
@@ -102,7 +103,7 @@ export function validateApiSecurityConfig(
     (!config.cfAccessTeamDomain?.trim() || !config.cfAccessAud?.trim())
   ) {
     throw new Error(
-      "Security policy violation: AUTH_MODE=cloudflare_access requires HIVEMARK_CF_ACCESS_TEAM_DOMAIN and HIVEMARK_CF_ACCESS_AUD."
+      "Security policy violation: AUTH_MODE=cloudflare_access requires HIVEMD_CF_ACCESS_TEAM_DOMAIN and HIVEMD_CF_ACCESS_AUD."
     );
   }
 }
@@ -112,18 +113,19 @@ function resolveDefaultVaultPath(): string {
 }
 
 export function loadApiConfigFromEnv(
-  env: Record<string, string | undefined> = process.env
+  rawEnv: Record<string, string | undefined> = process.env
 ): ApiConfig {
+  const env = withLegacyEnv(rawEnv);
   const vaultPath = path.resolve(
-    env.HIVEMARK_VAULT_PATH ?? resolveDefaultVaultPath()
+    env.HIVEMD_VAULT_PATH ?? resolveDefaultVaultPath()
   );
-  const repoRoot = path.resolve(env.HIVEMARK_REPO_ROOT ?? vaultPath);
+  const repoRoot = path.resolve(env.HIVEMD_REPO_ROOT ?? vaultPath);
   const portRaw =
-    env.PORT ?? env.HIVEMARK_API_PORT ?? env.HIVEMARK_PORT ?? "4310";
+    env.PORT ?? env.HIVEMD_API_PORT ?? env.HIVEMD_PORT ?? "4310";
   const parsedPort = Number.parseInt(portRaw, 10);
 
-  const corsOrigins = env.HIVEMARK_CORS_ORIGINS
-    ? env.HIVEMARK_CORS_ORIGINS.split(",")
+  const corsOrigins = env.HIVEMD_CORS_ORIGINS
+    ? env.HIVEMD_CORS_ORIGINS.split(",")
         .map((s) => s.trim())
         .filter(Boolean)
     : [
@@ -142,29 +144,29 @@ export function loadApiConfigFromEnv(
     rawAuthMode === "cloudflare_access" ||
     rawAuthMode === "local"
       ? rawAuthMode
-      : env.HIVEMARK_ADMIN_TOKEN?.trim()
+      : env.HIVEMD_ADMIN_TOKEN?.trim()
         ? "token"
         : "local";
 
   const config = ApiConfigSchema.parse({
     port: Number.isFinite(parsedPort) ? parsedPort : 4310,
-    host: env.HIVEMARK_API_HOST ?? "127.0.0.1",
+    host: env.HIVEMD_API_HOST ?? "127.0.0.1",
     vaultPath,
     repoRoot,
     databaseUrl: env.DATABASE_URL || undefined,
-    workspaceSlug: env.HIVEMARK_WORKSPACE_SLUG ?? "local",
-    workspaceName: env.HIVEMARK_WORKSPACE_NAME || undefined,
+    workspaceSlug: env.HIVEMD_WORKSPACE_SLUG ?? "local",
+    workspaceName: env.HIVEMD_WORKSPACE_NAME || undefined,
     authMode,
-    adminToken: env.HIVEMARK_ADMIN_TOKEN?.trim() || undefined,
+    adminToken: env.HIVEMD_ADMIN_TOKEN?.trim() || undefined,
     clerkSecretKey: env.CLERK_SECRET_KEY?.trim() || undefined,
-    agentApiToken: env.HIVEMARK_AGENT_API_TOKEN?.trim() || undefined,
-    cfAccessTeamDomain: env.HIVEMARK_CF_ACCESS_TEAM_DOMAIN?.trim() || undefined,
-    cfAccessAud: env.HIVEMARK_CF_ACCESS_AUD?.trim() || undefined,
+    agentApiToken: env.HIVEMD_AGENT_API_TOKEN?.trim() || undefined,
+    cfAccessTeamDomain: env.HIVEMD_CF_ACCESS_TEAM_DOMAIN?.trim() || undefined,
+    cfAccessAud: env.HIVEMD_CF_ACCESS_AUD?.trim() || undefined,
     allowUnauthenticatedRemote:
-      env.HIVEMARK_ALLOW_UNAUTHENTICATED_REMOTE === "true",
+      env.HIVEMD_ALLOW_UNAUTHENTICATED_REMOTE === "true",
     corsOrigins,
-    watchVault: env.HIVEMARK_WATCH_VAULT !== "false",
-    skipRemoteModelSync: env.HIVEMARK_SKIP_REMOTE_MODEL_SYNC === "true",
+    watchVault: env.HIVEMD_WATCH_VAULT !== "false",
+    skipRemoteModelSync: env.HIVEMD_SKIP_REMOTE_MODEL_SYNC === "true",
   });
 
   validateApiSecurityConfig(config, env);

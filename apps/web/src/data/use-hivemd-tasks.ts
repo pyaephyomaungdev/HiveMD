@@ -1,8 +1,8 @@
 import { useCallback } from "react";
 import {
   readErrorMessage,
-  type HivemarkActionContext,
-} from "./hivemark-store";
+  type HivemdActionContext,
+} from "./hivemd-store";
 import {
   SAMPLE_DEPENDENCIES,
   SAMPLE_MARKDOWN_BY_SLUG,
@@ -23,7 +23,7 @@ import type {
  * and delete, plus model sync. Live mode calls the API; demo mode updates the
  * in-browser sample data with the same rules.
  */
-export function useHivemarkTasks({
+export function useHivemdTasks({
   mode,
   tasks,
   nodes,
@@ -33,7 +33,7 @@ export function useHivemarkTasks({
   setNodes,
   setLogs,
   setVaultTree,
-}: HivemarkActionContext) {
+}: HivemdActionContext) {
   const fetchTaskDetails = useCallback(
     async (taskId: string): Promise<TaskDetails> => {
       if (mode === "live") {

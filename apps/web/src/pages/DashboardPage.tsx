@@ -22,7 +22,7 @@ import type { DropdownOption } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { IS_DEMO_SITE } from "@/data/site";
 import type { TaskItem } from "@/data/types";
-import { useHivemark } from "@/data/use-hivemark";
+import { useHivemd } from "@/data/use-hivemd";
 import type { DashboardRoute } from "@/lib/dashboard-route";
 
 export interface DashboardPageProps {
@@ -38,7 +38,7 @@ export function DashboardPage({
   onNavigateLanding,
   onOpenDocs,
 }: DashboardPageProps) {
-  const store = useHivemark();
+  const store = useHivemd();
   const { tab: activeTab, taskId: selectedTaskId } = route;
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {

@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { EvidencePayload, EvidenceRequirement } from "@hivemark/core";
+import type { EvidencePayload, EvidenceRequirement } from "@hivemd/core";
 
 export const workspaces = pgTable(
   "workspaces",

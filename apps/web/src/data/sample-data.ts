@@ -292,7 +292,7 @@ Standardize authentication validation error codes in [[auth-schema]] before migr
 ## Agent Handoff Notes
 - [Antigravity]: Schema ကို [[auth-schema]] မှာ အတည်ပြုပြီးပါပြီ။
 
-## Evidence (Auto-filled by Hivemark MCP on completion)
+## Evidence (Auto-filled by HiveMD MCP on completion)
 - **Agent:** antigravity (\`google/gemini-2.5-pro\`)
 - **Git Commit:** \`a1b2c3d\` — \`feat(auth): define canonical error codes\`
 - **Test Output:** \`pnpm test\` → 12 passed (12) (exit 0)`,

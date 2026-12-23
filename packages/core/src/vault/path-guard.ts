@@ -97,7 +97,7 @@ export function toVaultRelPath(vaultRoot: string, absPath: string): string {
 }
 
 /**
- * Infers the Hivemark node type from a vault-relative POSIX path.
+ * Infers the Hivemd node type from a vault-relative POSIX path.
  */
 export function inferNodeType(relPath: string): Exclude<NodeType, "phantom"> {
   const normalized = relPath.replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase();

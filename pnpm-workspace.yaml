@@ -1,3 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# engine.io-client pins ws ~8.21, which has GHSA-37g9-w4hg-h9qr. Remove once
+# socket.io-client ships a release that depends on ws >= 8.23.0.
+overrides:
+  "engine.io-client>ws": ^8.23.0

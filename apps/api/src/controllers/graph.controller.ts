@@ -7,13 +7,13 @@ import {
   Param,
   Query,
 } from "@nestjs/common";
-import { assertWithinVault, normalizeSlug } from "@hivemark/core";
-import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { assertWithinVault, normalizeSlug } from "@hivemd/core";
+import { HivemdRuntime } from "../hivemd/hivemd.provider.js";
 
 @Controller("api")
 export class GraphController {
   constructor(
-    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime
+    @Inject(HivemdRuntime) private readonly runtime: HivemdRuntime
   ) {}
 
   @Get("graph")

@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from "@nestjs/common";
-import { checkForUpdates } from "@hivemark/core";
+import { checkForUpdates } from "@hivemd/core";
 import { Public } from "../auth/auth.guard.js";
 
 const CURRENT_APP_VERSION = process.env.npm_package_version ?? "0.1.0";
@@ -11,8 +11,8 @@ export class SystemController {
   async getVersion(@Query("refresh") refresh?: string) {
     return checkForUpdates({
       currentVersion: CURRENT_APP_VERSION,
-      packageName: process.env.HIVEMARK_NPM_PACKAGE ?? "hivemd",
-      githubRepo: process.env.HIVEMARK_UPDATE_REPO,
+      packageName: process.env.HIVEMD_NPM_PACKAGE ?? "hivemd",
+      githubRepo: process.env.HIVEMD_UPDATE_REPO,
       forceRefresh: refresh === "true",
     });
   }

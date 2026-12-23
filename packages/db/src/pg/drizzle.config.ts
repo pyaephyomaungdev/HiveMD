@@ -5,6 +5,6 @@ export default defineConfig({
   out: "./migrations/pg",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "postgresql://hivemark:hivemark@localhost:5432/hivemark",
+    url: process.env.DATABASE_URL ?? "postgresql://hivemd:hivemd@localhost:5432/hivemd",
   },
 });

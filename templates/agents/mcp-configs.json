@@ -1,48 +1,48 @@
 {
   "mcpServers": {
-    "hivemark-antigravity": {
+    "hivemd-antigravity": {
       "command": "node",
       "args": ["/ABS/PATH/TO/HiveMD/packages/mcp-server/dist/cli.js"],
       "env": {
-        "HIVEMARK_VAULT_PATH": "/ABS/PATH/TO/YOUR_VAULT",
-        "HIVEMARK_REPO_ROOT": "/ABS/PATH/TO/YOUR_REPO",
-        "HIVEMARK_AGENT_ID": "antigravity"
+        "HIVEMD_VAULT_PATH": "/ABS/PATH/TO/YOUR_VAULT",
+        "HIVEMD_REPO_ROOT": "/ABS/PATH/TO/YOUR_REPO",
+        "HIVEMD_AGENT_ID": "antigravity"
       }
     },
-    "hivemark-claude-code": {
+    "hivemd-claude-code": {
       "command": "node",
       "args": ["/ABS/PATH/TO/HiveMD/packages/mcp-server/dist/cli.js"],
       "env": {
-        "HIVEMARK_VAULT_PATH": "/ABS/PATH/TO/YOUR_VAULT",
-        "HIVEMARK_REPO_ROOT": "/ABS/PATH/TO/YOUR_REPO",
-        "HIVEMARK_AGENT_ID": "claude-code"
+        "HIVEMD_VAULT_PATH": "/ABS/PATH/TO/YOUR_VAULT",
+        "HIVEMD_REPO_ROOT": "/ABS/PATH/TO/YOUR_REPO",
+        "HIVEMD_AGENT_ID": "claude-code"
       }
     },
-    "hivemark-cursor-grok": {
+    "hivemd-cursor-grok": {
       "command": "node",
       "args": ["/ABS/PATH/TO/HiveMD/packages/mcp-server/dist/cli.js"],
       "env": {
-        "HIVEMARK_VAULT_PATH": "/ABS/PATH/TO/YOUR_VAULT",
-        "HIVEMARK_REPO_ROOT": "/ABS/PATH/TO/YOUR_REPO",
-        "HIVEMARK_AGENT_ID": "cursor-grok"
+        "HIVEMD_VAULT_PATH": "/ABS/PATH/TO/YOUR_VAULT",
+        "HIVEMD_REPO_ROOT": "/ABS/PATH/TO/YOUR_REPO",
+        "HIVEMD_AGENT_ID": "cursor-grok"
       }
     },
-    "hivemark-zcode": {
+    "hivemd-zcode": {
       "command": "node",
       "args": ["/ABS/PATH/TO/HiveMD/packages/mcp-server/dist/cli.js"],
       "env": {
-        "HIVEMARK_VAULT_PATH": "/ABS/PATH/TO/YOUR_VAULT",
-        "HIVEMARK_REPO_ROOT": "/ABS/PATH/TO/YOUR_REPO",
-        "HIVEMARK_AGENT_ID": "zcode"
+        "HIVEMD_VAULT_PATH": "/ABS/PATH/TO/YOUR_VAULT",
+        "HIVEMD_REPO_ROOT": "/ABS/PATH/TO/YOUR_REPO",
+        "HIVEMD_AGENT_ID": "zcode"
       }
     }
   },
   "remoteHttpExamples": {
-    "hivemark-live-api": {
+    "hivemd-live-api": {
       "type": "streamable-http",
       "url": "http://127.0.0.1:4310/api/mcp",
       "headers": {
-        "Authorization": "Bearer YOUR_HIVEMARK_AGENT_API_TOKEN_IF_CLERK_MODE"
+        "Authorization": "Bearer YOUR_HIVEMD_AGENT_API_TOKEN_IF_CLERK_MODE"
       }
     }
   }

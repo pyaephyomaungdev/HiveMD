@@ -1,7 +1,7 @@
 import { expect } from "vitest";
-import { findTaskCheckpoint, listTaskCheckpoints, recordRemoteCommitVerification, type HivemarkRepository } from "../src/index.js";
+import { findTaskCheckpoint, listTaskCheckpoints, recordRemoteCommitVerification, type HivemdRepository } from "../src/index.js";
 
-export async function checkHandoffVerification(repo: HivemarkRepository) {
+export async function checkHandoffVerification(repo: HivemdRepository) {
   const workspace = await repo.ensureWorkspace({ slug: `handoff-${crypto.randomUUID()}`, name: "Handoff", vaultPath: "/handoff" });
   const checkpoint = await repo.appendLog({ workspaceId: workspace.id, taskId: "TASK-001", agentId: "agent-a", action: "task.progress", payload: { stage: "testing", summary: "Prepared change", next_step: "Rerun checks", context: { blocker: "CI failed", references: ["notes.md"] }, git: { commit_sha: "a".repeat(40), published_branch: "handoff/task", dirty: false } } });
   const other = await repo.appendLog({ workspaceId: workspace.id, taskId: "TASK-002", agentId: "agent-a", action: "task.progress", payload: { stage: "reading", summary: "Other task", next_step: "Read" } });

@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { ConfigLoaderError, loadHivemarkConfig } from "../src/index.js";
+import { ConfigLoaderError, loadHivemdConfig } from "../src/index.js";
 
 const tempDirs: string[] = [];
 
@@ -26,7 +26,7 @@ describe("config-loader", () => {
       "../../.."
     );
     const sampleVault = path.join(repoRoot, "templates", "sample-vault");
-    const cfg = await loadHivemarkConfig(sampleVault);
+    const cfg = await loadHivemdConfig(sampleVault);
 
     expect(cfg.version).toBe(1);
     expect(cfg.lease_ttl_minutes).toBe(30);
@@ -39,7 +39,7 @@ describe("config-loader", () => {
 
   it("returns zero-config defaults when .hivemark/config.yaml is missing", async () => {
     const vault = await makeTempDir("hm-cfg-empty-");
-    const cfg = await loadHivemarkConfig(vault);
+    const cfg = await loadHivemdConfig(vault);
     expect(cfg.lease_ttl_minutes).toBe(30);
     expect(cfg.model_tiers.low_max_input_per_m).toBe(1.0);
   });
@@ -53,6 +53,6 @@ describe("config-loader", () => {
       "utf8"
     );
 
-    await expect(loadHivemarkConfig(vault)).rejects.toThrow(ConfigLoaderError);
+    await expect(loadHivemdConfig(vault)).rejects.toThrow(ConfigLoaderError);
   });
 });

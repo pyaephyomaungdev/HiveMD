@@ -10,6 +10,10 @@ export default defineConfig({
     },
   },
   test: {
+    // Several tests spawn git or node, or render whole pages. Leave room for
+    // slow or busy machines.
+    testTimeout: 60_000,
+    hookTimeout: 30_000,
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
     include: ["test/**/*.test.{ts,tsx}"],

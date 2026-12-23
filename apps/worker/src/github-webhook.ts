@@ -1,4 +1,4 @@
-import type { D1DatabaseLike } from "@hivemark/db";
+import type { D1DatabaseLike } from "@hivemd/db";
 import { z } from "zod";
 
 const eventPayload = z.object({

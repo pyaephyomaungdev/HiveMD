@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { SqliteHivemarkRepository } from "@hivemark/db";
+import { SqliteHivemdRepository } from "@hivemd/db";
 import { VaultSyncService } from "../src/index.js";
 
 const tempDirs: string[] = [];
@@ -73,7 +73,7 @@ afterEach(async () => {
 describe("VaultSyncService", () => {
   it("indexes sample-vault nodes, edges, and tasks and skips unchanged files", async () => {
     const vault = await makeTempVault();
-    const repo = new SqliteHivemarkRepository(":memory:");
+    const repo = new SqliteHivemdRepository(":memory:");
     const ws = await repo.ensureWorkspace({
       slug: "sample",
       name: "Sample",
@@ -105,7 +105,7 @@ describe("VaultSyncService", () => {
 
   it("watches live file additions and deletions with chokidar", async () => {
     const vault = await makeTempVault();
-    const repo = new SqliteHivemarkRepository(":memory:");
+    const repo = new SqliteHivemdRepository(":memory:");
     const ws = await repo.ensureWorkspace({
       slug: "watch",
       name: "Watch",

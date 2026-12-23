@@ -41,6 +41,18 @@ async function loadEsbuild() {
   }
 }
 
+/** npm shows the README away from the repository, so relative links would break. */
+function absoluteLinks(markdown) {
+  const repo = "pyaephyomaungdev/HiveMD";
+  const toUrl = (target) =>
+    /\.(png|svg)$/.test(target)
+      ? `https://raw.githubusercontent.com/${repo}/main/${target}`
+      : `https://github.com/${repo}/blob/main/${target}`;
+  return markdown
+    .replace(/\]\((?!https?:|#|mailto:)([^)\s]+)\)/g, (_, t) => `](${toUrl(t)})`)
+    .replace(/\b(src|srcset|href)="(?!https?:|#)([^"]+)"/g, (_, a, t) => `${a}="${toUrl(t)}"`);
+}
+
 async function main() {
   const esbuild = await loadEsbuild();
   const distDir = path.join(cliDir, "dist");
@@ -67,8 +79,8 @@ async function main() {
       "zod",
     ],
     alias: {
-      "@hivemark/core": path.join(repoRoot, "packages/core/src/index.ts"),
-      "@hivemark/db": path.join(repoRoot, "packages/db/src/index.ts"),
+      "@hivemd/core": path.join(repoRoot, "packages/core/src/index.ts"),
+      "@hivemd/db": path.join(repoRoot, "packages/db/src/index.ts"),
     },
     sourcemap: false,
     minify: false,
@@ -81,18 +93,18 @@ async function main() {
   const webDistOut = path.join(distDir, "web");
   if (!existsSync(path.join(webDistSrc, "index.html"))) {
     throw new Error(
-      `Web dashboard build not found at ${webDistSrc}. Build @hivemark/web first.`
+      `Web dashboard build not found at ${webDistSrc}. Build @hivemd/web first.`
     );
   }
   rmSync(webDistOut, { recursive: true, force: true });
   cpSync(webDistSrc, webDistOut, { recursive: true });
 
-  for (const docFile of ["README.md", "LICENSE"]) {
-    const src = path.join(repoRoot, docFile);
-    if (existsSync(src)) {
-      copyFileSync(src, path.join(distDir, docFile));
-    }
-  }
+  copyFileSync(path.join(repoRoot, "LICENSE"), path.join(distDir, "LICENSE"));
+  writeFileSync(
+    path.join(distDir, "README.md"),
+    absoluteLinks(readFileSync(path.join(repoRoot, "README.md"), "utf8")),
+    "utf8"
+  );
 
   const rootPkgPath = path.join(repoRoot, "package.json");
   const distPkgPath = path.join(distDir, "package.json");
@@ -108,13 +120,16 @@ async function main() {
     name: "hivemd",
     version: pkgVersion,
     description:
-      "Local-first Markdown vault & multi-agent MCP coordinator for Antigravity, Claude Code, Cursor, and ZCode.",
+      "Local-first Markdown vault & multi-agent MCP coordinator for Antigravity, Claude Code, Codex, Cursor, Gemini CLI, OpenCode, and ZCode.",
     license: "MIT",
     type: "module",
     homepage: "https://hivemd.pyaephyomaung.dev",
     repository: {
       type: "git",
-      url: "https://github.com/pyaephyomaungdev/HiveMD.git",
+      url: "git+https://github.com/pyaephyomaungdev/HiveMD.git",
+    },
+    bugs: {
+      url: "https://github.com/pyaephyomaungdev/HiveMD/issues",
     },
     keywords: [
       "hivemd",
@@ -125,6 +140,10 @@ async function main() {
       "claude-code",
       "cursor",
       "antigravity",
+      "codex",
+      "gemini-cli",
+      "opencode",
+      "multi-agent",
       "sqlite",
     ],
     engines: {

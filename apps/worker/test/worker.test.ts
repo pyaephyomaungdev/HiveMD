@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
-import type { D1DatabaseLike, D1PreparedStatementLike } from "@hivemark/db";
+import type { D1DatabaseLike, D1PreparedStatementLike } from "@hivemd/db";
 import worker, { type Env } from "../src/index.js";
 
 function createSqliteBackedD1Mock(): D1DatabaseLike {
@@ -48,9 +48,9 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     const adminToken = "hmd_admin_worker_secret_token_32chars_minimum";
     const env: Env = {
       DB: createSqliteBackedD1Mock(),
-      HIVEMARK_ADMIN_TOKEN: adminToken,
-      HIVEMARK_WORKSPACE_SLUG: "cf-team",
-      HIVEMARK_WORKSPACE_NAME: "Cloudflare Team",
+      HIVEMD_ADMIN_TOKEN: adminToken,
+      HIVEMD_WORKSPACE_SLUG: "cf-team",
+      HIVEMD_WORKSPACE_NAME: "Cloudflare Team",
     };
 
     // 1. Public health check
@@ -178,7 +178,7 @@ describe("Cloudflare Worker D1 + Remote MCP", () => {
     // 8. CORS headers on /api/health and OPTIONS preflight + /api/tasks & /api/logs filters
     const corsEnv = {
       ...env,
-      HIVEMARK_CORS_ORIGINS: "https://app.hivemd.example",
+      HIVEMD_CORS_ORIGINS: "https://app.hivemd.example",
     };
     const preflightRes = await worker.fetch(
       new Request("https://hivemd.example/api/health", {
@@ -442,7 +442,7 @@ describe("GitHub webhooks", () => {
   it("authenticates deliveries, stores their status, and deduplicates retries", async () => {
     const db = createSqliteBackedD1Mock();
     const secret = "test-webhook-secret";
-    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: "hmd_admin_worker_secret_token_32chars_minimum", HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: secret };
+    const env: Env = { DB: db, HIVEMD_ADMIN_TOKEN: "hmd_admin_worker_secret_token_32chars_minimum", HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: secret };
     const body = JSON.stringify({ action: "completed", repository: { full_name: "example/project" }, check_run: { status: "completed", conclusion: "failure", head_sha: "a".repeat(40), pull_requests: [{ number: 42 }] } });
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const signature = [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -462,7 +462,7 @@ describe("GitHub webhooks", () => {
     expect(taskEvents.results).toHaveLength(1);
     expect(taskEvents.results![0]!.task_id).toBe("TASK-001");
     expect(JSON.parse(taskEvents.results![0]!.payload_json).details.conclusion).toBe("failure");
-    const inbox = await worker.fetch(new Request("https://hivemd.example/api/notifications", { headers: { Authorization: `Bearer ${env.HIVEMARK_ADMIN_TOKEN}` } }), env);
+    const inbox = await worker.fetch(new Request("https://hivemd.example/api/notifications", { headers: { Authorization: `Bearer ${env.HIVEMD_ADMIN_TOKEN}` } }), env);
     expect(inbox.status).toBe(200);
     expect(await inbox.json()).toMatchObject({ notifications: [{ taskId: "TASK-001", reason: "ci" }] });
     expect((await worker.fetch(new Request("https://hivemd.example/api/notifications"), env)).status).toBe(401);
@@ -479,7 +479,7 @@ describe("background push delivery", () => {
     const clientKeys = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
     const p256dh = Buffer.from(await crypto.subtle.exportKey("raw", clientKeys.publicKey)).toString("base64url");
     const auth = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
-    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: adminToken, HIVEMD_VAPID_PUBLIC_KEY: publicKey, HIVEMD_VAPID_PRIVATE_KEY: privateKey, HIVEMD_VAPID_SUBJECT: "mailto:admin@example.com" };
+    const env: Env = { DB: db, HIVEMD_ADMIN_TOKEN: adminToken, HIVEMD_VAPID_PUBLIC_KEY: publicKey, HIVEMD_VAPID_PRIVATE_KEY: privateKey, HIVEMD_VAPID_SUBJECT: "mailto:admin@example.com" };
     const initial = Date.now();
     const now = vi.spyOn(Date, "now").mockReturnValue(initial);
     const send = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValue(new Response(null, { status: 201 }));
@@ -528,7 +528,7 @@ describe("background push delivery", () => {
       now.mockReturnValue(claimTime + 2000);
       await worker.scheduled({}, env);
       expect(send).toHaveBeenCalledTimes(3);
-      const service = new (await import("../src/cloud-vault.js")).CloudHivemarkService(db);
+      const service = new (await import("../src/cloud-vault.js")).CloudHivemdService(db);
       await service.initialize();
       await service.repo.reapExpiredLocks(workspace!.id, new Date(Date.now()));
       await worker.scheduled({}, env);
@@ -554,7 +554,7 @@ describe("webhook to background push", () => {
     const client = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
     const secret = "test-webhook-secret";
     const admin = "hmd_admin_worker_secret_token_32chars_minimum";
-    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: admin, HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: secret,
+    const env: Env = { DB: db, HIVEMD_ADMIN_TOKEN: admin, HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: secret,
       HIVEMD_VAPID_PUBLIC_KEY: Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url"),
       HIVEMD_VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey("jwk", pair.privateKey)).d!, HIVEMD_VAPID_SUBJECT: "mailto:admin@example.com" };
     const base = Date.now();
@@ -594,7 +594,7 @@ describe("webhook to background push", () => {
 describe("GitHub webhook delivery recovery", () => {
   it("retries failed GitHub deliveries with backoff and stops when received", async () => {
     const db = createSqliteBackedD1Mock();
-    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: "hmd_admin_worker_secret_token_32chars_minimum", HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: "test-webhook-secret", HIVEMD_GITHUB_WEBHOOK_ID: "42", HIVEMD_GITHUB_WEBHOOK_TOKEN: "test-webhook-token" };
+    const env: Env = { DB: db, HIVEMD_ADMIN_TOKEN: "hmd_admin_worker_secret_token_32chars_minimum", HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: "test-webhook-secret", HIVEMD_GITHUB_WEBHOOK_ID: "42", HIVEMD_GITHUB_WEBHOOK_TOKEN: "test-webhook-token" };
     const base = Date.now();
     const now = vi.spyOn(Date, "now").mockReturnValue(base);
     let postCount = 0;
@@ -625,7 +625,7 @@ describe("GitHub webhook delivery recovery", () => {
 
 it("honors GitHub webhook delivery API rate limits between scheduled runs", async () => {
   const db = createSqliteBackedD1Mock();
-  const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: "hmd_admin_worker_secret_token_32chars_minimum", HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: "test-webhook-secret", HIVEMD_GITHUB_WEBHOOK_ID: "42", HIVEMD_GITHUB_WEBHOOK_TOKEN: "token" };
+  const env: Env = { DB: db, HIVEMD_ADMIN_TOKEN: "hmd_admin_worker_secret_token_32chars_minimum", HIVEMD_GITHUB_REPOSITORY: "example/project", HIVEMD_GITHUB_WEBHOOK_SECRET: "test-webhook-secret", HIVEMD_GITHUB_WEBHOOK_ID: "42", HIVEMD_GITHUB_WEBHOOK_TOKEN: "token" };
   const base = Date.now();
   const now = vi.spyOn(Date, "now").mockReturnValue(base);
   const github = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 429, headers: { "Retry-After": "120" } }));
@@ -633,7 +633,7 @@ it("honors GitHub webhook delivery API rate limits between scheduled runs", asyn
     await worker.scheduled({}, env);
     await worker.scheduled({}, env);
     expect(github).toHaveBeenCalledTimes(1);
-    const status = await worker.fetch(new Request("https://hivemd.example/api/push/status", { headers: { Authorization: `Bearer ${env.HIVEMARK_ADMIN_TOKEN}` } }), env);
+    const status = await worker.fetch(new Request("https://hivemd.example/api/push/status", { headers: { Authorization: `Bearer ${env.HIVEMD_ADMIN_TOKEN}` } }), env);
     expect(await status.json()).toMatchObject({ webhookRecoveryConfigured: true, webhookLastStatus: 429 });
     now.mockReturnValue(base + 120001);
     await worker.scheduled({}, env);
@@ -645,10 +645,10 @@ describe("integration health", () => {
   it("reports setup and observed delivery without exposing secrets", async () => {
     const db = createSqliteBackedD1Mock();
     const admin = "hmd_admin_worker_secret_token_32chars_minimum";
-    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: admin, HIVEMARK_AGENT_API_TOKEN: "hmd_agent_worker_secret_token_32chars_minimum" };
+    const env: Env = { DB: db, HIVEMD_ADMIN_TOKEN: admin, HIVEMD_AGENT_API_TOKEN: "hmd_agent_worker_secret_token_32chars_minimum" };
     const check = () => worker.fetch(new Request("https://hivemd.example/api/integrations/health", { headers: { Authorization: `Bearer ${admin}` } }), env);
     expect((await worker.fetch(new Request("https://hivemd.example/api/integrations/health"), env)).status).toBe(401);
-    expect((await worker.fetch(new Request("https://hivemd.example/api/integrations/health", { headers: { Authorization: `Bearer ${env.HIVEMARK_AGENT_API_TOKEN}` } }), env)).status).toBe(403);
+    expect((await worker.fetch(new Request("https://hivemd.example/api/integrations/health", { headers: { Authorization: `Bearer ${env.HIVEMD_AGENT_API_TOKEN}` } }), env)).status).toBe(403);
     const initial = await check();
     expect(initial.status).toBe(200);
     expect(await initial.json()).toMatchObject({ repository: { configured: false, access: "not_checked" }, webhook: { configured: false, lastReceivedAt: null }, recovery: { configured: false }, push: { configured: false } });
@@ -676,7 +676,7 @@ describe("background test push", () => {
     const client = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
     const admin = "hmd_admin_worker_secret_token_32chars_minimum";
     const agent = "hmd_agent_worker_secret_token_32chars_minimum";
-    const env: Env = { DB: db, HIVEMARK_ADMIN_TOKEN: admin, HIVEMARK_AGENT_API_TOKEN: agent, HIVEMD_VAPID_PUBLIC_KEY: Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url"), HIVEMD_VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey("jwk", pair.privateKey)).d!, HIVEMD_VAPID_SUBJECT: "mailto:admin@example.com" };
+    const env: Env = { DB: db, HIVEMD_ADMIN_TOKEN: admin, HIVEMD_AGENT_API_TOKEN: agent, HIVEMD_VAPID_PUBLIC_KEY: Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url"), HIVEMD_VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey("jwk", pair.privateKey)).d!, HIVEMD_VAPID_SUBJECT: "mailto:admin@example.com" };
     const endpoint = "https://fcm.googleapis.com/fcm/send/test";
     const headers = { Authorization: `Bearer ${admin}`, "Content-Type": "application/json" };
     const request = (method: string, path: string, body?: unknown, token = admin) => worker.fetch(new Request(`https://hivemd.example${path}`, { method, headers: { ...headers, Authorization: `Bearer ${token}` }, ...(body ? { body: JSON.stringify(body) } : {}) }), env);

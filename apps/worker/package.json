@@ -1,5 +1,5 @@
 {
-  "name": "@hivemark/worker",
+  "name": "@hivemd/worker",
   "version": "0.2.0",
   "private": true,
   "type": "module",
@@ -15,12 +15,13 @@
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "^2.0.0",
-    "@hivemark/core": "workspace:*",
-    "@hivemark/db": "workspace:*",
+    "@hivemd/core": "workspace:*",
+    "@hivemd/db": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@hivemd/mcp-server": "workspace:*",
     "typescript": "^5.9.3",
     "vitest": "^4.1.0"
   }

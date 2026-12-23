@@ -1,5 +1,5 @@
 {
-  "name": "@hivemark/db",
+  "name": "@hivemd/db",
   "version": "0.2.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@hivemark/core": "workspace:*",
+    "@hivemd/core": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.16.3"
   },

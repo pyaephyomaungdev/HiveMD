@@ -30,10 +30,10 @@ async function initGitRepoWithCommit(): Promise<{
   const repoDir = await makeTempDir("hm-git-");
   const gitEnv = {
     ...process.env,
-    GIT_AUTHOR_NAME: "Hivemark Test",
-    GIT_AUTHOR_EMAIL: "test@hivemark.local",
-    GIT_COMMITTER_NAME: "Hivemark Test",
-    GIT_COMMITTER_EMAIL: "test@hivemark.local",
+    GIT_AUTHOR_NAME: "Hivemd Test",
+    GIT_AUTHOR_EMAIL: "test@hivemd.local",
+    GIT_COMMITTER_NAME: "Hivemd Test",
+    GIT_COMMITTER_EMAIL: "test@hivemd.local",
   };
 
   await execFileAsync("git", ["init"], { cwd: repoDir, env: gitEnv });
@@ -153,7 +153,7 @@ describe("evidence-gate", () => {
       expect(mdBlock).toContain("22 passed (22)");
 
       const updatedBody = upsertMarkdownSection(
-        "## Objective\nTest.\n\n## Evidence (Auto-filled by Hivemark MCP on completion)\n",
+        "## Objective\nTest.\n\n## Evidence (Auto-filled by HiveMD MCP on completion)\n",
         "Evidence",
         mdBlock,
         "replace"

@@ -1,8 +1,8 @@
-import { findScopeOverlaps, parseTaskScope } from "@hivemark/core";
+import { findScopeOverlaps, parseTaskScope } from "@hivemd/core";
 import type {
   ClaimNextTaskInput,
   ClaimScopeSnapshot,
-  HivemarkRepository,
+  HivemdRepository,
   TaskRecord,
 } from "./repository.js";
 
@@ -87,7 +87,7 @@ export const sqliteScopeSnapshotCondition = `
  * that would need to be rolled back.
  */
 export async function claimNextTaskWithScopeGuard(
-  repo: HivemarkRepository,
+  repo: HivemdRepository,
   input: ClaimNextTaskInput
 ): Promise<ScopedClaimResult> {
   let previousSnapshot: string | undefined;

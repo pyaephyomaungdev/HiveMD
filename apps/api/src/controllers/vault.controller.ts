@@ -20,10 +20,10 @@ import {
 } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { assertWithinVault } from "@hivemark/core";
+import { assertWithinVault } from "@hivemd/core";
 import { RequireRole, type AuthPrincipal } from "../auth/auth.guard.js";
 import type { ApiConfig } from "../config.js";
-import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { HivemdRuntime } from "../hivemd/hivemd.provider.js";
 import { EventsGateway } from "../realtime/events.gateway.js";
 import { API_CONFIG } from "../tokens.js";
 
@@ -61,7 +61,7 @@ function isAgentProtectedPath(relPath: string): boolean {
 export class VaultController {
   constructor(
     @Inject(API_CONFIG) private readonly config: ApiConfig,
-    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime,
+    @Inject(HivemdRuntime) private readonly runtime: HivemdRuntime,
     @Inject(EventsGateway) private readonly events: EventsGateway
   ) {}
 

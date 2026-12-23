@@ -22,7 +22,7 @@ import {
   extractTaskFrontmatterEdges,
   formatEvidenceMarkdown,
   inferNodeType,
-  loadHivemarkConfig,
+  loadHivemdConfig,
   normalizeSlug,
   findOutOfScopeFiles,
   listCommitFiles,
@@ -42,7 +42,7 @@ import {
   type CatalogModelEntry,
   type EvidenceRequirement,
   type FetchLike,
-  type HivemarkConfig,
+  type HivemdConfig,
   type ReportProgressInput,
   type ResumeTaskInput,
   type LinkTaskPullRequestInput,
@@ -55,11 +55,11 @@ import {
   type SubgraphEdge,
   type SubgraphNode,
   type TaskComplexity,
-} from "@hivemark/core";
+} from "@hivemd/core";
 import {
   claimNextTaskWithScopeGuard,
   assertCurrentTaskLease,
-  createHivemarkDb,
+  createHivemdDb,
   describeScopeConflicts,
   getResumeCheckpoint,
   findTaskCheckpoint,
@@ -74,12 +74,12 @@ import {
   recordTaskProgress,
   recordRemoteCommitVerification,
   reportedTaskGit,
-  type HivemarkRepository,
+  type HivemdRepository,
   type ScopeConflict,
   type ListTasksFilter,
   type TaskRecord,
   type WorkspaceRecord,
-} from "@hivemark/db";
+} from "@hivemd/db";
 import { VaultSyncService, isIgnoredVaultPath } from "./vault-sync.js";
 import { readOriginGitHubRepository, inspectTaskBranch, isGitAncestor, readGitCommit, readTaskGitActivity } from "./task-git.js";
 
@@ -112,7 +112,7 @@ export interface VaultRenameResult {
   updatedFiles: string[];
 }
 
-export interface HivemarkServiceOptions {
+export interface HivemdServiceOptions {
   vaultPath: string;
   repoRoot?: string;
   databaseUrl?: string;
@@ -203,15 +203,15 @@ function formatWikilink(raw: string): string {
   return `[[${clean}]]`;
 }
 
-export class HivemarkService {
+export class HivemdService {
   readonly vaultPath: string;
   readonly defaultRepoRoot: string;
   readonly defaultAgentId: string;
-  private readonly options: HivemarkServiceOptions;
+  private readonly options: HivemdServiceOptions;
 
-  private repo!: HivemarkRepository;
+  private repo!: HivemdRepository;
   private workspace!: WorkspaceRecord;
-  private config!: HivemarkConfig;
+  private config!: HivemdConfig;
   private syncService!: VaultSyncService;
   private catalog: CatalogModelEntry[] = [...BUNDLED_MODEL_CATALOG];
   private initialized = false;
@@ -238,7 +238,7 @@ export class HivemarkService {
     }
   }
 
-  constructor(options: HivemarkServiceOptions) {
+  constructor(options: HivemdServiceOptions) {
     this.options = options;
     this.vaultPath = path.resolve(options.vaultPath);
     this.defaultRepoRoot = path.resolve(options.repoRoot ?? options.vaultPath);
@@ -247,11 +247,11 @@ export class HivemarkService {
 
   private ensureInitialized(): void {
     if (!this.initialized) {
-      throw new Error("HivemarkService is not initialized. Call initialize() first.");
+      throw new Error("HivemdService is not initialized. Call initialize() first.");
     }
   }
 
-  getRepository(): HivemarkRepository {
+  getRepository(): HivemdRepository {
     this.ensureInitialized();
     return this.repo;
   }
@@ -261,7 +261,7 @@ export class HivemarkService {
     return this.workspace;
   }
 
-  getConfig(): HivemarkConfig {
+  getConfig(): HivemdConfig {
     this.ensureInitialized();
     return this.config;
   }
@@ -277,8 +277,8 @@ export class HivemarkService {
     await mkdir(this.vaultPath, { recursive: true });
     const canonicalVault = await assertWithinVault(this.vaultPath, ".");
 
-    this.config = await loadHivemarkConfig(canonicalVault);
-    this.repo = await createHivemarkDb({
+    this.config = await loadHivemdConfig(canonicalVault);
+    this.repo = await createHivemdDb({
       databaseUrl: this.options.databaseUrl,
       vaultPath: canonicalVault,
     });
@@ -731,14 +731,14 @@ export class HivemarkService {
       "",
       "## Agent Handoff Notes",
       "",
-      "## Evidence (Auto-filled by Hivemark MCP on completion)",
+      "## Evidence (Auto-filled by HiveMD MCP on completion)",
       "",
     ].join("\n");
 
     let taskId = "";
     let relPath = "";
     let parsed!: ReturnType<typeof parseTaskDocument>;
-    let node!: Awaited<ReturnType<HivemarkRepository["upsertNode"]>>;
+    let node!: Awaited<ReturnType<HivemdRepository["upsertNode"]>>;
     let createdTask!: TaskRecord;
 
     const baseTaskId = await this.repo.nextTaskId(this.workspace.id);
@@ -1587,7 +1587,7 @@ export class HivemarkService {
   }> {
     this.ensureInitialized();
     const mime = input.mimeType.trim().toLowerCase();
-    const ext = HivemarkService.ASSET_MIME_TO_EXT[mime];
+    const ext = HivemdService.ASSET_MIME_TO_EXT[mime];
     if (!ext) {
       throw new VaultPathError(
         `Unsupported image MIME type "${input.mimeType}". Allowed: png, jpeg, webp, gif.`
@@ -1643,7 +1643,7 @@ export class HivemarkService {
       );
     }
     const ext = path.extname(normalized).toLowerCase();
-    const mimeType = HivemarkService.ASSET_EXT_TO_MIME[ext];
+    const mimeType = HivemdService.ASSET_EXT_TO_MIME[ext];
     if (!mimeType) {
       throw new VaultPathError(`Unsupported asset extension: "${ext}"`);
     }

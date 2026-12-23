@@ -1,4 +1,4 @@
-# DESIGN.md — Hivemark Design System
+# DESIGN.md — HiveMD Design System
 
 Status: locked
 

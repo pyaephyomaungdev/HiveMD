@@ -205,7 +205,7 @@ async function promptConnectIdes(opts: {
 }
 
 function ensureGlobalCliInstalled(): void {
-  const pkg = process.env.HIVEMARK_NPM_PACKAGE?.trim() || "hivemd";
+  const pkg = process.env.HIVEMD_NPM_PACKAGE?.trim() || "hivemd";
   console.log(`\nInstalling global \`${pkg}\` CLI so \`hivemd run web\` works anywhere...`);
   const res = spawnSync("npm", ["install", "--global", `${pkg}@latest`], {
     stdio: "pipe",
@@ -229,10 +229,10 @@ export async function initializeVaultDirectory(
     await mkdir(path.join(vaultPath, dir), { recursive: true });
   }
 
-  const hivemarkDir = path.join(vaultPath, ".hivemark");
-  await mkdir(hivemarkDir, { recursive: true });
+  const dataDir = path.join(vaultPath, ".hivemark");
+  await mkdir(dataDir, { recursive: true });
 
-  const configPath = path.join(hivemarkDir, "config.yaml");
+  const configPath = path.join(dataDir, "config.yaml");
   if (!existsSync(configPath)) {
     await writeFile(
       configPath,
@@ -249,7 +249,7 @@ export async function initializeVaultDirectory(
     );
   }
 
-  const gitignorePath = path.join(hivemarkDir, ".gitignore");
+  const gitignorePath = path.join(dataDir, ".gitignore");
   if (!existsSync(gitignorePath)) {
     await writeFile(
       gitignorePath,
@@ -353,14 +353,14 @@ export async function runInteractiveInitWizard(opts: {
   if (backend === "cloudflare") {
     console.log(`\n[Team Lane — Cloudflare Workers + D1 Free Tier ($0/mo)]`);
     console.log(
-      `Generated 256-bit HIVEMARK_ADMIN_TOKEN (save securely):\n  ${adminToken}\n`
+      `Generated 256-bit HIVEMD_ADMIN_TOKEN (save securely):\n  ${adminToken}\n`
     );
     console.log("Deploy steps:");
     console.log("  1. Clone repo & run: npx wrangler login");
     console.log("  2. npx wrangler d1 create hivemd-db");
     console.log("  3. npx wrangler d1 migrations apply hivemd-db --remote");
     console.log(
-      `  4. printf '%s' '${adminToken}' | npx wrangler secret put HIVEMARK_ADMIN_TOKEN`
+      `  4. printf '%s' '${adminToken}' | npx wrangler secret put HIVEMD_ADMIN_TOKEN`
     );
     console.log("  5. npx wrangler deploy");
 
@@ -389,13 +389,13 @@ export async function runInteractiveInitWizard(opts: {
   if (backend === "d1-local") {
     const envContent = [
       "# HiveMD Team Lane — Git-Backed Vault + Remote Cloudflare D1",
-      "HIVEMARK_API_HOST=127.0.0.1",
-      "HIVEMARK_API_PORT=4310",
+      "HIVEMD_API_HOST=127.0.0.1",
+      "HIVEMD_API_PORT=4310",
       "AUTH_MODE=token",
-      `HIVEMARK_ADMIN_TOKEN=${adminToken}`,
-      "HIVEMARK_CF_ACCOUNT_ID=<YOUR_CLOUDFLARE_ACCOUNT_ID>",
-      "HIVEMARK_CF_D1_DATABASE_ID=<YOUR_D1_DATABASE_ID>",
-      "HIVEMARK_CF_API_TOKEN=<YOUR_CLOUDFLARE_D1_API_TOKEN>",
+      `HIVEMD_ADMIN_TOKEN=${adminToken}`,
+      "HIVEMD_CF_ACCOUNT_ID=<YOUR_CLOUDFLARE_ACCOUNT_ID>",
+      "HIVEMD_CF_D1_DATABASE_ID=<YOUR_D1_DATABASE_ID>",
+      "HIVEMD_CF_API_TOKEN=<YOUR_CLOUDFLARE_D1_API_TOKEN>",
       "",
     ].join("\n");
     const envPath = path.join(opts.projectRoot, ".env");
@@ -407,7 +407,7 @@ export async function runInteractiveInitWizard(opts: {
       mode: 0o600,
     });
     console.log("\n[Team Lane — Git Vault + Remote Cloudflare D1]");
-    console.log("✓ Wrote .env (mode 0600). Fill in HIVEMARK_CF_* values.");
+    console.log("✓ Wrote .env (mode 0600). Fill in HIVEMD_CF_* values.");
     await promptConnectIdes({
       vaultDir: opts.defaultVaultPath,
       projectRoot: opts.projectRoot,
@@ -419,10 +419,10 @@ export async function runInteractiveInitWizard(opts: {
   const envContent = [
     "# HiveMD Team Lane — Self-Hosted Docker + PostgreSQL",
     "AUTH_MODE=token",
-    `HIVEMARK_ADMIN_TOKEN=${adminToken}`,
+    `HIVEMD_ADMIN_TOKEN=${adminToken}`,
     `POSTGRES_PASSWORD=${pgPassword}`,
     `DATABASE_URL=postgres://hivemd:${pgPassword}@postgres:5432/hivemd`,
-    "HIVEMARK_CORS_ORIGINS=http://localhost:4310,http://hivemd.localhost:4310",
+    "HIVEMD_CORS_ORIGINS=http://localhost:4310,http://hivemd.localhost:4310",
     "",
   ].join("\n");
   const envPath = path.join(opts.projectRoot, ".env");

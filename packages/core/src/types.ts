@@ -54,7 +54,7 @@ export const TaskFrontmatterSchema = z
 
 export type TaskFrontmatter = z.infer<typeof TaskFrontmatterSchema>;
 
-export const HivemarkConfigSchema = z.object({
+export const HivemdConfigSchema = z.object({
   version: z.number().int().positive().default(1),
   lease_ttl_minutes: z.number().int().positive().default(30),
   /** Give every claimed task its own git worktree under .hivemd/worktrees/. */
@@ -72,7 +72,7 @@ export const HivemarkConfigSchema = z.object({
       medium_max_input_per_m: 5.0,
     }),
 });
-export type HivemarkConfig = z.infer<typeof HivemarkConfigSchema>;
+export type HivemdConfig = z.infer<typeof HivemdConfigSchema>;
 
 export const GitEvidenceSchema = z.object({
   commitSha: z.string().regex(/^[0-9a-f]{7,40}$/i, "Invalid git commit SHA"),

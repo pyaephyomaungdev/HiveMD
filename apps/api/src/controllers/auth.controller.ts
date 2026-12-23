@@ -27,7 +27,7 @@ import {
   type AuthPrincipal,
 } from "../auth/auth.guard.js";
 import type { ApiConfig } from "../config.js";
-import { HivemarkRuntime } from "../hivemark/hivemark.provider.js";
+import { HivemdRuntime } from "../hivemd/hivemd.provider.js";
 import { API_CONFIG } from "../tokens.js";
 
 const CreateSessionSchema = z.object({
@@ -42,7 +42,7 @@ const CreateWorkspaceTokenSchema = z.object({
 
 function isHttpsRequest(req: Request): boolean {
   if (req.secure) return true;
-  if (process.env.HIVEMARK_TRUST_PROXY === "true") {
+  if (process.env.HIVEMD_TRUST_PROXY === "true") {
     const proto = req.headers["x-forwarded-proto"];
     return typeof proto === "string" && proto.toLowerCase().includes("https");
   }
@@ -53,7 +53,7 @@ function isHttpsRequest(req: Request): boolean {
 export class AuthController {
   constructor(
     @Inject(API_CONFIG) private readonly config: ApiConfig,
-    @Inject(HivemarkRuntime) private readonly runtime: HivemarkRuntime
+    @Inject(HivemdRuntime) private readonly runtime: HivemdRuntime
   ) {}
 
   @Public()

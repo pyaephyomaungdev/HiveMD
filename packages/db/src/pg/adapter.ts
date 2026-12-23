@@ -14,7 +14,7 @@ import {
   type TaskComplexity,
   type TaskPullRequestSnapshot,
   type TaskStatus,
-} from "@hivemark/core";
+} from "@hivemd/core";
 import type {
   AgentLogRecord,
   AppendLogInput,
@@ -25,7 +25,7 @@ import type {
   CreateWorkspaceTokenInput,
   EdgeRecord,
   HandoffTaskInput,
-  HivemarkRepository,
+  HivemdRepository,
   ListTasksFilter,
   ListLogsOptions,
   ModelCatalogRecord,
@@ -40,6 +40,7 @@ import type {
 } from "../repository.js";
 import { assertCurrentTaskLease, assertRenewableLease } from "../repository.js";
 import { sanitizeLogPayload } from "../sanitize.js";
+import { bootstrapPostgresSchema } from "./bootstrap.js";
 import * as schema from "./schema.js";
 
 type PgDb = NodePgDatabase<typeof schema>;
@@ -83,7 +84,7 @@ function mapNode(row: typeof schema.nodes.$inferSelect): NodeRecord {
   };
 }
 
-export class PostgresHivemarkRepository implements HivemarkRepository {
+export class PostgresHivemdRepository implements HivemdRepository {
   readonly dialect = "postgres" as const;
   private readonly pool: pg.Pool;
   private readonly db: PgDb;
@@ -91,6 +92,11 @@ export class PostgresHivemarkRepository implements HivemarkRepository {
   constructor(databaseUrl: string) {
     this.pool = new pg.Pool({ connectionString: databaseUrl });
     this.db = drizzle(this.pool, { schema });
+  }
+
+  /** Creates missing tables. Call once before using the repository. */
+  async initialize(): Promise<void> {
+    await bootstrapPostgresSchema(this.pool);
   }
 
   async close(): Promise<void> {

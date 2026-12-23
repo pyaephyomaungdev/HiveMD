@@ -4,7 +4,7 @@ import path from "node:path";
 import type { INestApplication } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadApiConfigFromEnv } from "../src/config.js";
-import { createHivemarkApiApp } from "../src/create-app.js";
+import { createHivemdApiApp } from "../src/create-app.js";
 
 const VALID_1X1_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -27,7 +27,7 @@ describe("HiveMD API Security & RBAC E2E", () => {
   it("fails closed when non-loopback host or remote DB uses AUTH_MODE=local", () => {
     expect(() =>
       loadApiConfigFromEnv({
-        HIVEMARK_API_HOST: "0.0.0.0",
+        HIVEMD_API_HOST: "0.0.0.0",
         AUTH_MODE: "local",
       })
     ).toThrow(/Security policy violation/);
@@ -61,17 +61,17 @@ describe("HiveMD API Security & RBAC E2E", () => {
 
     const adminToken = "hmd_admin_test_super_secret_token_32chars_minimum";
     const config = loadApiConfigFromEnv({
-      HIVEMARK_VAULT_PATH: tempVault,
-      HIVEMARK_API_HOST: "127.0.0.1",
-      HIVEMARK_API_PORT: "0",
+      HIVEMD_VAULT_PATH: tempVault,
+      HIVEMD_API_HOST: "127.0.0.1",
+      HIVEMD_API_PORT: "0",
       AUTH_MODE: "token",
-      HIVEMARK_ADMIN_TOKEN: adminToken,
-      HIVEMARK_CORS_ORIGINS: "http://localhost:5173",
-      HIVEMARK_WATCH_VAULT: "false",
-      HIVEMARK_SKIP_REMOTE_MODEL_SYNC: "true",
+      HIVEMD_ADMIN_TOKEN: adminToken,
+      HIVEMD_CORS_ORIGINS: "http://localhost:5173",
+      HIVEMD_WATCH_VAULT: "false",
+      HIVEMD_SKIP_REMOTE_MODEL_SYNC: "true",
     });
 
-    app = await createHivemarkApiApp(config);
+    app = await createHivemdApiApp(config);
     await app.listen(0, "127.0.0.1");
     const url = await app.getUrl();
 

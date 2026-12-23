@@ -105,7 +105,7 @@ export function LegalPage({
                     An optional 24-hour sync fetches public model pricing metadata
                     (OpenRouter / LiteLLM). Disable it anytime with{" "}
                     <code className="font-mono text-hm-ink">
-                      HIVEMARK_SKIP_REMOTE_MODEL_SYNC=true
+                      HIVEMD_SKIP_REMOTE_MODEL_SYNC=true
                     </code>
                     .
                   </li>
@@ -117,7 +117,7 @@ export function LegalPage({
                     <code className="font-mono text-hm-ink">hivemd update</code>{" "}
                     check the public npm registry (or optional{" "}
                     <code className="font-mono text-hm-ink">
-                      HIVEMARK_UPDATE_REPO
+                      HIVEMD_UPDATE_REPO
                     </code>
                     ) once every 24 hours to see if a newer release exists. Zero
                     workspace data or credentials are transmitted.
@@ -210,10 +210,10 @@ export function LegalPage({
                 <p>
                   When deploying Team Mode to Cloudflare Workers, D1, R2, or Docker
                   PostgreSQL, you are responsible for safeguarding your{" "}
-                  <code className="font-mono text-hm-ink">HIVEMARK_ADMIN_TOKEN</code>{" "}
+                  <code className="font-mono text-hm-ink">HIVEMD_ADMIN_TOKEN</code>{" "}
                   and{" "}
                   <code className="font-mono text-hm-ink">
-                    HIVEMARK_AGENT_API_TOKEN
+                    HIVEMD_AGENT_API_TOKEN
                   </code>
                   , rotating scoped workspace keys, and maintaining regular backups
                   of your Markdown vault and database.
@@ -309,7 +309,7 @@ export function LegalPage({
                   <code className="font-mono">HttpOnly; SameSite=Strict</code>{" "}
                   HMAC-signed cookies with <code className="font-mono">Origin</code> /{" "}
                   <code className="font-mono">Sec-Fetch-Site</code> CSRF checks and
-                  strict <code className="font-mono">HIVEMARK_CORS_ORIGINS</code>{" "}
+                  strict <code className="font-mono">HIVEMD_CORS_ORIGINS</code>{" "}
                   enforcement.
                 </li>
                 <li>

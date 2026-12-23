@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-const MONOREPO_PACKAGE_NAME = "hivemark";
+/** "hivemark" was the monorepo name before v0.3.0. */
+const MONOREPO_PACKAGE_NAMES = ["hivemd", "hivemark"];
 
 function isHivemdSourceCheckout(dir: string): boolean {
   if (!existsSync(path.join(dir, ".git"))) return false;
@@ -10,7 +11,7 @@ function isHivemdSourceCheckout(dir: string): boolean {
     const pkg = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as {
       name?: string;
     };
-    return pkg.name === MONOREPO_PACKAGE_NAME;
+    return MONOREPO_PACKAGE_NAMES.includes(pkg.name ?? "");
   } catch {
     return false;
   }

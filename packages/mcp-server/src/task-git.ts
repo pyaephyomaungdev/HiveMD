@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { githubRepositoryName, taskWorktreeBranch, taskWorktreePath, type TaskGitActivity, type TaskGitDiff } from "@hivemark/core";
+import { githubRepositoryName, taskWorktreeBranch, taskWorktreePath, type TaskGitActivity, type TaskGitDiff } from "@hivemd/core";
 
 const run = promisify(execFile);
 const SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;

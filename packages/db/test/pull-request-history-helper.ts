@@ -1,7 +1,7 @@
 import { expect } from "vitest";
-import { listTaskActivityEvents, type HivemarkRepository } from "../src/index.js";
+import { listTaskActivityEvents, type HivemdRepository } from "../src/index.js";
 
-export async function checkPullRequestHistory(repo: HivemarkRepository) {
+export async function checkPullRequestHistory(repo: HivemdRepository) {
   const workspace = await repo.ensureWorkspace({ slug: `history-${crypto.randomUUID()}`, name: "History", vaultPath: "/history" });
   const log = await repo.appendLog({ workspaceId: workspace.id, taskId: "TASK-001", agentId: "agent", action: "task.pull_request_linked", payload: { url: "https://github.com/example/repo/pull/1" } });
   const headSha = "a".repeat(40);
