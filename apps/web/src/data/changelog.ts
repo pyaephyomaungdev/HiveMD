@@ -29,8 +29,8 @@ export const CHANGE_KIND_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
-    version: "unreleased",
-    date: null,
+    version: "0.3.0",
+    date: "2026-12-23",
     title: "Handoff verification, integration health and open-source readiness",
     changes: [
       {

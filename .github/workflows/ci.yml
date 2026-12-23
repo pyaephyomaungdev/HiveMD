@@ -14,6 +14,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start on an empty database
+        env:
+          POSTGRES_PASSWORD: ci-only
+          HIVEMD_ADMIN_TOKEN: ci-only-admin-token-with-32-characters
+        run: |
+          docker compose up -d --build
+          for _ in $(seq 30); do
+            curl -sf http://localhost:4310/api/health && break
+            sleep 2
+          done
+          curl -sf -H "Authorization: Bearer $HIVEMD_ADMIN_TOKEN" http://localhost:4310/api/tasks
+      - if: failure()
+        run: docker compose logs
+
   verify:
     name: Verify (Node ${{ matrix.node }})
     runs-on: ubuntu-latest

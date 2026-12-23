@@ -5,12 +5,16 @@ The dashboard shows the same notes at `/changelog` (source: `apps/web/src/data/c
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Open-source readiness
 
 - **Fixed self-hosting with PostgreSQL:** HiveMD now creates its tables on first start. Before, a fresh `docker compose up` failed with `relation "workspaces" does not exist`.
 - Environment variables are now named `HIVEMD_*`. The old `HIVEMARK_*` names still work and print a notice. See [Configuration](docs/CONFIGURATION.md).
+- The dashboard's Socket.IO event is now `hivemd:event`. Custom clients that listen for `hivemark:event` must change.
 - The local server and the Cloudflare Worker register MCP tools from one shared list, so names, inputs and descriptions always match.
 - Pull requests are checked on Node.js 22 and 24 with a real PostgreSQL, and one shared test suite covers the SQLite, D1 and PostgreSQL storage.
+- Pull requests also build the Docker image and start it on an empty database.
 - npm releases can be published from GitHub Actions with provenance.
 - Updated `ws` and `hono` to versions without known vulnerabilities.
 
@@ -93,7 +97,8 @@ Initial Open-Source Release
 - 11-tool MCP server (`stdio` + Streamable HTTP `/api/mcp`), `hivemark://vault/note/{slug}` resource template, and `next-task` prompt.
 - Hybrid SQLite WAL (`node:sqlite`) + PostgreSQL (`FOR UPDATE SKIP LOCKED`) repository layer and Evidence Gate.
 
-[Unreleased]: https://github.com/pyaephyomaungdev/HiveMD/compare/v0.2.0...main
+[Unreleased]: https://github.com/pyaephyomaungdev/HiveMD/compare/v0.3.0...main
+[0.3.0]: https://github.com/pyaephyomaungdev/HiveMD/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/pyaephyomaungdev/HiveMD/compare/v0.1.12...v0.2.0
 [0.1.12]: https://github.com/pyaephyomaungdev/HiveMD/compare/v0.1.10...v0.1.12
 [0.1.11]: https://www.npmjs.com/package/hivemd/v/0.1.11

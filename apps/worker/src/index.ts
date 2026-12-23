@@ -25,6 +25,7 @@ import {
   withLegacyEnv,
 } from "@hivemd/core";
 import type { D1DatabaseLike, WorkspaceRole } from "@hivemd/db";
+import { HIVEMD_VERSION } from "./version.js";
 import { CloudHivemdService, type R2BucketLike } from "./cloud-vault.js";
 
 export interface FetcherLike {
@@ -369,7 +370,7 @@ export function createWorkerMcpServer(
   readOnly: boolean,
   actor: string
 ): McpServer {
-  const server = new McpServer({ name: "hivemd", version: "0.2.0" });
+  const server = new McpServer({ name: "hivemd", version: HIVEMD_VERSION });
   const assertWrite = () => {
     if (readOnly) {
       throw new Error("Forbidden: viewer tokens have read-only MCP access.");
@@ -1124,7 +1125,7 @@ async function handleApiRequest(
       if (pathname === "/api/system/version" && request.method === "GET") {
         return withCors(
           jsonResponse({
-            currentVersion: "0.2.0",
+            currentVersion: HIVEMD_VERSION,
             latestVersion: null,
             updateAvailable: false,
             source: "worker",
