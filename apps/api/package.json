@@ -38,7 +38,7 @@
   "devDependencies": {
     "@nestjs/testing": "^12.6.3",
     "@types/express": "^5.0.0",
-    "@types/supertest": "^6.0.3",
+    "@types/supertest": "^7.2.1",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.1.4",
     "typescript": "^5.9.3",
