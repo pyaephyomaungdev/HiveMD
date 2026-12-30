@@ -1,150 +1,45 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HivemdService, bindRepository, resolveRepositoryBinding } from "../src/index.js";
-
-// These run the built command line, the way an MCP host starts it.
-const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist/cli.js");
-const TESTS = { command: "pnpm test", exitCode: 0, summary: "3 passed" };
+import {
+  TESTS, cli, commit, createTask, daemon, git, home, repoA, repoB, setUpProjects, tearDownProjects, temp, vault, vaultFiles,
+  withServer,
+} from "./cli-harness.js";
 
 // Each case starts several real servers.
 vi.setConfig({ testTimeout: 60_000 });
-
-let temp = "";
-let home = "";
-let vault = "";
-let daemon = "";
-let repoA = "";
-let repoB = "";
-
-function git(cwd: string, ...args: string[]): string {
-  return execFileSync("git", ["-c", "user.name=Agent", "-c", "user.email=agent@hivemd.test", ...args], {
-    cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
-}
-
-function commit(cwd: string, file: string): string {
-  writeFileSync(path.join(cwd, file), `${file}\n`);
-  git(cwd, "add", file);
-  git(cwd, "commit", "-q", "-m", `add ${file}`);
-  return git(cwd, "rev-parse", "HEAD");
-}
-
-function makeRepo(name: string, origin?: string): string {
-  const dir = path.join(temp, name);
-  mkdirSync(dir);
-  git(dir, "init", "-q", "-b", "main");
-  if (origin) git(dir, "remote", "add", "origin", origin);
-  commit(dir, `${name}.txt`);
-  return dir;
-}
-
-function childEnv(extra: Record<string, string> = {}): Record<string, string> {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([name, value]) => value !== undefined && !/^(HIVEMD|HIVEMARK|GIT)_|^DATABASE_URL$/.test(name))
-  ) as Record<string, string>;
-  return { ...env, HOME: home, USERPROFILE: home, ...extra };
-}
-
-function cli(cwd: string, args: string[], extra?: Record<string, string>) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd, env: childEnv(extra), encoding: "utf8" });
-}
-
-type Call = (name: string, args?: Record<string, unknown>) => Promise<{ error: boolean; data: any }>; // eslint-disable-line @typescript-eslint/no-explicit-any
-
-/** `args` is everything after `npx -y hivemd@latest`. */
-async function withServer<T>(
-  options: { cwd: string; args?: string[]; env?: Record<string, string> },
-  use: (call: Call) => Promise<T>
-): Promise<T> {
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [CLI, ...(options.args ?? ["--vault", vault]), "--no-watch"],
-    cwd: options.cwd,
-    env: childEnv(options.env),
-    stderr: "ignore",
-  });
-  const client = new Client({ name: "repo-binding-test", version: "1.0.0" });
-  await client.connect(transport);
-  try {
-    return await use(async (name, args = {}) => {
-      const result = await client.callTool({ name, arguments: args });
-      const [content] = result.content as Array<{ text: string }>;
-      return { error: Boolean(result.isError), data: JSON.parse(content!.text) };
-    });
-  } finally {
-    await client.close();
-  }
-}
-
-async function createTask(call: Call, extra: Record<string, unknown> = {}): Promise<string> {
-  return (await call("create_task", { title: "Task", objective: "Do it", ...extra })).data.task.id;
-}
-
-const vaultFiles = (id: string) => readFileSync(path.join(vault, "tasks", `${id}.md`), "utf8");
-
-beforeEach(() => {
-  temp = realpathSync(mkdtempSync(path.join(os.tmpdir(), "hm-binding-")));
-  home = path.join(temp, "home");
-  vault = path.join(home, ".hivemd", "vault");
-  mkdirSync(vault, { recursive: true });
-  // The reported case: the host starts servers inside its own empty Git repository.
-  daemon = path.join(temp, "daemon");
-  mkdirSync(daemon);
-  git(daemon, "init", "-q");
-  repoA = makeRepo("project-a", "https://github.com/example/project-a.git");
-  repoB = makeRepo("project-b", "git@github.com:example/project-b.git");
-});
-
-afterEach(() => {
-  rmSync(temp, { recursive: true, force: true });
-});
+beforeEach(setUpProjects);
+afterEach(tearDownProjects);
 
 describe("repository binding through the command line", () => {
-  it("refuses work that needs Git when a vault has no repository, wherever the server starts", async () => {
-    for (const cwd of [daemon, repoB, temp]) {
-      await withServer({ cwd }, async (call) => {
-        const id = await createTask(call);
-        const before = vaultFiles(id);
-        for (const args of [{ task_id: id }, { task_id: id, worktree: true }, {}]) {
-          const claim = await call("claim_next_task", args);
-          expect(claim).toMatchObject({ error: true, data: { error: "RepositoryBindingError" } });
-          expect(claim.data.message).toContain("hivemd bind");
-        }
-        const done = await call("complete_task", {
-          task_id: id,
-          evidence: { git_commit: { commitSha: git(repoB, "rev-parse", "HEAD") }, test_output: TESTS },
-        });
-        expect(done).toMatchObject({ error: true, data: { error: "EvidenceGateError" } });
-        expect(vaultFiles(id)).toBe(before);
-      });
-    }
-    expect(existsSync(path.join(repoB, ".hivemd"))).toBe(false);
-  });
-
-  it("still lets a vault without a repository run tasks that need no commit", async () => {
-    await withServer({ cwd: daemon }, async (call) => {
-      await createTask(call);
+  it("runs tasks that need no commit from a vault the operator marks as having no repository", async () => {
+    const args = ["--vault", vault, "--no-repo"];
+    await withServer({ cwd: daemon, args }, async (call) => {
+      const code = await createTask(call);
       const notes = await createTask(call, { evidence_required: ["test_output"] });
+      expect(await call("claim_next_task", { task_id: code })).toMatchObject({
+        error: true, data: { error: "RepositoryBindingError" },
+      });
       const claim = await call("claim_next_task");
       expect(claim.data).toMatchObject({ claimed: true, task: { id: notes } });
       const done = await call("complete_task", { task_id: notes, evidence: { test_output: TESTS } });
       expect(done.data.task.status).toBe("done");
     });
+    // The flag cannot open a vault that does belong to a repository.
+    cli(repoA, ["bind", "--vault", vault]);
+    await withServer({ cwd: daemon, args }, async (call) => {
+      expect(await call("list_tasks")).toMatchObject({ error: true, data: { error: "RepositoryBindingError" } });
+    });
   });
 
-  it("uses the registered repository from any folder, and a running server picks it up", async () => {
-    await withServer({ cwd: daemon }, async (call) => {
-      const id = await createTask(call, { scope: ["feature.txt"] });
-      expect((await call("claim_next_task", { task_id: id })).error).toBe(true);
+  it("uses the registered repository, and a running server picks it up", async () => {
+    await withServer({ cwd: repoA }, async (call) => {
+      expect((await call("create_task", { title: "Task", objective: "Do it" })).data.message).toContain("hivemd bind");
 
       const bind = cli(repoA, ["bind", "--vault", vault]);
       expect(bind.status, bind.stderr).toBe(0);
+      const id = await createTask(call, { scope: ["feature.txt"] });
 
       const claim = await call("claim_next_task", { task_id: id, worktree: true });
       expect(claim.data).toMatchObject({
@@ -223,7 +118,7 @@ describe("repository binding through the command line", () => {
 
     for (const options of [
       { cwd: repoB, args: ["--vault", vault, "--repo", repoB] },
-      { cwd: repoA, env: { HIVEMD_REPO_ROOT: repoB } },
+      { cwd: temp, env: { HIVEMD_REPO_ROOT: repoB } },
     ]) {
       await withServer(options, async (call) => {
         const calls = [
@@ -235,9 +130,10 @@ describe("repository binding through the command line", () => {
         ];
         for (const result of calls) {
           expect(result).toMatchObject({ error: true, data: { error: "RepositoryBindingError" } });
-          expect(result.data.message).toContain("Use a separate vault");
+          expect(result.data.message).toMatch(/[Ss]eparate vault|its own HiveMD config/);
+          expect(result.data.message).not.toContain("project-a");
         }
-        expect((await call("get_task", { task_id: id })).data.checkpoints).toEqual([]);
+        expect((await call("get_task", { task_id: id })).error).toBe(true);
       });
     }
     expect(vaultFiles(id)).toBe(before);
@@ -283,8 +179,8 @@ describe("repository binding through the command line", () => {
     const vaultB = path.join(repoB, ".hivemd", "vault");
     mkdirSync(vaultB, { recursive: true });
     cli(repoA, ["bind", "--vault", vault]);
-    const roots = await Promise.all([vault, vaultB].map((target) =>
-      withServer({ cwd: daemon, args: ["--vault", target] }, async (call) => {
+    const roots = await Promise.all([[vault, repoA], [vaultB, repoB]].map(([target, cwd]) =>
+      withServer({ cwd: cwd!, args: ["--vault", target!] }, async (call) => {
         const id = await createTask(call);
         const claim = await call("claim_next_task", { task_id: id });
         return [id, claim.data.repository.root];
@@ -295,7 +191,7 @@ describe("repository binding through the command line", () => {
 
   it("ignores GIT_DIR inherited from the host", async () => {
     cli(repoA, ["bind", "--vault", vault]);
-    await withServer({ cwd: daemon, env: { GIT_DIR: path.join(repoB, ".git"), GIT_WORK_TREE: repoB } }, async (call) => {
+    await withServer({ cwd: repoA, env: { GIT_DIR: path.join(repoB, ".git"), GIT_WORK_TREE: repoB } }, async (call) => {
       const id = await createTask(call);
       expect((await call("claim_next_task", { task_id: id })).data.repository.root).toBe(repoA);
     });

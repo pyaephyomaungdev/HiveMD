@@ -7,8 +7,12 @@ The dashboard shows the same notes at `/changelog` (source: `apps/web/src/data/c
 
 One repository per vault
 
-- **Fixed commits being checked in the wrong repository.** HiveMD used the folder the MCP server started in, so evidence could be rejected for the right commit or accepted from another project. It now uses the vault's own repository and stops with a clear message when that is unknown or does not match.
-- **Action needed for a vault outside its project folder**, such as `~/.hivemd/vault`: run `hivemd bind --vault <vault>` once from the project. Until then, tasks that need a commit cannot be claimed or completed. See [Which repository a vault works on](docs/REPOSITORIES.md).
+- **Fixed one project's vault being readable from another.** A global MCP config opened the vault it names in every project. The server now asks which project is open, uses that project's vault, and refuses every tool, reads included, when it cannot tell.
+- **Fixed commits being checked in the wrong repository.** HiveMD used the folder the MCP server started in, so evidence could be rejected for the right commit or accepted from another project.
+- **Action needed** for a vault outside its project folder, such as `~/.hivemd/vault`, and for Grok and Antigravity: see [Upgrading from 0.3.0](docs/REPOSITORIES.md#upgrading-from-030). A vault that belongs to no repository now needs `--no-repo`.
+- **Fixed ZCode setup.** `connect` wrote a file ZCode does not read. It now writes `mcp.servers` in ZCode's own config and moves the old entry.
+- `connect` writes no local paths or tokens into config files tracked by Git. `--portable` does the same for new files.
+- The MCP server exits when its client closes the connection.
 - `hivemd connect --scope project` writes the project's repository into its MCP config. Global configs still name only the vault.
 - Linked worktrees anywhere on disk resolve to their main repository, and a task's existing worktree is found from any of them.
 - Optional `repository: owner/name` in the vault's `config.yaml` checks each teammate's checkout.

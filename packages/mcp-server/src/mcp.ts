@@ -8,6 +8,7 @@ import {
   MCP_TOOLS,
   buildNextTaskPrompt,
 } from "@hivemd/core";
+import { RepositoryBindingError } from "./repo-binding.js";
 import type { HivemdService } from "./service.js";
 import { resolveCurrentVersion } from "./version.js";
 
@@ -73,10 +74,15 @@ function toErrorResult(error: unknown) {
   };
 }
 
+/** A fixed service, or one chosen for the workspace the client has open. */
+export type HivemdServiceSource = HivemdService | (() => Promise<HivemdService>);
+
 export function createHivemdMcpServer(
-  service: HivemdService,
+  source: HivemdServiceSource,
   options?: HivemdMcpServerOptions
 ): McpServer {
+  // Every tool and resource goes through this, reads included.
+  const getService = typeof source === "function" ? source : async () => source;
   const server = new McpServer({
     name: "hivemd",
     version: resolveCurrentVersion(),
@@ -106,6 +112,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.claimNextTask({
           taskId: args.task_id,
           agentId: args.agent_id,
@@ -134,6 +141,7 @@ export function createHivemdMcpServer(
     MCP_TOOLS.get_graph_context,
     async (args) => {
       try {
+        const service = await getService();
         const result = await service.getGraphContext({
           taskId: args.task_id,
           depth: args.depth ?? 1,
@@ -153,6 +161,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.createTask({
           scope: args.scope,
           title: args.title,
@@ -184,6 +193,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.handoffTask({
           taskId: args.task_id,
           agentId: args.agent_id,
@@ -210,6 +220,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.completeTask({
           taskId: args.task_id,
           agentId: args.agent_id,
@@ -241,6 +252,7 @@ export function createHivemdMcpServer(
     MCP_TOOLS.list_tasks,
     async (args) => {
       try {
+        const service = await getService();
         const tasks = await service.listTasks({
           status: args.status,
           complexity: args.complexity,
@@ -260,6 +272,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.releaseTaskLock(
           args.task_id,
           args.agent_id
@@ -281,6 +294,7 @@ export function createHivemdMcpServer(
     MCP_TOOLS.get_task,
     async (args) => {
       try {
+        const service = await getService();
         return toJsonText(await service.getTask(args.task_id));
       } catch (error) {
         return toErrorResult(error);
@@ -294,6 +308,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const checkpoint = await service.reportProgress(args);
         options?.onMutation?.({ type: "task.progress", taskId: args.task_id.toUpperCase(), agentId: checkpoint.agentId });
         return toJsonText({ checkpoint });
@@ -309,6 +324,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.linkPullRequest(args);
         const { pullRequest } = result;
         options?.onMutation?.({
@@ -326,6 +342,7 @@ export function createHivemdMcpServer(
     MCP_TOOLS.get_task_pull_request,
     async (args) => {
       try {
+        const service = await getService();
         const details = await service.getPullRequestDetails(args.task_id, args.link_id);
         if (!details) throw new Error("Pull request link not found for this task.");
         return toJsonText(details);
@@ -341,6 +358,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.verifyRemoteCommit(args.task_id, args.checkpoint_id, true, service.defaultAgentId);
         if (!result) throw new Error("Checkpoint not found for this task.");
         return toJsonText(result);
@@ -357,6 +375,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.resumeTask(args);
         if (result.claimed && "task" in result && result.task) {
           options?.onMutation?.({
@@ -379,6 +398,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.renewTaskLease({
           taskId: args.task_id,
           agentId: args.agent_id,
@@ -401,6 +421,7 @@ export function createHivemdMcpServer(
     MCP_TOOLS.recommend_model,
     async (args) => {
       try {
+        const service = await getService();
         return toJsonText(
           await service.recommendModel({
             taskId: args.task_id,
@@ -419,6 +440,7 @@ export function createHivemdMcpServer(
     MCP_TOOLS.list_vault_tree,
     async () => {
       try {
+        const service = await getService();
         const tree = await service.listVaultTree();
         return toJsonText({ tree });
       } catch (error) {
@@ -432,6 +454,7 @@ export function createHivemdMcpServer(
     MCP_TOOLS.search_vault_notes,
     async (args) => {
       try {
+        const service = await getService();
         const results = await service.searchVaultContent(args.query);
         return toJsonText({ query: args.query, results });
       } catch (error) {
@@ -445,6 +468,7 @@ export function createHivemdMcpServer(
     MCP_TOOLS.read_vault_note,
     async (args) => {
       try {
+        const service = await getService();
         const note = await service.readVaultNoteByPathOrSlug(args.path_or_slug);
         return toJsonText(note);
       } catch (error) {
@@ -459,6 +483,7 @@ export function createHivemdMcpServer(
     async (args) => {
       try {
         assertWritable();
+        const service = await getService();
         const result = await service.writeAgentVaultNote({
           relPath: args.rel_path,
           content: args.content,
@@ -484,6 +509,7 @@ export function createHivemdMcpServer(
       mimeType: "application/json",
     },
     async (uri) => {
+      const service = await getService();
       const summary = await service.getBoardSummary();
       return {
         contents: [
@@ -506,6 +532,7 @@ export function createHivemdMcpServer(
       mimeType: "application/json",
     },
     async (uri) => {
+      const service = await getService();
       return {
         contents: [
           {
@@ -522,6 +549,13 @@ export function createHivemdMcpServer(
     "vault-note",
     new ResourceTemplate("hivemark://vault/note/{slug}", {
       list: async () => {
+        // Hosts list resources on connect. Listing nothing keeps them connected,
+        // and any read still explains what is wrong.
+        const service = await getService().catch((error: unknown) => {
+          if (error instanceof RepositoryBindingError) return undefined;
+          throw error;
+        });
+        if (!service) return { resources: [] };
         const nodes = await service
           .getRepository()
           .listNodes(service.getWorkspace().id);
@@ -543,6 +577,7 @@ export function createHivemdMcpServer(
     },
     async (uri, variables) => {
       const slug = String(variables.slug ?? "");
+      const service = await getService();
       const note = await service.readVaultNoteByPathOrSlug(slug);
       return {
         contents: [
