@@ -148,6 +148,7 @@ const EVENT_LABELS: Record<string, string> = {
   "task.created": "Task created",
   "task.claimed": "Task claimed",
   "task.worktree_started": "Worktree opened",
+  "task.repository_selected": "Repository selected",
   "task.progress": "Checkpoint saved",
   "task.remote_commit_verified": "Remote commit checked",
   "task.pull_request_linked": "Pull request linked",

@@ -29,6 +29,29 @@ export const CHANGE_KIND_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    version: "unreleased",
+    date: null,
+    title: "One repository per vault",
+    changes: [
+      {
+        kind: "fixed",
+        text: "Commits are checked in the vault's own repository, not in the folder the MCP server started in. A wrong or unknown repository stops with a clear message",
+      },
+      {
+        kind: "added",
+        text: "`hivemd bind` sets the repository of a vault kept outside its project, such as `~/.hivemd/vault`. Those vaults need it once before tasks that require a commit can be claimed",
+      },
+      {
+        kind: "changed",
+        text: "`hivemd connect --scope project` writes the project's repository into its MCP config. Global configs still name only the vault",
+      },
+      {
+        kind: "fixed",
+        text: "Linked Git worktrees anywhere on disk resolve to their main repository",
+      },
+    ],
+  },
+  {
     version: "0.3.0",
     date: "2026-12-23",
     title: "Handoff verification, integration health and open-source readiness",

@@ -36,6 +36,7 @@ import {
   detectInstalledIdes,
   type IdeTargetId,
 } from "./ide-connect.js";
+import { RepositoryBindingError } from "./repo-binding.js";
 import type { HivemdService } from "./service.js";
 import { resolveCurrentVersion } from "./version.js";
 
@@ -288,13 +289,16 @@ export interface LocalWebServerOptions {
   service: HivemdService;
   host: string;
   port: number;
-  repoRoot: string;
+  /** Folder for project-level IDE configs. */
+  projectRoot: string;
+  /** Set only when the operator chose a repository, so a restart keeps that choice. */
+  repoRoot?: string;
 }
 
 export async function startLocalWebServer(
   options: LocalWebServerOptions
 ): Promise<{ server: Server; port: number; webDistDir: string | null }> {
-  const { service, host, repoRoot } = options;
+  const { service, host, projectRoot, repoRoot } = options;
   const webDistDir = resolveWebDistDir();
   const currentVersion = resolveCurrentVersion();
   const sseClients = new Set<ServerResponse>();
@@ -490,9 +494,9 @@ export async function startLocalWebServer(
           return;
         }
 
-        // Update HiveMD's own checkout, never the user's project (repoRoot).
+        // Update HiveMD's own checkout, never the user's project.
         const sourceCheckout = resolveHivemdSourceCheckout({
-          fallbackDirs: [repoRoot],
+          fallbackDirs: [projectRoot],
         });
         if (sourceCheckout) {
           const installScript = path.join(sourceCheckout, "scripts", "install-global.mjs");
@@ -567,15 +571,14 @@ export async function startLocalWebServer(
                   "web",
                   "--vault",
                   service.vaultPath,
-                  "--repo",
-                  repoRoot,
+                  ...(repoRoot ? ["--repo", repoRoot] : []),
                   "--port",
                   String(boundPort),
                   "--host",
                   host,
                 ],
                 {
-                  cwd: repoRoot,
+                  cwd: projectRoot,
                   detached: true,
                   stdio: "ignore",
                 }
@@ -1004,7 +1007,7 @@ export async function startLocalWebServer(
       }
 
       if (method === "GET" && pathname === "/api/mcp/ides") {
-        const ides = await detectInstalledIdes({ projectRoot: repoRoot });
+        const ides = await detectInstalledIdes({ projectRoot });
         sendJson(res, 200, { ides, vaultPath: service.vaultPath });
         return;
       }
@@ -1018,7 +1021,7 @@ export async function startLocalWebServer(
           remoteUrl: body.remoteUrl,
           token: body.token,
           remove: body.remove,
-          projectRoot: repoRoot,
+          projectRoot,
         });
         sendJson(res, 200, { results });
         return;
@@ -1049,7 +1052,7 @@ export async function startLocalWebServer(
         sendJson(res, 400, { error: err.message, message: err.message });
         return;
       }
-      if (error instanceof CircularDependencyError) {
+      if (error instanceof CircularDependencyError || error instanceof RepositoryBindingError) {
         sendJson(res, 409, { error: err.message, message: err.message });
         return;
       }

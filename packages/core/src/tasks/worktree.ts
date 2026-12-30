@@ -67,7 +67,13 @@ async function branchExists(repoRoot: string, branch: string): Promise<boolean> 
   }
 }
 
-async function isRegisteredWorktree(repoRoot: string, wtPath: string): Promise<boolean> {
+/**
+ * Finds the task's existing worktree. It is normally under `repoRoot`, but
+ * earlier versions could create it under a linked worktree instead.
+ * Only paths HiveMD creates and Git lists for this repository are returned.
+ */
+export async function findTaskWorktree(repoRoot: string, taskId: string): Promise<string | undefined> {
+  const expected = taskWorktreePath(repoRoot, taskId);
   const out = await git(repoRoot, ["worktree", "list", "--porcelain"]);
   const canonical = (p: string): string => {
     try {
@@ -76,11 +82,15 @@ async function isRegisteredWorktree(repoRoot: string, wtPath: string): Promise<b
       return path.resolve(p);
     }
   };
-  const target = canonical(wtPath);
-  return out
+  const registered = out
     .split(/\r?\n/)
     .filter((line) => line.startsWith("worktree "))
-    .some((line) => canonical(line.slice("worktree ".length)) === target);
+    .map((line) => path.normalize(line.slice("worktree ".length)))
+    .filter((candidate) => existsSync(candidate));
+  const target = canonical(expected);
+  if (registered.some((candidate) => canonical(candidate) === target)) return expected;
+  const suffix = path.sep + path.join(TASK_WORKTREE_DIR, assertTaskId(taskId));
+  return registered.find((candidate) => candidate.endsWith(suffix));
 }
 
 /**
@@ -101,9 +111,8 @@ export async function ensureTaskWorktree(input: {
     throw new TaskWorktreeError(`Not a git repository: ${repoRoot}`);
   });
 
-  if (existsSync(wtPath) && (await isRegisteredWorktree(repoRoot, wtPath))) {
-    return { taskId, path: wtPath, branch, created: false };
-  }
+  const existing = await findTaskWorktree(repoRoot, taskId);
+  if (existing) return { taskId, path: existing, branch, created: false };
 
   const container = path.join(repoRoot, TASK_WORKTREE_DIR);
   await mkdir(container, { recursive: true });
@@ -142,7 +151,9 @@ export async function removeTaskWorktree(input: {
   taskId: string;
 }): Promise<RemoveTaskWorktreeResult> {
   const repoRoot = path.resolve(input.repoRoot);
-  const wtPath = taskWorktreePath(repoRoot, input.taskId);
+  const wtPath =
+    (await findTaskWorktree(repoRoot, input.taskId).catch(() => undefined)) ??
+    taskWorktreePath(repoRoot, input.taskId);
   const branch = taskWorktreeBranch(input.taskId);
 
   if (!existsSync(wtPath)) {

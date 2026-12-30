@@ -61,7 +61,7 @@ export class McpController {
   async listDetectedIdes() {
     this.assertLocalPersonalMode();
     const ides = await detectInstalledIdes({
-      projectRoot: this.runtime.service.defaultRepoRoot,
+      projectRoot: this.runtime.service.projectRoot,
     });
     return { ides };
   }
@@ -78,7 +78,7 @@ export class McpController {
       targets: body.targets,
       scope: body.scope,
       vaultPath: this.runtime.service.vaultPath,
-      projectRoot: this.runtime.service.defaultRepoRoot,
+      projectRoot: this.runtime.service.projectRoot,
       remoteUrl,
       remove: body.remove,
     });

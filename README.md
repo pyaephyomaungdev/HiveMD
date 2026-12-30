@@ -53,6 +53,8 @@ Create a task in the dashboard, then type `/next-hivemd` in your agent. It claim
 }
 ```
 
+A vault works on one Git repository. A vault at `<project>/.hivemd/vault` already knows its project. For a vault anywhere else, run `hivemd bind --vault /path/to/your-vault` once from the project folder. [More](docs/REPOSITORIES.md)
+
 ## Why HiveMD
 
 - **One agent per task.** Claiming is atomic and leased, so two agents never get the same task and a crashed agent's task returns to the board.

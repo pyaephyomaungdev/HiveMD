@@ -5,7 +5,7 @@ HiveMD needs no configuration for local use. Set these when you run a server or 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `HIVEMD_VAULT_PATH` | `./.hivemd/vault` | Root directory of the Markdown vault |
-| `HIVEMD_REPO_ROOT` | `HIVEMD_VAULT_PATH` | Git repository root used by the Evidence Gate |
+| `HIVEMD_REPO_ROOT` | *(unset)* | Git repository the vault works on. When unset, see [how it is chosen](REPOSITORIES.md#how-it-is-chosen) |
 | `HIVEMD_API_PORT` | `4310` | NestJS API / WebSocket / `/api/mcp` port (also accepts `PORT` or `HIVEMD_PORT`) |
 | `HIVEMD_API_HOST` | `127.0.0.1` | API bind host  |
 | `DATABASE_URL` | *(unset -> SQLite WAL)* | PostgreSQL (`postgres://...`) or Cloudflare D1 (`d1://...`) URL for team mode |

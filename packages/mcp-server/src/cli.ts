@@ -1,18 +1,26 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
-import { applyLegacyProcessEnv, checkForUpdates } from "@hivemd/core";
+import { applyLegacyProcessEnv, checkForUpdates, loadHivemdConfig } from "@hivemd/core";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { resolveHivemdSourceCheckout } from "./install-root.js";
 import { handleHivemdMcpHttpRequest } from "./http.js";
-import { connectIdes, type IdeTargetId } from "./ide-connect.js";
+import { connectIdes, localServerArgs, type IdeTargetId } from "./ide-connect.js";
 import {
   initializeVaultDirectory,
   runInteractiveInitWizard,
 } from "./init-wizard.js";
 import { createHivemdMcpServer } from "./mcp.js";
+import {
+  RepositoryBindingError,
+  bindRepository,
+  clearGitLocationEnv,
+  inspectCheckout,
+  resolveRepositoryBinding,
+} from "./repo-binding.js";
 import { HivemdService } from "./service.js";
 import { resolveCurrentVersion } from "./version.js";
 import { startLocalWebServer } from "./web-server.js";
@@ -24,6 +32,7 @@ type CliCommand =
   | "print-mcp"
   | "connect"
   | "disconnect"
+  | "bind"
   | "open"
   | "web"
   | "update"
@@ -43,7 +52,11 @@ function isLoopbackHost(host: string): boolean {
 function parseCliArgs(argv: string[]): {
   command: CliCommand;
   vaultPath: string;
-  repoRoot: string;
+  /** Only a repository the operator named; never the working directory. */
+  repoRoot?: string;
+  /** Folder the command is about: `--repo`, otherwise the working directory. */
+  projectRoot: string;
+  force: boolean;
   agentId: string;
   watch: boolean;
   http: boolean;
@@ -73,6 +86,7 @@ function parseCliArgs(argv: string[]): {
       argv[1] === "setup" ||
       argv[1] === "connect" ||
       argv[1] === "disconnect" ||
+      argv[1] === "bind" ||
       argv[1] === "update" ||
       argv[1] === "upgrade"
     ) {
@@ -89,6 +103,7 @@ function parseCliArgs(argv: string[]): {
     argv[0] === "mcp" ||
     argv[0] === "connect" ||
     argv[0] === "disconnect" ||
+    argv[0] === "bind" ||
     argv[0] === "open" ||
     argv[0] === "web" ||
     argv[0] === "update" ||
@@ -101,7 +116,8 @@ function parseCliArgs(argv: string[]): {
   let vaultPath =
     process.env.HIVEMD_VAULT_PATH ??
     path.join(process.cwd(), ".hivemd", "vault");
-  let repoRoot = process.env.HIVEMD_REPO_ROOT ?? process.cwd();
+  let repoRoot = process.env.HIVEMD_REPO_ROOT?.trim() || undefined;
+  let force = false;
   let agentId = process.env.HIVEMD_AGENT_ID ?? "antigravity";
   let watch = true;
   let http = false;
@@ -120,7 +136,9 @@ function parseCliArgs(argv: string[]): {
     if (arg === "--vault" && next) {
       vaultPath = next;
       i += 1;
-    } else if (arg === "--repo" && next) {
+    } else if (arg === "--repo") {
+      // Ignoring an incomplete flag would silently drop the operator's choice.
+      if (!next || next.startsWith("--")) throw new Error("--repo needs a path.");
       repoRoot = next;
       i += 1;
     } else if (arg === "--agent" && next) {
@@ -157,6 +175,8 @@ function parseCliArgs(argv: string[]): {
     ) {
       scope = next;
       i += 1;
+    } else if (arg === "--force") {
+      force = true;
     } else if (arg === "--dry-run") {
       dryRun = true;
     } else if (arg === "--non-interactive" || arg === "-y") {
@@ -169,7 +189,9 @@ function parseCliArgs(argv: string[]): {
   return {
     command,
     vaultPath: path.resolve(vaultPath),
-    repoRoot: path.resolve(repoRoot),
+    repoRoot: repoRoot ? path.resolve(repoRoot) : undefined,
+    projectRoot: path.resolve(repoRoot ?? process.cwd()),
+    force,
     agentId,
     watch,
     http,
@@ -191,8 +213,24 @@ async function ensureVaultFolders(vaultPath: string): Promise<void> {
   }
 }
 
+async function loadDeclaredRepository(vaultPath: string): Promise<string | undefined> {
+  return existsSync(vaultPath) ? (await loadHivemdConfig(vaultPath)).repository : undefined;
+}
+
+/** Global configs cannot name a repository, so say when the vault has none either. */
+async function warnIfUnbound(vaultPath: string): Promise<void> {
+  const binding = await resolveRepositoryBinding({
+    vaultPath,
+    declared: await loadDeclaredRepository(vaultPath),
+    // Agents may start the server anywhere, so do not let this folder hide the problem.
+    cwd: path.parse(vaultPath).root,
+  });
+  if (binding.status !== "bound") console.error(`\n[hivemd] ${binding.reason}`);
+}
+
 function buildMcpClientConfig(opts: {
   vaultPath: string;
+  repoRoot?: string;
   remoteUrl?: string;
   token?: string;
 }) {
@@ -215,7 +253,7 @@ function buildMcpClientConfig(opts: {
     mcpServers: {
       hivemd: {
         command: "npx",
-        args: ["-y", "hivemd@latest", "--vault", opts.vaultPath],
+        args: localServerArgs(opts.vaultPath, opts.repoRoot),
       },
     },
   };
@@ -253,6 +291,7 @@ function launchBrowser(targetUrl: string): void {
 
 async function main(): Promise<void> {
   applyLegacyProcessEnv();
+  clearGitLocationEnv();
   const opts = parseCliArgs(process.argv.slice(2));
 
   if (opts.command === "version") {
@@ -264,7 +303,7 @@ async function main(): Promise<void> {
     if (!opts.nonInteractive && process.stdin.isTTY && process.stdout.isTTY) {
       await runInteractiveInitWizard({
         defaultVaultPath: opts.vaultPath,
-        projectRoot: opts.repoRoot,
+        projectRoot: opts.projectRoot,
       });
       return;
     }
@@ -275,16 +314,48 @@ async function main(): Promise<void> {
       "\nRun `npx -y hivemd connect` to auto-connect IDEs, or paste manually:\n"
     );
     console.log(JSON.stringify(configJson, null, 2));
+    await warnIfUnbound(opts.vaultPath);
     return;
   }
 
   if (opts.command === "print-mcp") {
+    let repoRoot = opts.repoRoot;
+    if (!opts.remoteUrl && (repoRoot || opts.scope === "project")) {
+      const checkout = await inspectCheckout(opts.projectRoot);
+      if (!checkout) throw new RepositoryBindingError(`Not a Git checkout: ${opts.projectRoot}`);
+      const binding = await resolveRepositoryBinding({
+        vaultPath: opts.vaultPath,
+        explicitRoot: checkout.checkout,
+        declared: await loadDeclaredRepository(opts.vaultPath),
+      });
+      if (binding.status === "refused") throw new RepositoryBindingError(binding.reason);
+      repoRoot = checkout.checkout;
+    } else if (!opts.remoteUrl) {
+      await warnIfUnbound(opts.vaultPath);
+    }
     const configJson = buildMcpClientConfig({
       vaultPath: opts.vaultPath,
+      repoRoot,
       remoteUrl: opts.remoteUrl,
       token: opts.token,
     });
     console.log(JSON.stringify(configJson, null, 2));
+    return;
+  }
+
+  if (opts.command === "bind") {
+    if (!existsSync(opts.vaultPath)) {
+      throw new RepositoryBindingError(`Vault not found: ${opts.vaultPath}. Pass its folder with --vault.`);
+    }
+    const result = await bindRepository({
+      vaultPath: opts.vaultPath,
+      repoRoot: opts.projectRoot,
+      declared: await loadDeclaredRepository(opts.vaultPath),
+      force: opts.force,
+    });
+    console.log(
+      `Vault ${result.vaultPath}\nnow works on ${result.repository ?? "a repository without a shared remote"} at ${result.root}\n(saved in ${result.registryPath})`
+    );
     return;
   }
 
@@ -370,9 +441,10 @@ async function main(): Promise<void> {
       token: opts.token,
       dryRun: opts.dryRun,
       remove: isRemove,
-      projectRoot: opts.repoRoot,
+      projectRoot: opts.projectRoot,
     });
     console.log(JSON.stringify({ results }, null, 2));
+    if (!isRemove && !opts.remoteUrl && opts.scope !== "project") await warnIfUnbound(opts.vaultPath);
     return;
   }
 
@@ -394,6 +466,12 @@ async function main(): Promise<void> {
   if (opts.watch) {
     await service.startWatching();
   }
+  const binding = await service.repositoryBinding();
+  console.error(
+    binding.status === "bound"
+      ? `[hivemd-mcp] repository: ${binding.repository ?? "no shared remote"} at ${binding.root} (${binding.source})`
+      : `[hivemd-mcp] repository ${binding.status}: ${binding.reason}`
+  );
 
   if (opts.command === "web" || opts.command === "open") {
     if (
@@ -412,6 +490,7 @@ async function main(): Promise<void> {
       service,
       host: opts.host,
       port: webPort,
+      projectRoot: opts.projectRoot,
       repoRoot: opts.repoRoot,
     });
 
