@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeRepositoryName } from "./tasks/repository-name.js";
 
 export const TaskStatusSchema = z.enum([
   "backlog",
@@ -59,6 +60,11 @@ export const HivemdConfigSchema = z.object({
   lease_ttl_minutes: z.number().int().positive().default(30),
   /** Give every claimed task its own git worktree under .hivemd/worktrees/. */
   use_worktrees: z.boolean().default(false),
+  /** The one code repository this vault works on: `owner/name` or `host/owner/name`. */
+  repository: z
+    .string()
+    .refine((value) => normalizeRepositoryName(value) !== undefined, "Use owner/name or host/owner/name")
+    .optional(),
   default_evidence: z
     .array(EvidenceRequirementSchema)
     .default(["git_commit", "test_output"]),

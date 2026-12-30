@@ -88,8 +88,10 @@ export const sqliteScopeSnapshotCondition = `
  */
 export async function claimNextTaskWithScopeGuard(
   repo: HivemdRepository,
-  input: ClaimNextTaskInput
+  { excludeTaskIds, ...input }: ClaimNextTaskInput
 ): Promise<ScopedClaimResult> {
+  // Carried in the snapshot: D1 limits the number of bound parameters.
+  const excluded = new Set(excludeTaskIds?.map((id) => id.toUpperCase()));
   let previousSnapshot: string | undefined;
   let conflicts: ScopeConflict[] = [];
 
@@ -111,6 +113,10 @@ export async function claimNextTaskWithScopeGuard(
     conflicts = [];
     const blocked: Array<[string, true]> = [];
     for (const task of tasks) {
+      if (excluded.has(task.id)) {
+        blocked.push([task.id, true]);
+        continue;
+      }
       const conflict = conflictsFor(task, scopeOf(task, scopes), holders, scopes);
       if (!conflict) continue;
       blocked.push([task.id, true]);

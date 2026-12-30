@@ -1,5 +1,7 @@
 # Parallel agents on one repository
 
+A vault works on one repository; see [Which repository a vault works on](REPOSITORIES.md).
+
 Task locks stop two agents from taking the **same task**; path locks and worktrees stop them from editing the **same files**.
 
 ## Path locks (`scope`)

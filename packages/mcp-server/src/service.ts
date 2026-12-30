@@ -13,7 +13,9 @@ import path from "node:path";
 import {
   BUNDLED_MODEL_CATALOG,
   CircularDependencyError,
+  EvidenceGateError,
   VaultPathError,
+  githubRepositoryName,
   assertTaskEvidenceValid,
   assertWithinVault,
   classifyModelTier,
@@ -23,6 +25,7 @@ import {
   formatEvidenceMarkdown,
   inferNodeType,
   loadHivemdConfig,
+  normalizeRepositoryName,
   normalizeSlug,
   findOutOfScopeFiles,
   listCommitFiles,
@@ -81,7 +84,16 @@ import {
   type WorkspaceRecord,
 } from "@hivemd/db";
 import { VaultSyncService, isIgnoredVaultPath } from "./vault-sync.js";
-import { readOriginGitHubRepository, inspectTaskBranch, isGitAncestor, readGitCommit, readTaskGitActivity } from "./task-git.js";
+import {
+  RepositoryBindingError,
+  clearGitLocationEnv,
+  matchesTaskRepository,
+  readCheckoutHead,
+  resolveRepositoryBinding,
+  taskRepositoryRecord,
+  type RepositoryBinding,
+} from "./repo-binding.js";
+import { inspectTaskBranch, isGitAncestor, readGitCommit, readTaskGitActivity } from "./task-git.js";
 
 export interface VaultTreeEntry {
   name: string;
@@ -114,7 +126,16 @@ export interface VaultRenameResult {
 
 export interface HivemdServiceOptions {
   vaultPath: string;
+  /** Repository chosen by the operator (`--repo`, HIVEMD_REPO_ROOT). */
   repoRoot?: string;
+  /**
+   * Hosted servers have no checkout: agents work on their own machines and
+   * submit pull requests. Local servers leave this off, so an agent cannot
+   * take a task whose commit could never be verified.
+   */
+  allowClaimsWithoutRepository?: boolean;
+  /** Overrides ~/.hivemd/repositories.json. */
+  repositoryRegistryPath?: string;
   databaseUrl?: string;
   workspaceSlug?: string;
   workspaceName?: string;
@@ -131,6 +152,8 @@ export interface ClaimNextTaskOutput {
   reason?: string;
   task?: TaskRecord;
   relPath?: string;
+  /** The repository this task was claimed in. */
+  repository?: { name?: string; root: string };
   modelRouting?: ResolveModelForTaskResult;
   /** Path scope this task holds while claimed (empty = unrestricted). */
   scope?: string[];
@@ -141,6 +164,8 @@ export interface ClaimNextTaskOutput {
   worktreeError?: string;
   checkpoint?: TaskCheckpoint;
 }
+
+const REPOSITORY_ACTION = "task.repository_selected";
 
 export interface GraphContextDocument {
   nodeId: string;
@@ -205,7 +230,8 @@ function formatWikilink(raw: string): string {
 
 export class HivemdService {
   readonly vaultPath: string;
-  readonly defaultRepoRoot: string;
+  /** Folder for project-level IDE configs. Git work uses `repositoryBinding()`. */
+  readonly projectRoot: string;
   readonly defaultAgentId: string;
   private readonly options: HivemdServiceOptions;
 
@@ -241,7 +267,7 @@ export class HivemdService {
   constructor(options: HivemdServiceOptions) {
     this.options = options;
     this.vaultPath = path.resolve(options.vaultPath);
-    this.defaultRepoRoot = path.resolve(options.repoRoot ?? options.vaultPath);
+    this.projectRoot = path.resolve(options.repoRoot ?? options.vaultPath);
     this.defaultAgentId = options.defaultAgentId ?? "antigravity";
   }
 
@@ -273,6 +299,7 @@ export class HivemdService {
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
+    clearGitLocationEnv();
 
     await mkdir(this.vaultPath, { recursive: true });
     const canonicalVault = await assertWithinVault(this.vaultPath, ".");
@@ -331,6 +358,46 @@ export class HivemdService {
 
     await this.repo.upsertModelCatalog(this.catalog);
     this.initialized = true;
+  }
+
+  /**
+   * Resolved for every operation, so `hivemd bind` takes effect in servers that
+   * are already running. Use one result for the whole operation.
+   */
+  async repositoryBinding(): Promise<RepositoryBinding> {
+    this.ensureInitialized();
+    return resolveRepositoryBinding({
+      vaultPath: this.vaultPath,
+      explicitRoot: this.options.repoRoot,
+      declared: this.config.repository,
+      registryPath: this.options.repositoryRegistryPath,
+    });
+  }
+
+  /** Task IDs that were last claimed in a different repository than `binding`. */
+  private async tasksOfOtherRepositories(binding: RepositoryBinding, taskIds: string[]): Promise<Set<string>> {
+    const others = new Set<string>();
+    // The vault's own setting is newer and stronger than an old claim.
+    if (binding.status !== "bound" || binding.vaultOwned) return others;
+    for (let offset = 0; offset < taskIds.length; offset += 80) {
+      const logs = await this.repo.listLatestTaskLogs(
+        this.workspace.id, taskIds.slice(offset, offset + 80), [REPOSITORY_ACTION]
+      );
+      for (const log of logs) {
+        if (log.taskId && !matchesTaskRepository(binding, log.payload)) others.add(log.taskId);
+      }
+    }
+    return others;
+  }
+
+  /** Stops before any write when this server was started for the wrong repository. */
+  private async assertTaskRepository(taskId: string, binding: RepositoryBinding): Promise<void> {
+    if (binding.status === "refused") throw new RepositoryBindingError(binding.reason);
+    if ((await this.tasksOfOtherRepositories(binding, [taskId])).has(taskId)) {
+      throw new RepositoryBindingError(
+        `${taskId} was claimed in a different repository. Start HiveMD with --repo set to that repository.`
+      );
+    }
   }
 
   async startWatching(): Promise<void> {
@@ -410,7 +477,23 @@ export class HivemdService {
       this.catalog
     );
 
+    const requestedId = input.taskId?.trim().toUpperCase();
+    const binding = await this.repositoryBinding();
+    if (binding.status === "refused" || (binding.status === "unbound" && useWorktree)) {
+      throw new RepositoryBindingError(binding.reason);
+    }
+    // Include held tasks: claiming can first return expired ones to Ready.
+    const candidates = (await this.repo.listTasks(this.workspace.id)).filter((task) =>
+      ["ready", "claimed", "in_progress"].includes(task.status) && (!requestedId || task.id === requestedId)
+    );
+    const otherRepository = await this.tasksOfOtherRepositories(binding, candidates.map((task) => task.id));
+    const unverifiable = binding.status === "unbound" && !this.options.allowClaimsWithoutRepository
+      ? candidates.filter((task) => task.evidenceRequired.includes("git_commit")).map((task) => task.id)
+      : [];
+    if (requestedId) await this.assertTaskRepository(requestedId, binding);
+
     const guarded = await claimNextTaskWithScopeGuard(this.repo, {
+      excludeTaskIds: [...otherRepository, ...unverifiable],
       workspaceId: this.workspace.id,
       agentId,
       taskId: input.taskId,
@@ -427,26 +510,49 @@ export class HivemdService {
       guarded.conflicts.length > 0 ? guarded.conflicts : undefined;
 
     if (!claimed) {
+      if (binding.status === "unbound" && unverifiable.length > 0) {
+        throw new RepositoryBindingError(
+          `${unverifiable.length === 1 ? `${unverifiable[0]} needs` : `${unverifiable.length} tasks need`} a Git commit as evidence. ${binding.reason}`
+        );
+      }
       return {
         claimed: false,
         reason: scopeConflicts
           ? `No claimable task: path scopes are held by other agents (${describeScopeConflicts(scopeConflicts)})`
-          : `No ready tasks matching complexities [${allowedComplexities.join(", ")}]`,
+          : `No ready tasks matching complexities [${allowedComplexities.join(", ")}]${
+              otherRepository.size > 0 ? ` (${otherRepository.size} skipped: claimed earlier in a different repository)` : ""
+            }`,
         scopeConflicts,
       };
     }
 
     let worktree: TaskWorktreeInfo | undefined;
-    if (useWorktree) {
+    if (binding.status === "bound") {
       try {
-        const existingBranch = await inspectTaskBranch(this.defaultRepoRoot, claimed.id);
-        worktree = await ensureTaskWorktree({
-          repoRoot: this.defaultRepoRoot,
+        const record = taskRepositoryRecord(binding);
+        await this.repo.appendLog({
+          workspaceId: this.workspace.id,
           taskId: claimed.id,
-          baseRef: input.worktreeBaseRef,
+          agentId,
+          action: REPOSITORY_ACTION,
+          payload: { ...record },
+        });
+      } catch (error) {
+        await this.repo.releaseLock(this.workspace.id, claimed.id, agentId, claimed.version);
+        throw error;
+      }
+    }
+    if (useWorktree && binding.status === "bound") {
+      try {
+        const existingBranch = await inspectTaskBranch(binding.root, claimed.id);
+        worktree = await ensureTaskWorktree({
+          repoRoot: binding.root,
+          taskId: claimed.id,
+          baseRef: input.worktreeBaseRef ??
+            (binding.checkout === binding.root ? undefined : await readCheckoutHead(binding.checkout)),
         });
         if (!existingBranch) {
-          const checkout = await inspectTaskBranch(this.defaultRepoRoot, claimed.id);
+          const checkout = await inspectTaskBranch(binding.root, claimed.id);
           await this.repo.appendLog({
             workspaceId: this.workspace.id,
             taskId: claimed.id,
@@ -494,6 +600,9 @@ export class HivemdService {
       claimed: true,
       task: finalTask,
       relPath,
+      ...(binding.status === "bound"
+        ? { repository: { ...(binding.repository ? { name: binding.repository } : {}), root: binding.root } }
+        : {}),
       modelRouting: routing,
       scope: guarded.scope,
       ...(scopeConflicts ? { scopeConflicts } : {}),
@@ -512,7 +621,10 @@ export class HivemdService {
     return { checkpoints, pullRequests, events, git: local?.git ?? reportedTaskGit(checkpoints), diff: local?.diff };
   }
 
-  private async readLocalTaskGit(task: TaskRecord, includeDiff = false) {
+  private async readLocalTaskGit(task: TaskRecord, includeDiff = false, selected?: RepositoryBinding) {
+    const binding = selected ?? await this.repositoryBinding();
+    if (binding.status !== "bound") return undefined;
+    if ((await this.tasksOfOtherRepositories(binding, [task.id])).size > 0) return undefined;
     const [worktreeStart] = await this.repo.listLogs(this.workspace.id, {
       taskId: task.id,
       action: "task.worktree_started",
@@ -520,7 +632,7 @@ export class HivemdService {
     });
     const baseSha = worktreeStart?.payload.baseSha;
     return readTaskGitActivity({
-      repoRoot: this.defaultRepoRoot,
+      repoRoot: binding.root,
       taskId: task.id,
       baseSha: typeof baseSha === "string" ? baseSha : undefined,
       evidenceSha: task.evidence?.git_commit?.commitSha,
@@ -562,7 +674,9 @@ export class HivemdService {
     const task = await this.repo.getTask(this.workspace.id, input.task_id);
     if (!task) throw new Error(`Task not found: ${input.task_id}`);
     assertCurrentTaskLease(task, input.agent_id ?? this.defaultAgentId, new Date(input.claimed_at), Date.now());
-    const git = (await this.readLocalTaskGit(task))?.git;
+    const binding = await this.repositoryBinding();
+    await this.assertTaskRepository(task.id, binding);
+    const git = (await this.readLocalTaskGit(task, false, binding))?.git;
     if (!git?.branch) return recordTaskProgress(this.repo, this.workspace.id, this.defaultAgentId, input);
     const publishedBranch = git.headSha?.toLowerCase() === input.git?.commit_sha?.toLowerCase()
       ? input.git?.published_branch
@@ -589,7 +703,14 @@ export class HivemdService {
     if (!checkpoint) return null;
     const access = this.githubAccess;
     const configured = access.repository?.trim();
-    const repository = configured || await readOriginGitHubRepository(this.defaultRepoRoot);
+    let repository = configured;
+    if (!repository) {
+      const binding = await this.repositoryBinding();
+      await this.assertTaskRepository(task.id, binding);
+      const name = (binding.status === "bound" ? binding.repository : undefined) ??
+        normalizeRepositoryName(this.config.repository);
+      repository = name?.startsWith("github.com/") ? githubRepositoryName(name.slice("github.com/".length)) : undefined;
+    }
     const result = await verifyGitHubCheckpoint(checkpoint.git, { repository, token: configured ? access.token : undefined });
     return save ? recordRemoteCommitVerification(this.repo, this.workspace.id, task.id, checkpoint.id, result, actor) : result;
   }
@@ -599,7 +720,13 @@ export class HivemdService {
     const task = await this.repo.getTask(this.workspace.id, input.task_id);
     if (!task) throw new Error(`Task not found: ${input.task_id}`);
     const checkpoint = await getResumeCheckpoint(this.repo, this.workspace.id, task.id, input.checkpoint_id);
-    const checkout = await inspectTaskBranch(this.defaultRepoRoot, task.id);
+    const binding = await this.repositoryBinding();
+    await this.assertTaskRepository(task.id, binding);
+    if (binding.status !== "bound" && checkpoint.git?.commit_sha) {
+      return { claimed: false, checkpoint, reason: binding.reason };
+    }
+    const root = binding.status === "bound" ? binding.root : undefined;
+    const checkout = root ? await inspectTaskBranch(root, task.id) : undefined;
     if (checkout?.worktree && !input.previous_agent_stopped) {
       return { claimed: false, checkpoint, reason: "Stop the previous agent before reusing its worktree, then retry with previous_agent_stopped=true." };
     }
@@ -607,11 +734,11 @@ export class HivemdService {
       return { claimed: false, checkpoint, reason: "This checkpoint includes uncommitted changes. Resume on the machine with the original worktree or save those changes in a commit first." };
     }
     const savedSha = checkpoint.git?.commit_sha;
-    const baseRef = savedSha ? await readGitCommit(this.defaultRepoRoot, savedSha) : undefined;
+    const baseRef = savedSha && root ? await readGitCommit(root, savedSha) : undefined;
     if (savedSha && !baseRef) {
       return { claimed: false, checkpoint, reason: `Fetch the task branch containing checkpoint commit ${savedSha} and retry.` };
     }
-    if (baseRef && checkout && !await isGitAncestor(this.defaultRepoRoot, baseRef, checkout.headSha)) {
+    if (root && baseRef && checkout && !await isGitAncestor(root, baseRef, checkout.headSha)) {
       return { claimed: false, checkpoint, reason: "The task branch no longer contains the selected checkpoint. Inspect its Git history before resuming." };
     }
     const result = await this.claimNextTask({
@@ -911,7 +1038,6 @@ export class HivemdService {
     agentId?: string;
     resolvedModel?: string | null;
     evidence: unknown;
-    repoRoot?: string;
     verifyGitRepo?: boolean;
     force?: boolean;
   }): Promise<CompleteTaskOutput> {
@@ -923,10 +1049,21 @@ export class HivemdService {
       throw new Error(`Task not found: ${input.taskId.toUpperCase()}`);
     }
 
+    const binding = await this.repositoryBinding();
+    await this.assertTaskRepository(existing.id, binding);
+    if (
+      binding.status !== "bound" &&
+      input.verifyGitRepo !== false &&
+      existing.evidenceRequired.includes("git_commit")
+    ) {
+      throw new EvidenceGateError([{ requirement: "git_commit", reason: binding.reason }]);
+    }
+    const root = binding.status === "bound" ? binding.root : undefined;
+
     const verifiedEvidence = await assertTaskEvidenceValid({
       required: existing.evidenceRequired,
       evidence: input.evidence,
-      repoRoot: input.repoRoot ?? this.defaultRepoRoot,
+      repoRoot: root,
       vaultRoot: this.vaultPath,
       claimedAt: existing.claimedAt,
       verifyGitRepo: input.verifyGitRepo,
@@ -945,7 +1082,7 @@ export class HivemdService {
     // outside the paths this task declared.
     let outOfScopeFiles: string[] = [];
     const commitSha = verifiedEvidence.git_commit?.commitSha;
-    if (commitSha) {
+    if (commitSha && root) {
       const node = await this.repo.getNodeBySlug(
         this.workspace.id,
         existing.id.toLowerCase()
@@ -953,7 +1090,7 @@ export class HivemdService {
       const scope = parseTaskScope(node?.frontmatter);
       if (scope.length > 0) {
         const files = await listCommitFiles({
-          repoRoot: input.repoRoot ?? this.defaultRepoRoot,
+          repoRoot: root,
           commitSha,
         });
         outOfScopeFiles = findOutOfScopeFiles(files, scope);
@@ -1002,10 +1139,9 @@ export class HivemdService {
     }
 
     // The task branch is kept for merging; only the checkout is cleaned up.
-    const worktree = await removeTaskWorktree({
-      repoRoot: this.defaultRepoRoot,
-      taskId: result.task.id,
-    }).catch(() => undefined);
+    const worktree = root
+      ? await removeTaskWorktree({ repoRoot: root, taskId: result.task.id }).catch(() => undefined)
+      : undefined;
 
     return {
       task: result.task,

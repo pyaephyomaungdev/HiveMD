@@ -4,6 +4,7 @@ When the user invokes `/next` (or asks you to pick up the next HiveMD task), fol
 
 1. **Claim a task:** Call `claim_next_task` with your `current_model` (and optional `cluster`).
    - Use `resume_task` when the user supplies a checkpoint. Verify the saved commit and local edits before changing files.
+   - If a tool returns `RepositoryBindingError`, stop and show the user its message. Do not change the MCP config or use another repository to get past it.
    - Use `list_tasks` if you need to inspect backlog/claimed tasks first.
    - If `claimed: false`, report that no matching ready tasks remain and stop. A `scopeConflicts` list means other agents currently hold those paths.
    - If the result has `worktree.path`, `cd` into it and do **all** edits, tests and commits there (branch `hivemd/<task-id>`). Never edit the main checkout while another agent works in parallel.

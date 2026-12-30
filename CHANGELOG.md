@@ -5,6 +5,14 @@ The dashboard shows the same notes at `/changelog` (source: `apps/web/src/data/c
 
 ## [Unreleased]
 
+One repository per vault
+
+- **Fixed commits being checked in the wrong repository.** HiveMD used the folder the MCP server started in, so evidence could be rejected for the right commit or accepted from another project. It now uses the vault's own repository and stops with a clear message when that is unknown or does not match.
+- **Action needed for a vault outside its project folder**, such as `~/.hivemd/vault`: run `hivemd bind --vault <vault>` once from the project. Until then, tasks that need a commit cannot be claimed or completed. See [Which repository a vault works on](docs/REPOSITORIES.md).
+- `hivemd connect --scope project` writes the project's repository into its MCP config. Global configs still name only the vault.
+- Linked worktrees anywhere on disk resolve to their main repository, and a task's existing worktree is found from any of them.
+- Optional `repository: owner/name` in the vault's `config.yaml` checks each teammate's checkout.
+
 ## [0.3.0] - 2026-12-23
 
 ### Open-source readiness

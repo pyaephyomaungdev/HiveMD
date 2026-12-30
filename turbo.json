@@ -17,6 +17,9 @@
       "dependsOn": ["^build"],
       "env": ["HIVEMD_TEST_POSTGRES_URL"]
     },
+    "@hivemd/mcp-server#test": {
+      "dependsOn": ["build"]
+    },
     "lint": {}
   }
 }

@@ -14,7 +14,8 @@ export const ApiConfigSchema = z.object({
   port: z.number().int().min(0).max(65535).default(4310),
   host: z.string().min(1).default("127.0.0.1"),
   vaultPath: z.string().min(1),
-  repoRoot: z.string().min(1),
+  /** Unset on servers without a checkout, such as the Docker image. */
+  repoRoot: z.string().min(1).optional(),
   databaseUrl: z.string().optional(),
   workspaceSlug: z.string().min(1).default("local"),
   workspaceName: z.string().optional(),
@@ -119,7 +120,7 @@ export function loadApiConfigFromEnv(
   const vaultPath = path.resolve(
     env.HIVEMD_VAULT_PATH ?? resolveDefaultVaultPath()
   );
-  const repoRoot = path.resolve(env.HIVEMD_REPO_ROOT ?? vaultPath);
+  const repoRoot = env.HIVEMD_REPO_ROOT?.trim() ? path.resolve(env.HIVEMD_REPO_ROOT.trim()) : undefined;
   const portRaw =
     env.PORT ?? env.HIVEMD_API_PORT ?? env.HIVEMD_PORT ?? "4310";
   const parsedPort = Number.parseInt(portRaw, 10);

@@ -14,6 +14,7 @@ import {
   MarkdownCodecError,
   VaultPathError,
 } from "@hivemd/core";
+import { RepositoryBindingError } from "@hivemd/mcp-server";
 
 @Catch()
 export class DomainExceptionFilter implements ExceptionFilter {
@@ -43,7 +44,8 @@ export class DomainExceptionFilter implements ExceptionFilter {
 
     if (
       exception instanceof InvalidTransitionError ||
-      exception instanceof CircularDependencyError
+      exception instanceof CircularDependencyError ||
+      exception instanceof RepositoryBindingError
     ) {
       res.status(HttpStatus.CONFLICT).json({
         error: exception.name,

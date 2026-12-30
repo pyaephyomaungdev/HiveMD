@@ -10,6 +10,8 @@ import {
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { loadHivemdConfig } from "@hivemd/core";
+import { RepositoryBindingError, inspectCheckout, resolveRepositoryBinding } from "./repo-binding.js";
 
 export type IdeTargetId =
   | "antigravity"
@@ -62,6 +64,7 @@ When the user invokes \`/next-hivemd\` (or asks you to pick up the next HiveMD t
 1. **Claim a task:** Call \`claim_next_task\` with your \`current_model\` (or \`"auto"\` to let HiveMD pick the best tier model) and optional \`cluster\`.
    - Use \`list_tasks\` if you need to inspect backlog/claimed tasks first.
    - If \`claimed: false\`, report that no matching ready tasks remain and stop.
+   - If a tool returns \`RepositoryBindingError\`, stop and show the user its message. Do not change the MCP config or use another repository to get past it.
    - If the user supplies a HiveMD checkpoint, start with \`resume_task\` and verify the checkout from its response.
 2. **Auto-Route Model (if supported):** Check \`modelRouting.resolvedModel\` and \`modelRouting.compatible\` in the response.
    - If your host supports spawning a subagent with a specific model (\`flash\`/\`haiku\` for \`low\`, \`sonnet\` for \`medium\`, \`pro\`/\`opus\` for \`high\`), delegate execution using \`modelRouting.resolvedModel\`.
@@ -334,9 +337,40 @@ function stripCodexTomlServer(raw: string, serverName: string): string {
   return kept.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 
+/** Arguments after `npx` for a local server. `repoRoot` belongs in project configs only. */
+export function localServerArgs(vaultPath: string, repoRoot?: string): string[] {
+  return [
+    "-y", "hivemd@latest", "--vault", path.resolve(vaultPath),
+    ...(repoRoot ? ["--repo", repoRoot] : []),
+  ];
+}
+
+/**
+ * The checkout to write into a project config. Throws before anything is
+ * written when the vault belongs to a different repository.
+ */
+async function projectConfigRepo(input: {
+  vaultPath: string;
+  projectRoot: string;
+  homeDir: string;
+}): Promise<string | undefined> {
+  const checkout = await inspectCheckout(input.projectRoot);
+  if (!checkout || path.resolve(checkout.checkout) === path.resolve(input.vaultPath)) return undefined;
+  const config = existsSync(input.vaultPath) ? await loadHivemdConfig(input.vaultPath) : undefined;
+  const binding = await resolveRepositoryBinding({
+    vaultPath: input.vaultPath,
+    explicitRoot: checkout.checkout,
+    declared: config?.repository,
+    homeDir: input.homeDir,
+  });
+  if (binding.status === "refused") throw new RepositoryBindingError(binding.reason);
+  return checkout.checkout;
+}
+
 function renderCodexTomlSection(
   serverName: string,
-  options: { vaultPath: string; remoteUrl?: string; token?: string }
+  options: { vaultPath: string; remoteUrl?: string; token?: string },
+  repoRoot?: string
 ): string {
   const lines = [`[mcp_servers.${serverName}]`];
   if (options.remoteUrl) {
@@ -348,9 +382,9 @@ function renderCodexTomlSection(
       );
     }
   } else {
-    const resolvedVault = escapeTomlString(path.resolve(options.vaultPath));
     lines.push(`command = "npx"`);
-    lines.push(`args = ["-y", "hivemd@latest", "--vault", "${resolvedVault}"]`);
+    const args = localServerArgs(options.vaultPath, repoRoot).map((arg) => `"${escapeTomlString(arg)}"`);
+    lines.push(`args = [${args.join(", ")}]`);
   }
   return lines.join("\n");
 }
@@ -450,7 +484,11 @@ export async function connectIdes(options: {
     serverName,
   });
 
-  const serverEntry = options.remoteUrl
+  const projectRepo = scope !== "global" && !options.remove && !options.remoteUrl
+    ? await projectConfigRepo({ vaultPath: options.vaultPath, projectRoot, homeDir })
+    : undefined;
+
+  const serverEntry = (repoRoot?: string) => options.remoteUrl
     ? {
         url: options.remoteUrl,
         ...(options.token
@@ -459,7 +497,7 @@ export async function connectIdes(options: {
       }
     : {
         command: "npx",
-        args: ["-y", "hivemd@latest", "--vault", path.resolve(options.vaultPath)],
+        args: localServerArgs(options.vaultPath, repoRoot),
       };
 
   const results: ConnectIdeResult[] = [];
@@ -467,6 +505,8 @@ export async function connectIdes(options: {
   for (let i = 0; i < candidates.length; i += 1) {
     const c = candidates[i]!;
     const status = detectedList[i]!;
+    // A global config serves every project, so it never names one repository.
+    const repoRoot = c.scope === "project" ? projectRepo : undefined;
     if (scope !== "both" && c.scope !== scope) continue;
     if (allowedTargets && !allowedTargets.has(c.id)) continue;
 
@@ -513,7 +553,7 @@ export async function connectIdes(options: {
         nextFileContent = stripped ? `${stripped}\n` : "";
       } else {
         const stripped = stripCodexTomlServer(existingToml, serverName);
-        const section = renderCodexTomlSection(serverName, options);
+        const section = renderCodexTomlSection(serverName, options, repoRoot);
         nextFileContent = stripped
           ? `${stripped}\n\n${section}\n`
           : `${section}\n`;
@@ -553,17 +593,11 @@ export async function connectIdes(options: {
             }
           : {
               type: "local",
-              command: [
-                "npx",
-                "-y",
-                "hivemd@latest",
-                "--vault",
-                path.resolve(options.vaultPath),
-              ],
+              command: ["npx", ...localServerArgs(options.vaultPath, repoRoot)],
               enabled: true,
             };
       } else {
-        prevServers[serverName] = serverEntry;
+        prevServers[serverName] = serverEntry(repoRoot);
       }
 
       const nextJson = {

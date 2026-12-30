@@ -135,7 +135,7 @@ describe("MCP HTTP Security Guards", () => {
       service,
       host: "127.0.0.1",
       port: 0,
-      repoRoot: tempDir,
+      projectRoot: tempDir,
     });
     server = started.server;
 

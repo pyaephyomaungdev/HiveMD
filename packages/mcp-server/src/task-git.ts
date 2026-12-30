@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { githubRepositoryName, taskWorktreeBranch, taskWorktreePath, type TaskGitActivity, type TaskGitDiff } from "@hivemd/core";
+import { findTaskWorktree, taskWorktreeBranch, type TaskGitActivity, type TaskGitDiff } from "@hivemd/core";
 
 const run = promisify(execFile);
 const SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
@@ -17,20 +17,6 @@ async function optionalGit(cwd: string, argv: string[], raw = false): Promise<st
   try {
     const output = await git(cwd, argv);
     return raw ? output : output.trim() || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export async function readOriginGitHubRepository(repoRoot: string): Promise<string | undefined> {
-  const remote = await optionalGit(repoRoot, ["config", "--get", "remote.origin.url"]);
-  if (!remote) return undefined;
-  const ssh = /^(?:git@github\.com:|ssh:\/\/git@github\.com\/)([^?#]+)$/i.exec(remote);
-  if (ssh?.[1]) return githubRepositoryName(ssh[1].replace(/\/$/, "").replace(/\.git$/i, ""));
-  try {
-    const url = new URL(remote);
-    if (url.protocol !== "https:" || url.host !== "github.com") return undefined;
-    return githubRepositoryName(url.pathname.slice(1).replace(/\/$/, "").replace(/\.git$/i, ""));
   } catch {
     return undefined;
   }
@@ -58,10 +44,10 @@ export async function inspectTaskBranch(repoRoot: string, taskId: string) {
   const headSha = await optionalGit(repoRoot, ["rev-parse", "--verify", `${ref}^{commit}`]);
   if (!headSha) return undefined;
 
-  const worktreePath = taskWorktreePath(repoRoot, taskId);
-  const symbolicRef = await optionalGit(worktreePath, ["symbolic-ref", "--quiet", "HEAD"]);
+  const worktreePath = await findTaskWorktree(repoRoot, taskId).catch(() => undefined);
+  const symbolicRef = worktreePath && await optionalGit(worktreePath, ["symbolic-ref", "--quiet", "HEAD"]);
   let worktree: string | undefined;
-  if (symbolicRef === ref) {
+  if (worktreePath && symbolicRef === ref) {
     const [repoGitDir, worktreeGitDir] = await Promise.all([
       optionalGit(repoRoot, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
       optionalGit(worktreePath, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),

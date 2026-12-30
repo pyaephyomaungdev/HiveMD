@@ -21,6 +21,7 @@ export class HivemdRuntime implements OnModuleInit, OnModuleDestroy {
     this.hivemdService = new HivemdService({
       vaultPath: config.vaultPath,
       repoRoot: config.repoRoot,
+      allowClaimsWithoutRepository: !config.repoRoot,
       databaseUrl: config.databaseUrl,
       workspaceSlug: config.workspaceSlug,
       workspaceName: config.workspaceName,

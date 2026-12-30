@@ -217,6 +217,15 @@ for (const adapter of adapters) {
       expect(separate?.task?.id).toBe("TASK-003");
     });
 
+    it("skips excluded tasks, even when one is asked for by ID", async () => {
+      await addTask("TASK-001");
+      await addTask("TASK-002");
+      const input = { workspaceId, agentId: "a", excludeTaskIds: ["task-001"] };
+      expect((await claimNextTaskWithScopeGuard(repo, { ...input, taskId: "TASK-001" })).task).toBeNull();
+      expect((await claimNextTaskWithScopeGuard(repo, input)).task?.id).toBe("TASK-002");
+      expect((await repo.getTask(workspaceId, "TASK-001"))?.status).toBe("ready");
+    });
+
     it("only claims complexities the model is allowed to take", async () => {
       await addTask("TASK-001", { complexity: "high" });
       const input = { workspaceId, agentId: "a" };
