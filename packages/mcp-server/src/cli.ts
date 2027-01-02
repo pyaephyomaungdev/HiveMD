@@ -23,6 +23,7 @@ import {
 } from "./repo-binding.js";
 import { HivemdService } from "./service.js";
 import { resolveCurrentVersion } from "./version.js";
+import { clientRoots, selectWorkspaceVault } from "./workspace-vault.js";
 import { startLocalWebServer } from "./web-server.js";
 
 type CliCommand =
@@ -52,6 +53,11 @@ function isLoopbackHost(host: string): boolean {
 function parseCliArgs(argv: string[]): {
   command: CliCommand;
   vaultPath: string;
+  /** `--vault` or HIVEMD_VAULT_PATH was given. */
+  vaultNamed: boolean;
+  /** `--no-repo`: the vault belongs to no repository. */
+  withoutRepository: boolean;
+  portable: boolean;
   /** Only a repository the operator named; never the working directory. */
   repoRoot?: string;
   /** Folder the command is about: `--repo`, otherwise the working directory. */
@@ -113,9 +119,9 @@ function parseCliArgs(argv: string[]): {
     startIdx = 1;
   }
 
-  let vaultPath =
-    process.env.HIVEMD_VAULT_PATH ??
-    path.join(process.cwd(), ".hivemd", "vault");
+  let namedVault = process.env.HIVEMD_VAULT_PATH || undefined;
+  let withoutRepository = false;
+  let portable = false;
   let repoRoot = process.env.HIVEMD_REPO_ROOT?.trim() || undefined;
   let force = false;
   let agentId = process.env.HIVEMD_AGENT_ID ?? "antigravity";
@@ -134,13 +140,17 @@ function parseCliArgs(argv: string[]): {
     const arg = argv[i];
     const next = argv[i + 1];
     if (arg === "--vault" && next) {
-      vaultPath = next;
+      namedVault = next;
       i += 1;
     } else if (arg === "--repo") {
       // Ignoring an incomplete flag would silently drop the operator's choice.
       if (!next || next.startsWith("--")) throw new Error("--repo needs a path.");
       repoRoot = next;
       i += 1;
+    } else if (arg === "--no-repo") {
+      withoutRepository = true;
+    } else if (arg === "--portable") {
+      portable = true;
     } else if (arg === "--agent" && next) {
       agentId = next;
       i += 1;
@@ -186,9 +196,14 @@ function parseCliArgs(argv: string[]): {
     }
   }
 
+  if (withoutRepository && repoRoot) throw new Error("Use either --repo or --no-repo.");
+
   return {
     command,
-    vaultPath: path.resolve(vaultPath),
+    vaultPath: path.resolve(namedVault ?? path.join(process.cwd(), ".hivemd", "vault")),
+    vaultNamed: namedVault !== undefined,
+    withoutRepository,
+    portable,
     repoRoot: repoRoot ? path.resolve(repoRoot) : undefined,
     projectRoot: path.resolve(repoRoot ?? process.cwd()),
     force,
@@ -289,6 +304,69 @@ function launchBrowser(targetUrl: string): void {
   }
 }
 
+/**
+ * Serves one MCP client. The vault is opened on the first call, once the client
+ * has said which workspace it has open, and checked again on every call.
+ */
+async function serveStdio(opts: ReturnType<typeof parseCliArgs>): Promise<void> {
+  const services = new Map<string, Promise<HivemdService>>();
+
+  const openVault = async (vaultPath: string, repoRoot?: string): Promise<HivemdService> => {
+    await ensureVaultFolders(vaultPath);
+    const service = new HivemdService({
+      vaultPath,
+      repoRoot,
+      databaseUrl: process.env.DATABASE_URL,
+      defaultAgentId: opts.agentId,
+      onError: (err, relPath) => {
+        console.error(`[hivemd-mcp] sync error${relPath ? ` (${relPath})` : ""}: ${err.message}`);
+      },
+    });
+    try {
+      await service.initialize();
+      if (opts.watch) await service.startWatching();
+    } catch (error) {
+      await service.close().catch(() => undefined);
+      throw error;
+    }
+    return service;
+  };
+
+  const roots = clientRoots(() => server);
+  const server = createHivemdMcpServer(async () => {
+    const selected = await selectWorkspaceVault({
+      vaultPath: opts.vaultNamed ? opts.vaultPath : undefined,
+      repoRoot: opts.repoRoot,
+      withoutRepository: opts.withoutRepository,
+      roots: opts.withoutRepository ? undefined : await roots(),
+    });
+    const key = JSON.stringify([selected.vaultPath, selected.repoRoot]);
+    let service = services.get(key);
+    if (!service) {
+      service = openVault(selected.vaultPath, selected.repoRoot);
+      services.set(key, service);
+      service.then(
+        () => console.error(`[hivemd-mcp] vault ${selected.vaultPath} for ${selected.repository ?? selected.repoRoot ?? "no repository"}`),
+        () => services.delete(key)
+      );
+    }
+    return service;
+  });
+
+  await server.connect(new StdioServerTransport());
+  console.error(`[hivemd-mcp] ready (agent=${opts.agentId}, watch=${opts.watch})`);
+
+  const shutdown = async () => {
+    await server.close().catch(() => undefined);
+    await Promise.allSettled([...services.values()].map(async (service) => (await service).close()));
+    process.exit(0);
+  };
+  process.once("SIGINT", () => void shutdown());
+  process.once("SIGTERM", () => void shutdown());
+  // The client is gone. The file watcher would keep this process running.
+  process.stdin.once("end", () => void shutdown());
+}
+
 async function main(): Promise<void> {
   applyLegacyProcessEnv();
   clearGitLocationEnv();
@@ -315,6 +393,11 @@ async function main(): Promise<void> {
     );
     console.log(JSON.stringify(configJson, null, 2));
     await warnIfUnbound(opts.vaultPath);
+    return;
+  }
+
+  if (opts.command === "print-mcp" && opts.portable) {
+    console.log(JSON.stringify({ mcpServers: { hivemd: { command: "npx", args: localServerArgs() } } }, null, 2));
     return;
   }
 
@@ -442,9 +525,15 @@ async function main(): Promise<void> {
       dryRun: opts.dryRun,
       remove: isRemove,
       projectRoot: opts.projectRoot,
+      portable: opts.portable,
     });
     console.log(JSON.stringify({ results }, null, 2));
     if (!isRemove && !opts.remoteUrl && opts.scope !== "project") await warnIfUnbound(opts.vaultPath);
+    return;
+  }
+
+  if (opts.command === "mcp" && !opts.http) {
+    await serveStdio(opts);
     return;
   }
 
@@ -583,23 +672,6 @@ async function main(): Promise<void> {
     process.once("SIGTERM", () => void shutdownHttp());
     return;
   }
-
-  const server = createHivemdMcpServer(service);
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
-
-  console.error(
-    `[hivemd-mcp] ready (agent=${opts.agentId}, vault=${opts.vaultPath}, watch=${opts.watch})`
-  );
-
-  const shutdown = async () => {
-    await server.close().catch(() => undefined);
-    await service.close().catch(() => undefined);
-    process.exit(0);
-  };
-
-  process.once("SIGINT", () => void shutdown());
-  process.once("SIGTERM", () => void shutdown());
 }
 
 main().catch((error) => {

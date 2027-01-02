@@ -1,4 +1,5 @@
-import { existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import {
   copyFile,
   mkdir,
@@ -10,6 +11,7 @@ import {
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import { loadHivemdConfig } from "@hivemd/core";
 import { RepositoryBindingError, inspectCheckout, resolveRepositoryBinding } from "./repo-binding.js";
 
@@ -40,9 +42,13 @@ export interface ConnectIdeResult {
   action: "connected" | "removed" | "dry_run" | "skipped";
   backupPath?: string;
   workflowPath?: string;
+  /** The entry has no local paths, so the file can be shared in Git. */
+  portable?: boolean;
+  /** File an earlier HiveMD version wrote, from which the old entry was removed. */
+  migratedFrom?: string;
 }
 
-type IdeConfigFormat = "mcpServers-json" | "opencode-json" | "codex-toml";
+type IdeConfigFormat = "mcpServers-json" | "zcode-json" | "opencode-json" | "codex-toml";
 
 interface IdeCandidate {
   id: IdeTargetId;
@@ -50,6 +56,7 @@ interface IdeCandidate {
   scope: IdeConfigScope;
   configPath: string;
   configFormat: IdeConfigFormat;
+  legacyConfigPath?: string;
   markerPaths: string[];
   workflowPath: string;
   workflowFormat: "markdown" | "cursor-mdc" | "antigravity-skill";
@@ -108,6 +115,27 @@ function renderWorkflowFile(
             "---",
           ];
   return `${frontmatter.join("\n")}\n\n${HIVEMD_NEXT_WORKFLOW_BODY}`;
+}
+
+/**
+ * ZCode reads `mcp.servers` from its own config. Only when that has no servers
+ * does it read the shared `.agents/mcp.json`, so adding the first server to its
+ * own config would hide every server in the shared file. Use the one it reads.
+ */
+function zcodeConfig(base: string, ownConfig: string): Pick<IdeCandidate, "configPath" | "configFormat"> {
+  const shared = path.join(base, ".agents", "mcp.json");
+  const count = (file: string, keys: string[]) => {
+    try {
+      let value: unknown = JSON.parse(readFileSync(file, "utf8"));
+      for (const key of keys) value = (value as Record<string, unknown> | undefined)?.[key];
+      return Object.keys((value ?? {}) as object).length;
+    } catch {
+      return 0;
+    }
+  };
+  return count(ownConfig, ["mcp", "servers"]) === 0 && count(shared, ["mcpServers"]) > 0
+    ? { configPath: shared, configFormat: "mcpServers-json" }
+    : { configPath: ownConfig, configFormat: "zcode-json" };
 }
 
 function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] {
@@ -191,11 +219,10 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       id: "zcode",
       label: "ZCode",
       scope: "global",
-      configFormat: "mcpServers-json",
-      configPath: path.join(homeDir, ".zcode", "mcp.json"),
+      ...zcodeConfig(homeDir, path.join(homeDir, ".zcode", "cli", "config.json")),
+      legacyConfigPath: path.join(homeDir, ".zcode", "mcp.json"),
       markerPaths: [
         path.join(homeDir, ".zcode"),
-        path.join(homeDir, ".zcode", "mcp.json"),
       ],
       workflowPath: path.join(homeDir, ".zcode", "workflows", "next-hivemd.md"),
       workflowFormat: "markdown",
@@ -204,11 +231,10 @@ function getIdeCandidates(homeDir: string, projectRoot: string): IdeCandidate[] 
       id: "zcode",
       label: "ZCode (Project)",
       scope: "project",
-      configFormat: "mcpServers-json",
-      configPath: path.join(projectRoot, ".zcode", "mcp.json"),
+      ...zcodeConfig(projectRoot, path.join(projectRoot, ".zcode", "config.json")),
+      legacyConfigPath: path.join(projectRoot, ".zcode", "mcp.json"),
       markerPaths: [
         path.join(projectRoot, ".zcode"),
-        path.join(projectRoot, ".zcode", "mcp.json"),
       ],
       workflowPath: path.join(projectRoot, ".zcode", "workflows", "next-hivemd.md"),
       workflowFormat: "markdown",
@@ -337,10 +363,14 @@ function stripCodexTomlServer(raw: string, serverName: string): string {
   return kept.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 
-/** Arguments after `npx` for a local server. `repoRoot` belongs in project configs only. */
-export function localServerArgs(vaultPath: string, repoRoot?: string): string[] {
+/**
+ * Arguments after `npx` for a local server. `repoRoot` belongs in project
+ * configs only. Without a vault the entry has no local paths, and the server
+ * finds the vault from the open workspace.
+ */
+export function localServerArgs(vaultPath?: string, repoRoot?: string): string[] {
   return [
-    "-y", "hivemd@latest", "--vault", path.resolve(vaultPath),
+    "-y", "hivemd@latest", ...(vaultPath ? ["--vault", path.resolve(vaultPath)] : []),
     ...(repoRoot ? ["--repo", repoRoot] : []),
   ];
 }
@@ -353,7 +383,7 @@ async function projectConfigRepo(input: {
   vaultPath: string;
   projectRoot: string;
   homeDir: string;
-}): Promise<string | undefined> {
+}): Promise<{ root: string; vaultOwned: boolean } | undefined> {
   const checkout = await inspectCheckout(input.projectRoot);
   if (!checkout || path.resolve(checkout.checkout) === path.resolve(input.vaultPath)) return undefined;
   const config = existsSync(input.vaultPath) ? await loadHivemdConfig(input.vaultPath) : undefined;
@@ -364,13 +394,73 @@ async function projectConfigRepo(input: {
     homeDir: input.homeDir,
   });
   if (binding.status === "refused") throw new RepositoryBindingError(binding.reason);
-  return checkout.checkout;
+  return { root: checkout.checkout, vaultOwned: binding.status === "bound" && binding.vaultOwned };
+}
+
+async function isTrackedByGit(filePath: string): Promise<boolean> {
+  if (!existsSync(filePath)) return false;
+  return promisify(execFile)("git", ["ls-files", "--error-unmatch", "--", path.basename(filePath)], {
+    cwd: path.dirname(filePath),
+  }).then(() => true, () => false);
+}
+
+/** Where each format keeps its servers. */
+function serversKey(format: IdeConfigFormat): string[] {
+  if (format === "zcode-json") return ["mcp", "servers"];
+  return format === "opencode-json" ? ["mcp"] : ["mcpServers"];
+}
+
+function asObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function readServers(json: Record<string, unknown>, format: IdeConfigFormat): Record<string, unknown> {
+  return { ...asObject(serversKey(format).reduce<unknown>((value, key) => asObject(value)[key], json)) };
+}
+
+function withServers(
+  json: Record<string, unknown>,
+  format: IdeConfigFormat,
+  servers: Record<string, unknown>
+): Record<string, unknown> {
+  const [outer, inner] = serversKey(format);
+  return { ...json, [outer!]: inner ? { ...asObject(json[outer!]), [inner]: servers } : servers };
+}
+
+/** Replaces a config file after copying it to `.bak`, keeping its mode. */
+async function replaceConfig(filePath: string, content: string, secret: boolean): Promise<string | undefined> {
+  let backupPath: string | undefined;
+  let mode = secret ? 0o600 : 0o644;
+  if (existsSync(filePath)) {
+    const existingMode = (await stat(filePath)).mode & 0o777;
+    mode = secret ? Math.min(existingMode, 0o600) : existingMode;
+    backupPath = `${filePath}.bak`;
+    await copyFile(filePath, backupPath);
+  } else {
+    await mkdir(path.dirname(filePath), { recursive: true });
+  }
+  const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
+  await writeFile(tmpPath, content, { encoding: "utf8", mode });
+  await rename(tmpPath, filePath);
+  return backupPath;
+}
+
+/** Earlier versions wrote a ZCode file that ZCode does not read. */
+async function removeLegacyEntry(filePath: string | undefined, serverName: string): Promise<string | undefined> {
+  if (!filePath || !existsSync(filePath)) return undefined;
+  const json = await readJsonObjectSafe(filePath).catch(() => undefined);
+  if (!json) return undefined;
+  const servers = readServers(json, "mcpServers-json");
+  if (!Object.prototype.hasOwnProperty.call(servers, serverName)) return undefined;
+  delete servers[serverName];
+  await replaceConfig(filePath, `${JSON.stringify(withServers(json, "mcpServers-json", servers), null, 2)}\n`, false);
+  return filePath;
 }
 
 function renderCodexTomlSection(
   serverName: string,
-  options: { vaultPath: string; remoteUrl?: string; token?: string },
-  repoRoot?: string
+  options: { remoteUrl?: string; token?: string },
+  localArgs: string[]
 ): string {
   const lines = [`[mcp_servers.${serverName}]`];
   if (options.remoteUrl) {
@@ -383,7 +473,7 @@ function renderCodexTomlSection(
     }
   } else {
     lines.push(`command = "npx"`);
-    const args = localServerArgs(options.vaultPath, repoRoot).map((arg) => `"${escapeTomlString(arg)}"`);
+    const args = localArgs.map((arg) => `"${escapeTomlString(arg)}"`);
     lines.push(`args = [${args.join(", ")}]`);
   }
   return lines.join("\n");
@@ -425,19 +515,7 @@ export async function detectInstalledIdes(options?: {
           connected = hasCodexTomlServer(raw, serverName);
         } else {
           const json = await readJsonObjectSafe(c.configPath);
-          const containerKey =
-            c.configFormat === "opencode-json" ? "mcp" : "mcpServers";
-          const servers = json[containerKey];
-          if (
-            servers &&
-            typeof servers === "object" &&
-            !Array.isArray(servers)
-          ) {
-            connected = Object.prototype.hasOwnProperty.call(
-              servers,
-              serverName
-            );
-          }
+          connected = Object.prototype.hasOwnProperty.call(readServers(json, c.configFormat), serverName);
         }
       } catch {
         connected = false;
@@ -467,6 +545,8 @@ export async function connectIdes(options: {
   remove?: boolean;
   homeDir?: string;
   projectRoot?: string;
+  /** Write project configs without local paths. Always done for files tracked by Git. */
+  portable?: boolean;
 }): Promise<ConnectIdeResult[]> {
   const homeDir = options.homeDir ?? os.homedir();
   const projectRoot = path.resolve(options.projectRoot ?? process.cwd());
@@ -488,17 +568,37 @@ export async function connectIdes(options: {
     ? await projectConfigRepo({ vaultPath: options.vaultPath, projectRoot, homeDir })
     : undefined;
 
-  const serverEntry = (repoRoot?: string) => options.remoteUrl
+  const serverEntry = (args: string[], format: IdeConfigFormat) => options.remoteUrl
     ? {
+        ...(format === "zcode-json" ? { type: "http" } : {}),
         url: options.remoteUrl,
         ...(options.token
           ? { headers: { Authorization: `Bearer ${options.token}` } }
           : {}),
       }
     : {
+        ...(format === "zcode-json" ? { type: "stdio" } : {}),
         command: "npx",
-        args: localServerArgs(options.vaultPath, repoRoot),
+        args,
       };
+
+  // Checked for every file first, so that a refusal leaves nothing half done.
+  const portablePaths = new Set<string>();
+  for (const c of candidates) {
+    if (options.remove || c.scope !== "project" || scope === "global") continue;
+    if (allowedTargets ? !allowedTargets.has(c.id) : !c.markerPaths.some((marker) => existsSync(marker))) continue;
+    const tracked = await isTrackedByGit(c.configPath);
+    if (tracked && options.remoteUrl && options.token) {
+      throw new Error(`${c.configPath} is tracked by Git, so a token must not be written to it. Use --scope global.`);
+    }
+    if (options.remoteUrl || !(tracked || options.portable)) continue;
+    if (!projectRepo?.vaultOwned) {
+      throw new RepositoryBindingError(
+        `${c.configPath} ${tracked ? "is tracked by Git, so" : "is to be portable, so"} it cannot name a local vault, and this vault is not registered for the project. Run "hivemd bind" for it first.`
+      );
+    }
+    portablePaths.add(c.configPath);
+  }
 
   const results: ConnectIdeResult[] = [];
 
@@ -506,7 +606,10 @@ export async function connectIdes(options: {
     const c = candidates[i]!;
     const status = detectedList[i]!;
     // A global config serves every project, so it never names one repository.
-    const repoRoot = c.scope === "project" ? projectRepo : undefined;
+    const portable = portablePaths.has(c.configPath);
+    const localArgs = portable
+      ? localServerArgs()
+      : localServerArgs(options.vaultPath, c.scope === "project" ? projectRepo?.root : undefined);
     if (scope !== "both" && c.scope !== scope) continue;
     if (allowedTargets && !allowedTargets.has(c.id)) continue;
 
@@ -553,30 +656,24 @@ export async function connectIdes(options: {
         nextFileContent = stripped ? `${stripped}\n` : "";
       } else {
         const stripped = stripCodexTomlServer(existingToml, serverName);
-        const section = renderCodexTomlSection(serverName, options, repoRoot);
+        const section = renderCodexTomlSection(serverName, options, localArgs);
         nextFileContent = stripped
           ? `${stripped}\n\n${section}\n`
           : `${section}\n`;
       }
     } else {
       const existing = await readJsonObjectSafe(c.configPath);
-      const containerKey =
-        c.configFormat === "opencode-json" ? "mcp" : "mcpServers";
-      const prevServers =
-        existing[containerKey] &&
-        typeof existing[containerKey] === "object" &&
-        !Array.isArray(existing[containerKey])
-          ? { ...(existing[containerKey] as Record<string, unknown>) }
-          : {};
+      const prevServers = readServers(existing, c.configFormat);
 
       if (options.remove) {
         if (!Object.prototype.hasOwnProperty.call(prevServers, serverName)) {
+          const removedFrom = await removeLegacyEntry(c.legacyConfigPath, serverName);
           results.push({
             id: c.id,
             label: c.label,
             scope: c.scope,
-            configPath: c.configPath,
-            action: "skipped",
+            configPath: removedFrom ?? c.configPath,
+            action: removedFrom ? "removed" : "skipped",
           });
           continue;
         }
@@ -593,40 +690,18 @@ export async function connectIdes(options: {
             }
           : {
               type: "local",
-              command: ["npx", ...localServerArgs(options.vaultPath, repoRoot)],
+              command: ["npx", ...localArgs],
               enabled: true,
             };
       } else {
-        prevServers[serverName] = serverEntry(repoRoot);
+        prevServers[serverName] = serverEntry(localArgs, c.configFormat);
       }
 
-      const nextJson = {
-        ...existing,
-        [containerKey]: prevServers,
-      };
-      nextFileContent = `${JSON.stringify(nextJson, null, 2)}\n`;
+      nextFileContent = `${JSON.stringify(withServers(existing, c.configFormat, prevServers), null, 2)}\n`;
     }
 
-    let backupPath: string | undefined;
-    let targetMode = options.token ? 0o600 : 0o644;
-    if (existsSync(c.configPath)) {
-      const existingStat = await stat(c.configPath).catch(() => null);
-      if (existingStat) {
-        const existingMode = existingStat.mode & 0o777;
-        targetMode = options.token ? Math.min(existingMode, 0o600) : existingMode;
-      }
-      backupPath = `${c.configPath}.bak`;
-      await copyFile(c.configPath, backupPath);
-    } else {
-      await mkdir(path.dirname(c.configPath), { recursive: true });
-    }
-
-    const tmpPath = `${c.configPath}.tmp-${process.pid}-${Date.now()}`;
-    await writeFile(tmpPath, nextFileContent, {
-      encoding: "utf8",
-      mode: targetMode,
-    });
-    await rename(tmpPath, c.configPath);
+    const backupPath = await replaceConfig(c.configPath, nextFileContent, Boolean(options.token));
+    const migratedFrom = await removeLegacyEntry(c.legacyConfigPath, serverName);
 
     let workflowPath: string | undefined;
     if (options.remove) {
@@ -666,6 +741,8 @@ export async function connectIdes(options: {
       action: options.remove ? "removed" : "connected",
       backupPath,
       workflowPath,
+      ...(portable ? { portable } : {}),
+      ...(migratedFrom ? { migratedFrom } : {}),
     });
   }
 

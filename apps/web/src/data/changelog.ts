@@ -35,6 +35,14 @@ export const CHANGELOG: ChangelogRelease[] = [
     changes: [
       {
         kind: "fixed",
+        text: "An agent only reaches the vault of the project it has open. A global MCP config no longer opens one project's vault everywhere, and every tool is refused when the project is unknown",
+      },
+      {
+        kind: "fixed",
+        text: "ZCode setup writes the config file ZCode reads and moves the old entry",
+      },
+      {
+        kind: "fixed",
         text: "Commits are checked in the vault's own repository, not in the folder the MCP server started in. A wrong or unknown repository stops with a clear message",
       },
       {

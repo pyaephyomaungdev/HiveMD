@@ -82,7 +82,7 @@ export function DocsSectionContent() {
               {
                 id: "zcode" as const,
                 name: "ZCode",
-                path: "~/.zcode/mcp.json · .zcode/mcp.json",
+                path: "~/.zcode/cli/config.json · .zcode/config.json",
               },
             ].map((ide) => (
               <div

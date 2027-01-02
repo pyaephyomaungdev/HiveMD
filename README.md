@@ -53,7 +53,9 @@ Create a task in the dashboard, then type `/next-hivemd` in your agent. It claim
 }
 ```
 
-A vault works on one Git repository. A vault at `<project>/.hivemd/vault` already knows its project. For a vault anywhere else, run `hivemd bind --vault /path/to/your-vault` once from the project folder. [More](docs/REPOSITORIES.md)
+A vault works on one Git repository. A vault at `<project>/.hivemd/vault` already knows its project. For a vault anywhere else, run `hivemd bind --vault /path/to/your-vault` once from the project folder.
+
+Agents only reach the vault of the project they have open, even with one config for all projects. [More](docs/REPOSITORIES.md)
 
 ## Why HiveMD
 

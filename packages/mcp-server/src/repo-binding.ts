@@ -32,9 +32,9 @@ export type RepositoryBinding =
       vaultOwned: boolean;
     })
   /** No repository is known. Operations that need Git must stop. */
-  | { status: "unbound"; reason: string }
+  | { status: "unbound"; reason: string; declared?: string }
   /** The selected repository is not the vault's repository. */
-  | { status: "refused"; reason: string };
+  | { status: "refused"; reason: string; mismatch?: true };
 
 export class RepositoryBindingError extends Error {
   constructor(message: string) {
@@ -122,7 +122,7 @@ export async function readCheckoutHead(checkout: string): Promise<string | undef
   return (await git(checkout, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])) || undefined;
 }
 
-function sameRepository(a: GitCheckout, b: GitCheckout): boolean {
+export function sameRepository(a: GitCheckout, b: GitCheckout): boolean {
   return a.commonDir === b.commonDir || (a.origin !== undefined && a.origin === b.origin);
 }
 
@@ -135,6 +135,21 @@ async function readRegistry(registryPath: string): Promise<Registry> {
     throw error;
   }
   return RegistrySchema.parse(JSON.parse(raw));
+}
+
+/** Vaults registered on this machine with `hivemd bind`. */
+export async function readRegisteredVaults(input: { homeDir?: string; registryPath?: string }): Promise<
+  Array<{ vaultPath: string; root: string; repository: string | null }>
+> {
+  const registryPath = input.registryPath ?? defaultRegistryPath(input.homeDir);
+  try {
+    const { vaults } = await readRegistry(registryPath);
+    return Object.entries(vaults).map(([vaultPath, entry]) => ({ vaultPath, ...entry, root: canonical(entry.root) }));
+  } catch (error) {
+    throw new RepositoryBindingError(
+      `Could not read ${registryPath}: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
 }
 
 function quote(value: string): string {
@@ -238,22 +253,25 @@ export async function resolveRepositoryBinding(input: ResolveRepositoryInput): P
     if (registered && !sameRepository(selected, registered)) {
       return {
         status: "refused",
+        mismatch: true,
         reason: `This vault belongs to ${describe(registered)}, but the server was started for ${describe(selected)}. Use a separate vault for each repository.`,
       };
     }
     if (!matchesDeclared(selected)) {
       return {
         status: "refused",
+        mismatch: true,
         reason: `This vault belongs to ${declared}, but the server was started for ${describe(selected)}. Use a separate vault for each repository.`,
       };
     }
     if (!registered && !declared && conventional && !sameRepository(selected, aroundVault)) {
       return {
         status: "refused",
+        mismatch: true,
         reason: `This vault is inside ${describe(aroundVault)}, but the server was started for ${describe(selected)}. Use a separate vault for each repository.`,
       };
     }
-    return bound(selected, "explicit", Boolean(registered || declared || conventional));
+    return bound(selected, "explicit", Boolean(registered || declared || conventional || (owner && sameRepository(selected, owner))));
   }
 
   const known = registered ?? owner;
@@ -266,6 +284,7 @@ export async function resolveRepositoryBinding(input: ResolveRepositoryInput): P
     if (fromCwd && matchesDeclared(fromCwd)) return bound(fromCwd, "cwd", true);
     return {
       status: "unbound",
+      declared,
       reason: `This vault belongs to ${declared}, but no checkout of it is registered on this machine. ${bindHint(vaultPath)}`,
     };
   }
